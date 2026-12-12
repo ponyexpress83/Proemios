@@ -5,6 +5,7 @@
  * server valida, versiona e impedisce di togliere ciò che i record usano.
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { LEAD_SCORE_LABELS, type LeadScoreRules } from "@/lib/crm-core/lead-score";
 import { hasPermission, type Grant, type Role } from "@/lib/platform/permissions";
 import { api, useLoad, useRun, Tag, Card, IntegrationKeys, ReportsCard } from "./crm-views";
 
@@ -79,7 +80,7 @@ export function SetupView() {
 
 // ── Impostazioni CRM ────────────────────────────────────────────────────────
 type SettingsData = { settings: Record<string, Record<string, unknown>>; defaults: string[]; canEdit: boolean; effects: Record<string, string> };
-const SECTIONS: Array<[string, string]> = [["brand", "Marchio"], ["catalog", "Catalogo"], ["pipelines", "Pipeline"], ["fields", "Campi personalizzati"], ["loss", "Motivi di perdita"], ["templates", "Modelli e checklist"], ["attribution", "Attribuzione"], ["assignment", "Assegnazione e scadenze"], ["simulator", "Prova assegnazione"], ["ai", "AI, costi e revisioni"], ["sellers", "Home venditori"], ["automation", "Attività automatiche"], ["diagnostics", "Diagnostica"], ["api", "API e webhook"], ["history", "Storico"]];
+const SECTIONS: Array<[string, string]> = [["brand", "Marchio"], ["catalog", "Catalogo"], ["pipelines", "Pipeline"], ["fields", "Campi personalizzati"], ["loss", "Motivi di perdita"], ["templates", "Modelli e checklist"], ["attribution", "Attribuzione"], ["assignment", "Assegnazione e scadenze"], ["simulator", "Prova assegnazione"], ["ai", "AI, costi e revisioni"], ["sellers", "Home venditori"], ["score", "Punteggio contatti"], ["automation", "Attività automatiche"], ["diagnostics", "Diagnostica"], ["api", "API e webhook"], ["history", "Storico"]];
 export function CrmSettingsView({ user }: { user: Profile }) {
   const [section, setSection] = useState("brand");
   useEffect(() => { const s = new URLSearchParams(location.search).get("section"); if (s && SECTIONS.some(([k]) => k === s)) setSection(s); }, []);
@@ -101,6 +102,7 @@ export function CrmSettingsView({ user }: { user: Profile }) {
       case "simulator": return <SimulatorSection current={s.settings["assignment-rules"]!} canAssign={hasPermission(user.grants, "crm.assign") || s.canEdit} />;
       case "ai": return <AiSection {...common} />;
       case "sellers": return <SellerRulesSection {...common} />;
+      case "score": return <LeadScoreSection {...common} />;
       case "automation": return <AutomationSection />;
       case "diagnostics": return <DiagnosticsSection />;
       case "api": return hasPermission(user.grants, "integrations.manage") ? <IntegrationKeys /> : <p className="platform-empty">Le chiavi API e i webhook li gestisce solo chi ha il permesso sulle integrazioni.</p>;
@@ -490,6 +492,29 @@ function SellerRulesSection({ data, reload }: SectionProps) {
     </Card>
   );
 }
+/** Pesi e soglie del punteggio dei contatti: ordina il lavoro commerciale, non esclude nessuno. */
+function LeadScoreSection({ data, reload }: SectionProps) {
+  const r = data.settings["lead-score-rules"] as LeadScoreRules;
+  const v = useVersioned("lead-score-rules", reload);
+  const keys = Object.keys(LEAD_SCORE_LABELS) as Array<keyof LeadScoreRules["weights"]>;
+  return (
+    <Card title={`Punteggio dei contatti · ${r.version}`} action={data.defaults.includes("lead-score-rules") ? <Tag tone="warn">Proposta da verificare</Tag> : <Tag tone="ok">Approvata</Tag>}>
+      <p>Ogni segnale aggiunge i suoi punti, fino a 100. Sulla scheda del contatto compaiono la fascia e i motivi. Il punteggio non usa dati personali irrilevanti e non esclude chi ha un budget contenuto.</p>
+      {v.feedback}
+      <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const n = (k: string) => Number(f.get(k)); v.preview({ version: String(f.get("version")), weights: Object.fromEntries(keys.map((k) => [k, n(`w-${k}`)])), longTextWords: n("longTextWords"), multiServiceCount: n("multiServiceCount"), detailedNoteChars: n("detailedNoteChars"), thresholds: { high: n("high"), medium: n("medium") } }); }}>
+        {keys.map((k) => <label key={k}>{LEAD_SCORE_LABELS[k]} (punti)<input name={`w-${k}`} type="number" min={0} max={100} defaultValue={r.weights[k]} disabled={!data.canEdit} /></label>)}
+        <label>«Testo consistente» da (parole)<input name="longTextWords" type="number" min={1000} max={500000} defaultValue={r.longTextWords} disabled={!data.canEdit} /></label>
+        <label>«Più servizi» da (numero di servizi)<input name="multiServiceCount" type="number" min={2} max={12} defaultValue={r.multiServiceCount} disabled={!data.canEdit} /></label>
+        <label>«Nota dettagliata» da (battute)<input name="detailedNoteChars" type="number" min={20} max={3000} defaultValue={r.detailedNoteChars} disabled={!data.canEdit} /></label>
+        <label>Priorità alta da (punti)<input name="high" type="number" min={1} max={100} defaultValue={r.thresholds.high} disabled={!data.canEdit} /></label>
+        <label>Priorità media da (punti)<input name="medium" type="number" min={0} max={99} defaultValue={r.thresholds.medium} disabled={!data.canEdit} /></label>
+        <VersionField value={r.version} />
+        {data.canEdit ? <button className="platform-button" disabled={v.busy}>Vedi cosa cambia</button> : null}
+      </form>
+      {v.panel}
+    </Card>
+  );
+}
 function AutomationSection() {
   const st = useLoad<{ jobs: Array<{ job: string; label: string; expectedMinutes: number; lastAttempt: { at: string; status: string; trigger: string } | null; lastSuccess: string | null; lateMinutes: number | null; state: string; lastError: { at: string; error: string | null } | null }>; pending: Record<string, number> }>("crm/automation");
   const STATE: Record<string, [string, "ok" | "warn" | undefined]> = { ok: ["In regola", "ok"], late: ["In ritardo", "warn"], error: ["Errore", "warn"], never: ["Mai eseguito", "warn"] };
@@ -534,7 +559,7 @@ function HistorySection() {
   const h = useLoad<{ history: Array<{ key: string; version: string; approvedBy: string | null; createdAt: string; changes?: Change[] }> }>(`crm/settings/history?key=${key}`);
   return (
     <Card title="Storico delle regole">
-      <label>Regola<select value={key} onChange={(e) => setKey(e.target.value)}>{["assignment-rules", "attribution-rules", "catalog", "pipelines", "loss-reasons", "brand", "crm-flows", "ops-rules", "ai-rules", "cost-rules", "revision-rules", "seller-rules"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
+      <label>Regola<select value={key} onChange={(e) => setKey(e.target.value)}>{["assignment-rules", "attribution-rules", "catalog", "pipelines", "loss-reasons", "brand", "crm-flows", "ops-rules", "ai-rules", "cost-rules", "revision-rules", "seller-rules", "lead-score-rules"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
       {h.data?.history.length ? h.data.history.map((x) => <details key={x.version}><summary>{x.version} · {new Date(x.createdAt).toLocaleString("it-IT")} · {x.approvedBy ?? "—"}</summary><ul>{x.changes?.map((c, i) => <li key={i}><code>{c.path}</code>: {show(c.from)} → {show(c.to)}</li>)}</ul></details>) : <p className="platform-empty">Nessuna versione approvata: sono in uso i valori proposti.</p>}
     </Card>
   );

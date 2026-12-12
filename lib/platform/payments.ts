@@ -31,6 +31,7 @@ import { requireBillingProfile, getBillingProfile, type BillingProfile } from ".
 import { queueInvoice, invoiceView, issueQueuedInvoices } from "./invoices";
 import { ficConfigured, ficSendsToSdi } from "./fic";
 import { recordFunnel } from "./funnel";
+import { rescoreForQuote } from "./lead-scoring";
 import { billingProfiles, invoices, projects, tasks, contracts, leadActivities } from "@/db/platform-schema";
 import { crmDeals } from "@/db/crm-schema";
 import { commissionBeneficiaries } from "./crm-attribution";
@@ -200,6 +201,7 @@ export async function createCheckout(actor: Actor, body: z.infer<typeof checkout
     throw new PlatformError(409, "PAYMENT_PENDING", "Stiamo verificando il pagamento.");
   await audit(actor, "checkout.created", "payment", order.id);
   await recordFunnel(getDb(), "checkout_started", order.quoteId, { kind: body.kind, sequence: order.sequence });
+  await rescoreForQuote(getDb(), order.quoteId, { checkoutStarted: true });
   return { url: session.url };
 }
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];

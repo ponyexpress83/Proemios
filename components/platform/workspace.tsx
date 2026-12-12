@@ -10,6 +10,7 @@ import { SetupView, CrmSettingsView } from "./crm-settings";
 import { ControlRoomView, ProductionView, StudioView } from "./studio-views";
 import { SellerHomeView } from "./seller-views";
 import { crmMode, HUBSPOT_TABS } from "@/lib/crm-mode";
+import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home"];
 import {
   can,
@@ -63,7 +64,8 @@ type Lead = {
   fonte?: string;
   sourceDetail?: string | null;
   externalRef?: string | null;
-  leadScore: number;
+  leadScore: number | null;
+  leadScoreDetail?: { ruleVersion: string; band: "high" | "medium" | "low"; reasons: Array<{ key: string; label: string; points: number }> } | null;
   note: string | null;
   assignedTo: string | null;
   assignedName?: string | null;
@@ -554,6 +556,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                             <span>{l.email}</span>
                             <small>{l.fonte ?? "sito"}{l.sourceDetail ? ` · ${l.sourceDetail}` : ""}{l.assignedName ? ` · ${l.assignedName}` : " · non assegnato"}</small>
                             {l.nextActionAt ? <small>{l.nextAction ?? "Prossima azione"} · {new Date(l.nextActionAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</small> : null}
+                            {l.leadScoreDetail ? <small>{LEAD_BAND_LABELS[l.leadScoreDetail.band]} · {l.leadScore} su 100</small> : null}
                           </button>
                         ))}
                     </section>
@@ -1385,6 +1388,13 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
         <p>Responsabile: {detail.ownership?.assignedName ?? "non assegnato"}{detail.ownership?.authorId ? " · account autore collegato" : ""}{lead.lastContactAt ? ` · ultimo contatto ${date(lead.lastContactAt)}` : ""}</p>
         {lead.nextAction || lead.nextActionAt ? <p><strong>Prossima azione:</strong> {lead.nextAction ?? "—"}{lead.nextActionAt ? ` · entro ${new Date(lead.nextActionAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}` : ""}</p> : null}
         {lead.lostReason ? <p><strong>Motivo chiusura:</strong> {lead.lostReason}</p> : null}
+        {lead.leadScoreDetail ? (
+          <details>
+            <summary><strong>{LEAD_BAND_LABELS[lead.leadScoreDetail.band]}</strong> · {lead.leadScore} su 100 · perché</summary>
+            <ul>{lead.leadScoreDetail.reasons.map((r) => <li key={r.key}>{r.label}{r.points ? ` (+${r.points})` : ""}</li>)}</ul>
+            <p><small>Regola {lead.leadScoreDetail.ruleVersion}. Il punteggio ordina il lavoro: non esclude nessuno.</small></p>
+          </details>
+        ) : null}
         <p>{lead.note}</p>
         <p><small>Consensi: informativa {lead.consensoPrivacy ? "accettata" : "non registrata"} · comunicazioni facoltative {lead.consensoMarketing ? "sì" : lead.marketingRevokedAt ? "revocate" : "no"} · canali ammessi: {prefs ? (["email", "phone", "whatsapp", "sms"] as const).filter((c) => prefs[c]).map((c) => ({ email: "email", phone: "telefono", whatsapp: "WhatsApp", sms: "SMS" })[c]).join(", ") || "nessuno" : "da verificare con la persona"}. Nessun messaggio automatico parte su WhatsApp o SMS.</small></p>
         {writable ? (

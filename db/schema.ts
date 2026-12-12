@@ -56,6 +56,8 @@ export const leads = pgTable(
     stage: varchar("stage", { length: 40 }).notNull().default("new"),
     /** Score operativo 0-100 per dare priorita alle call. */
     leadScore: integer("lead_score"),
+    /** Come è nato il punteggio: regola, fascia, motivi con i punti e i segnali usati. */
+    leadScoreDetail: jsonb("lead_score_detail").$type<{ ruleVersion: string; band: "high" | "medium" | "low"; reasons: Array<{ key: string; label: string; points: number }>; signals: Record<string, unknown>; at: string }>(),
     /** UTM, click id, landing e referrer della prima visita attribuibile. */
     attribution: jsonb("attribution"),
     consensoPrivacy: boolean("consenso_privacy").notNull().default(false),

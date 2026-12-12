@@ -1,7 +1,8 @@
 import { randomBytes, createHash } from "node:crypto";
 import { eq, and, sql } from "drizzle-orm";
 import { z } from "zod";
-import { sanitizeAttribution, scoreLead, type LeadAttribution } from "@/lib/attribution";
+import { sanitizeAttribution, type LeadAttribution } from "@/lib/attribution";
+import { leadScoreRules, scoreColumns } from "./lead-scoring";
 import { syncBrevoContact } from "./brevo";
 import { getDb } from "@/db";
 import { leads, quotes, agencyLeads } from "@/db/schema";
@@ -124,7 +125,7 @@ export async function publicQuote(request: Request) {
         sourceKind: sourceKindOf(attribution),
         priority: body.input.urgency === "prioritaria" ? "high" : "normal",
         requiredSkill: body.input.singleService ?? null,
-        leadScore: scoreLead({ hasPhone: Boolean(contatto.telefono), wordCount: body.input.wordCount, projectType: body.input.projectType, urgency: body.input.urgency, requestedServices: body.input.requestedServices.length, noteLength: contatto.note?.length }),
+        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto, projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: Math.round(selected.total * 100) }, await leadScoreRules(tx)),
       })
       .returning();
     const routed = await routeLead(tx, lead!.id, { notifyAssignee: false });

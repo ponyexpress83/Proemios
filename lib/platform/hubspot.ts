@@ -61,6 +61,11 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
   contacts: [
     { name: "proemios_origine", label: "Proemios: origine della richiesta" },
     { name: "proemios_lead_id", label: "Proemios: richiesta (id)" },
+    { name: "proemios_utm_source", label: "Proemios: fonte (utm_source)" },
+    { name: "proemios_utm_medium", label: "Proemios: mezzo (utm_medium)" },
+    { name: "proemios_utm_campaign", label: "Proemios: campagna (utm_campaign)" },
+    { name: "proemios_landing", label: "Proemios: pagina di arrivo" },
+    { name: "proemios_consenso_marketing", label: "Proemios: consenso alle comunicazioni facoltative" },
   ],
   deals: [
     { name: "proemios_deal_id", label: "Proemios: trattativa (id)" },
@@ -72,6 +77,15 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
     { name: "proemios_incassi", label: "Proemios: incassi verificati" },
     { name: "proemios_project_id", label: "Proemios: progetto" },
     { name: "proemios_stato_produzione", label: "Proemios: stato della produzione" },
+    { name: "proemios_tipo_progetto", label: "Proemios: tipo di progetto" },
+    { name: "proemios_servizi_richiesti", label: "Proemios: servizi richiesti" },
+    { name: "proemios_lunghezza", label: "Proemios: lunghezza del testo" },
+    { name: "proemios_urgenza", label: "Proemios: tempi richiesti" },
+    { name: "proemios_preventivo_totale", label: "Proemios: totale del preventivo (IVA esclusa)" },
+    { name: "proemios_punteggio", label: "Proemios: punteggio del contatto (0-100)" },
+    { name: "proemios_priorita", label: "Proemios: priorità commerciale" },
+    { name: "proemios_motivi_punteggio", label: "Proemios: motivi del punteggio" },
+    { name: "proemios_prossima_azione", label: "Proemios: prossima azione consigliata" },
   ],
 };
 

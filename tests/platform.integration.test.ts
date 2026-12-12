@@ -1098,6 +1098,10 @@ describe("Marketing role, granular delegations, campaigns and attribution", () =
     const saved = await data(await publicQuote(new Request(`${origin}/api/preventivo`, { method: "POST", headers: { origin, "idempotency-key": randomUUID(), "content-type": "application/json" }, body: JSON.stringify({ input: priceInput, contatto: { nome: "Campaign Buyer", email: "campaign-buyer@example.test", consensoPrivacy: true, consensoMarketing: true, telefono: "+39 333 1234567" }, attribution: { utmSource: "google", utmMedium: "cpc", utmCampaign: "lancio-autunno", campaignId, landingPath: "/preventivo?utm_source=google", referrer: "https://www.google.com/" } }) })), 201);
     const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.email, "campaign-buyer@example.test"));
     expect(lead!.attribution).toMatchObject({ utmSource: "google", campaignId }); expect(lead!.sourceDetail).toBe("lancio-autunno"); expect(lead!.leadScore).toBeGreaterThan(20); expect(lead!.marketingConsentAt).toBeTruthy();
+    // Il punteggio porta con sé la regola, la fascia e i motivi.
+    expect(lead!.leadScoreDetail).toMatchObject({ ruleVersion: "punteggio-proposta-v1" });
+    expect(lead!.leadScoreDetail!.reasons.map((r) => r.key)).toEqual(expect.arrayContaining(["base", "phone", "projectComplete", "quoteGenerated"]));
+    expect(lead!.leadScoreDetail!.reasons.reduce((sum, r) => sum + r.points, 0)).toBe(lead!.leadScore);
     void saved;
     const spend = await data(await call("marketing", `campaigns/${campaignId}/spend`, "POST", { source: "google-ads", rows: [{ day: "2026-10-01", spend: 12.5, clicks: 40 }, { day: "2026-10-02", spend: 7.5, clicks: 20 }, { day: "2026-10-01", spend: 99, clicks: 1 }] }), 201);
     expect(spend).toMatchObject({ imported: 2, duplicates: 1, invalid: 0 });
