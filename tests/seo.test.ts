@@ -71,6 +71,7 @@ describe("sitemap, llms.txt, metadata and structured data", () => {
     expect(text).toContain("1.800 battute");
     expect(text).toContain("IVA esclusa");
     expect(text).not.toMatch(/area-autore|\/spazio|\/api\//);
+    expect(text).toContain("https://proemios.it/blog/editing-o-correzione-bozze");
   });
   it("gives every page a canonical, unique title data and noindex when not live", () => {
     const blocked = metadatiPagina({ titolo: "Editing", descrizione: "Editing professionale del manoscritto.", path: "/servizi/editing" });

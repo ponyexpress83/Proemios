@@ -25,7 +25,7 @@ Ogni voce distingue quattro livelli: scritto nel codice, verificato nei test (se
 
 | Area | Dove | Livello |
 |---|---|---|
-| Sito pubblico: home, servizi (13 pagine), percorsi, come funziona, chi siamo, agenzie, guide (12 articoli), contatti, legali | `app/`, `config/services.ts`, `lib/editorial-content.ts`, `content/blog` | nel codice; in produzione solo la versione demo |
+| Sito pubblico: home, servizi (13 pagine), percorsi, come funziona, chi siamo, agenzie, guide (3 pubblicate; altre 12 scritte ma ancora in redazione, non indicizzate), contatti, legali | `app/`, `config/services.ts`, `lib/editorial-content.ts`, `content/blog` | nel codice; in produzione solo la versione demo |
 | Preventivatore con prezzo calcolato sul server, tre pacchetti, servizio singolo | `components/preventivo`, `lib/pricing.ts`, `config/pricing.ts` | test |
 | Raccolta dei contatti con provenienza (UTM, landing, referrer), consensi, anti-doppione | `lib/platform/public-forms.ts`, `lib/attribution.ts` | test |
 | CRM interno: assegnazione, scadenze, proposte, eccezioni, provvigioni | `lib/platform/crm-*.ts` | test |

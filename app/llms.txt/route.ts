@@ -1,7 +1,7 @@
 import { SERVICES } from "@/config/services";
 import { BRAND } from "@/config/brand";
 import { services as editorialServices, paths as editorialPaths } from "@/lib/editorial-content";
-import { tuttiGliArticoli } from "@/lib/blog";
+import { publishedGuides } from "@/lib/mcp/tools";
 import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
 import { fascia } from "@/lib/format";
 
@@ -35,7 +35,7 @@ export function GET() {
     `- [Analisi del manoscritto](${assoluto("/analisi-manoscritto")}): prima diagnosi automatica su un estratto, con limiti dichiarati.`,
     "",
     "## Guide",
-    ...tuttiGliArticoli().filter((a) => a.pubblicato).map((a) => `- [${a.titolo}](${assoluto(`/blog/${a.slug}`)}): ${a.descrizione}`),
+    ...publishedGuides().map((g) => `- [${g.title}](${g.url}): ${g.description}`),
     "",
     "## Azienda",
     `- [Chi siamo](${assoluto("/chi-siamo")})`,
