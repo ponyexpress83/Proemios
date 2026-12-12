@@ -23,8 +23,8 @@ describe("conteggio parole nel browser", () => {
     expect(docxText(await docxDocumentXml(zip("word/document.xml", xml)))).toBe("Capitolo uno\nIl vento & la barca tornarono.\n");
     expect(countWords(docxText(await docxDocumentXml(zip("word/document.xml", xml, true))))).toBe(7);
     const docx = new File([zip("word/document.xml", xml)], "romanzo.docx");
-    expect(await wordsFromFile(docx)).toEqual({ words: 7, method: "docx" });
-    expect(await wordsFromFile(new File(["uno due tre"], "note.txt", { type: "text/plain" }))).toEqual({ words: 3, method: "txt" });
+    expect(await wordsFromFile(docx)).toMatchObject({ words: 7, method: "docx", length: { words: 7, exact: true } });
+    expect(await wordsFromFile(new File(["uno due tre"], "note.txt", { type: "text/plain" }))).toMatchObject({ words: 3, method: "txt", length: { chars: 11, cartelle: 0.1 } });
   });
   it("rifiuta PDF e formati sconosciuti con un motivo chiaro", async () => {
     await expect(wordsFromFile(new File(["%PDF"], "testo.pdf"))).rejects.toMatchObject({ reason: "pdf" });

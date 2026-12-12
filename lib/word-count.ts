@@ -4,12 +4,9 @@
  * decompresso con DecompressionStream). Il PDF non si legge qui: si incolla il
  * testo o si indica il numero a mano.
  */
-export function countWords(text: string): number {
-  let count = 0;
-  for (const token of text.split(/\s+/)) if (/[\p{L}\p{N}]/u.test(token)) count++;
-  return count;
-}
-export type CountResult = { words: number; method: "txt" | "docx" };
+import { countWords, measureText, type TextLength } from "./length";
+export { countWords };
+export type CountResult = { words: number; method: "txt" | "docx"; length: TextLength };
 export class CountError extends Error {
   constructor(readonly reason: "formato" | "pdf" | "dimensione" | "illeggibile" | "non-supportato", message: string) {
     super(message);
@@ -19,11 +16,12 @@ const MAX_BYTES = 20 * 1024 * 1024;
 export async function wordsFromFile(file: File): Promise<CountResult> {
   const name = file.name.toLowerCase();
   if (file.size > MAX_BYTES) throw new CountError("dimensione", "Il file è troppo grande per il conteggio nel browser: incolla il testo o indica il numero.");
-  if (name.endsWith(".txt") || file.type === "text/plain") return { words: countWords(await file.text()), method: "txt" };
+  if (name.endsWith(".txt") || file.type === "text/plain") { const length = measureText(await file.text()); return { words: length.words, method: "txt", length }; }
   if (name.endsWith(".pdf") || file.type === "application/pdf") throw new CountError("pdf", "I PDF non si contano nel browser: incolla il testo oppure indica il numero di parole. Il file non è stato inviato.");
   if (name.endsWith(".docx")) {
     const xml = await docxDocumentXml(new Uint8Array(await file.arrayBuffer()));
-    return { words: countWords(docxText(xml)), method: "docx" };
+    const length = measureText(docxText(xml));
+    return { words: length.words, method: "docx", length };
   }
   throw new CountError("formato", "Formati letti nel browser: TXT e DOCX. In alternativa incolla il testo.");
 }
