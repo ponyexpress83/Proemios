@@ -8,8 +8,8 @@ export const BRAND = {
   // Proemios è il marchio; la società che eroga i servizi è Smart Content.
   // L'anagrafica completa (sede, P. IVA, REA, PEC) sta in config/legal.ts.
   legalName: "Smart Content S.r.l.s.",
-  payoff: "Dalle idee alle opere",
-  payoffEn: "From ideas to works",
+  payoff: "Dall'idea al lettore",
+  payoffEn: "From idea to reader",
   // Dominio principale. Il .com appartiene a terzi: non generare mai URL su proemios.com.
   domain: "proemios.it",
   url: "https://proemios.it",

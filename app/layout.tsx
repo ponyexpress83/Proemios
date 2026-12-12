@@ -11,7 +11,7 @@ import { FasciaDemo } from "@/components/layout/fascia-demo";
 import { analysisConfigured } from "@/lib/platform/analysis";
 
 
-import { JsonLd, organizationJsonLd, assoluto, indicizzazioneBloccata } from "@/lib/seo";
+import { JsonLd, organizationJsonLd, webSiteJsonLd, assoluto, indicizzazioneBloccata } from "@/lib/seo";
 import "./globals.css";
 import "./editorial.css";
 import "./experience.css";
@@ -63,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={[organizationJsonLd(), webSiteJsonLd()]} />
         <a
           href="#contenuto"
           className="focus:rounded-campo focus:bg-alloro focus:text-carta sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2"
