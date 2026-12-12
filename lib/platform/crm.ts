@@ -37,6 +37,7 @@ import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { enqueueMail, protectMailHtml } from "./mail";
 import { purchaseRuleSchema, defaultPurchaseRule, journeyStage, purchasePath, type PurchaseRule } from "./commercial";
 import { recordFunnel } from "./funnel";
+import { rescoreForQuote } from "./lead-scoring";
 import { paymentOrders, affiliateConversions, contracts, leadActivities } from "@/db/platform-schema";
 import { pipelineState, normalizeStage, manualTransitionAllowed, PIPELINE_STATES, MANUAL_STATES, PAID_STATUSES, type PipelineState } from "./pipeline";
 import { can } from "./permissions";
@@ -734,6 +735,7 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
       })
       .where(eq(quoteRecords.quoteId, id));
     await recordFunnel(tx, "quote_accepted", id, { tier: body.tier });
+    await rescoreForQuote(tx, id, { quoteAccepted: true });
     // Istantanea dell'attribuzione al momento della vendita: i cambi di responsabile successivi non la toccano.
     const attribution = await snapshotAttribution(tx, id, { id: actor.id, email: actor.email });
     await emitEvent(tx, "quote.accepted", id, id, { quoteId: id, dealId: record.dealId, tier: body.tier, version: record.version, attribution: attribution ? { path: attribution.path, status: attribution.status, closing: attribution.closing, ruleVersion: attribution.ruleVersion } : null });

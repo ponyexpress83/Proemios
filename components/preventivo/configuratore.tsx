@@ -18,7 +18,8 @@ import { Report } from "@/components/analisi/report";
 import type { ReportCompleto } from "@/lib/ai";
 import { hasManuscript, applyAnalysisWords, type QuotePrefill } from "@/lib/quote-brief";
 import { purchasePath } from "@/lib/platform/commercial";
-import { countWords, wordsFromFile } from "@/lib/word-count";
+import { wordsFromFile } from "@/lib/word-count";
+import { describeLength, estimateFromWords, measureText, type TextLength } from "@/lib/length";
 import type { MaterialAmount } from "@/config/pricing";
 import { UI } from "@/config/copy";
 import { euro, numero } from "@/lib/format";
@@ -91,6 +92,8 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30 }
   const [trap, setTrap] = useState("");
   const [pasted, setPasted] = useState("");
   const [countNote, setCountNote] = useState("");
+  // Misura esatta dell'ultimo testo contato: vale finché il numero di parole resta quello.
+  const [measured, setMeasured] = useState<TextLength | null>(null);
   const [risultato, setRisultato] = useState<{ esito: QuoteResult; quoteId: string; demo: boolean; commercialState: "estimate" | "offer"; expiresAt: string | null } | null>(null);
   const [s, setS] = useState<Stato>({
     tipo: precompilato?.tipo ?? null,
@@ -182,7 +185,8 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30 }
     try {
       const result = await wordsFromFile(file);
       agg("parole", result.words);
-      setCountNote(`${numero(result.words)} parole contate nel browser (${result.method.toUpperCase()}). Il file non è stato inviato.`);
+      setMeasured(result.length);
+      setCountNote(`${describeLength(result.length)}, contate nel browser (${result.method.toUpperCase()}). Il file non è stato inviato.`);
     } catch (e) {
       setCountNote(e instanceof Error ? e.message : "Conteggio non riuscito: indica il numero a mano.");
     }
@@ -362,11 +366,14 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30 }
               <div className="mt-5 max-w-xs">
                 <Campo id="parole" label="Oppure indica il numero preciso">{(p) => <Input {...p} tono="carta" type="number" inputMode="numeric" min={1} max={2_000_000} step={1} value={s.parole || ""} onChange={(e) => agg("parole", Number(e.target.value))} className="cifre text-lg" />}</Campo>
               </div>
+              {s.parole > 0 && !soloMateriali && (
+                <p className="glossa text-stampa mt-4" data-testid="lunghezza">{describeLength(measured && measured.words === s.parole ? measured : estimateFromWords(s.parole))}. Una cartella editoriale è di 1.800 battute, spazi inclusi: non è una pagina di Word.</p>
+              )}
               {manuscript && (
                 <details className="quote-count mt-6">
                   <summary>Conta le parole dal testo o dal file</summary>
                   <div className="mt-4 space-y-4">
-                    <Campo id="pv-incolla" label="Incolla il testo" hint="Resta nel tuo browser: serve solo a contare.">{(p) => <AreaTesto {...p} tono="carta" rows={4} value={pasted} onChange={(e) => { setPasted(e.target.value); const n = countWords(e.target.value); if (n > 0) { agg("parole", n); setCountNote(`${numero(n)} parole nel testo incollato.`); } }} />}</Campo>
+                    <Campo id="pv-incolla" label="Incolla il testo" hint="Resta nel tuo browser: serve solo a contare.">{(p) => <AreaTesto {...p} tono="carta" rows={4} value={pasted} onChange={(e) => { setPasted(e.target.value); const length = measureText(e.target.value); if (length.words > 0) { agg("parole", length.words); setMeasured(length); setCountNote(`${describeLength(length)} nel testo incollato.`); } }} />}</Campo>
                     <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="I PDF non si leggono qui: incolla il testo o scrivi il numero.">{(p) => <input {...p} type="file" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full text-sm" onChange={(e) => countFile(e.target.files?.[0])} />}</Campo>
                     {countNote && <p className="glossa text-stampa" role="status">{countNote}</p>}
                   </div>

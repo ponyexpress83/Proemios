@@ -14,13 +14,16 @@
  * passato): i dati di prova già nel database non finiscono in HubSpot. Nelle
  * anteprime resta spenta salvo HUBSPOT_SYNC_PREVIEW=1.
  */
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { user } from "@/db/auth-schema";
 import { crmDeals, crmEvents } from "@/db/crm-schema";
 import { platformSettings, quoteRecords } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
+import type { LeadAttribution } from "@/lib/attribution";
+import { describeLength, estimateFromWords } from "@/lib/length";
+import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import {
   HubSpotError,
   createDeal,
@@ -136,8 +139,34 @@ async function emailOf(userId: string | null | undefined) {
 /** Contatto per email. L'origine si scrive solo alla nuova richiesta: gli eventi successivi non la sovrascrivono. */
 async function contactFor(ctx: Ctx, lead: typeof leads.$inferSelect, source?: string | null) {
   const { firstname, lastname } = splitName(lead.nome);
-  const origin = source === undefined ? null : source ?? lead.sourceKind ?? lead.fonte;
-  return upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable({ firstname, lastname, phone: lead.telefono, proemios_origine: origin, proemios_lead_id: lead.id }, ctx.available.contacts));
+  const first = source !== undefined;
+  const origin = first ? source ?? lead.sourceKind ?? lead.fonte : null;
+  // Provenienza della prima visita: solo alla nuova richiesta, mai sovrascritta dopo.
+  const a = first ? ((lead.attribution ?? {}) as LeadAttribution) : {};
+  return upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable({ firstname, lastname, phone: lead.telefono, proemios_origine: origin, proemios_lead_id: lead.id, proemios_utm_source: a.utmSource, proemios_utm_medium: a.utmMedium, proemios_utm_campaign: a.utmCampaign, proemios_landing: a.landingPath, proemios_consenso_marketing: lead.consensoMarketing ? "sì" : lead.marketingRevokedAt ? "revocato" : "no" }, ctx.available.contacts));
+}
+/** Punteggio aggiornato: cambia quando il cliente accetta o avvia il pagamento. */
+function scoreProps(lead: typeof leads.$inferSelect) {
+  const detail = lead.leadScoreDetail;
+  return { proemios_punteggio: lead.leadScore, proemios_priorita: detail ? LEAD_BAND_LABELS[detail.band] : null, proemios_motivi_punteggio: detail ? detail.reasons.map((r) => r.label).join("; ").slice(0, 900) : null };
+}
+/** Dati commerciali della richiesta per la trattativa: cosa chiede, quanto è lungo il testo, quanto vale e con che priorità. */
+async function commercialProps(lead: typeof leads.$inferSelect) {
+  const [quote] = await getDb().select().from(quotes).where(eq(quotes.leadId, lead.id)).orderBy(desc(quotes.createdAt)).limit(1);
+  const input = (quote?.input ?? {}) as { projectType?: string; singleService?: string; requestedServices?: string[]; wordCount?: number; urgency?: string };
+  const detail = lead.leadScoreDetail;
+  const next = detail?.band === "high" ? "Chiamare o scrivere oggi: il contatto è pronto a decidere" : detail?.band === "medium" ? "Scrivere entro la scadenza e proporre il passo successivo" : "Qualificare: capire progetto, tempi e budget";
+  return {
+    proemios_tipo_progetto: input.projectType,
+    proemios_servizi_richiesti: input.singleService ?? (input.requestedServices?.length ? input.requestedServices.join(", ") : null),
+    proemios_lunghezza: input.wordCount ? describeLength(estimateFromWords(input.wordCount)) : null,
+    proemios_urgenza: input.urgency,
+    proemios_preventivo_totale: quote?.prezzoTotale != null ? quote.prezzoTotale.toFixed(2) : null,
+    ...(quote?.prezzoTotale != null ? { amount: quote.prezzoTotale.toFixed(2) } : {}),
+    proemios_quote_id: quote?.id,
+    ...scoreProps(lead),
+    proemios_prossima_azione: lead.nextAction ?? (detail ? next : null),
+  };
 }
 /** Responsabile in HubSpot: chi segue la trattativa in Proemios, altrimenti il responsabile commerciale configurato. */
 async function salesOwner(ctx: Ctx, crmDealId: string | null) {
@@ -168,6 +197,7 @@ async function leadCreated(ctx: Ctx, leadId: string, crmDealId: string | null, s
   if (!lead) return;
   const contactId = await contactFor(ctx, lead, source);
   const deal = await ensureDeal(ctx, lead, crmDealId, contactId);
+  await updateDeal(ctx.client, deal.id, onlyAvailable(await commercialProps(lead), ctx.available.deals), null);
   const owner = await salesOwner(ctx, crmDealId);
   await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
 }
@@ -190,7 +220,7 @@ async function quoteAccepted(ctx: Ctx, quoteId: string, tier: string | null) {
   const pkg = q.pkg ?? ((q.quote.pacchettiGenerati as QuotePackage[] | null) ?? []).find((p) => p.tier === tier) ?? null;
   const contactId = await contactFor(ctx, q.lead);
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
-  await updateDeal(ctx.client, deal.id, onlyAvailable({ dealstage: hubSpotConfig().acceptedStage, ...(pkg ? { amount: pkg.total.toFixed(2) } : {}), proemios_quote_id: quoteId, proemios_servizio: q.service, proemios_pacchetto: pkg?.name ?? tier, proemios_stato: "contratto accettato, acconto da pagare" }, ctx.available.deals), contactId);
+  await updateDeal(ctx.client, deal.id, onlyAvailable({ dealstage: hubSpotConfig().acceptedStage, ...(pkg ? { amount: pkg.total.toFixed(2) } : {}), proemios_quote_id: quoteId, proemios_servizio: q.service, proemios_pacchetto: pkg?.name ?? tier, proemios_stato: "contratto accettato, acconto da pagare", ...scoreProps(q.lead), proemios_prossima_azione: "Seguire il pagamento dell'acconto" }, ctx.available.deals), contactId);
 }
 
 async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequence: number, amountCents: number) {
@@ -201,7 +231,7 @@ async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequenc
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
   const euro = (amountCents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2 });
   const label = kind === "deposit" ? "acconto" : `saldo${sequence > 1 ? ` (rata ${sequence})` : ""}`;
-  const props: Record<string, string | number | null> = { proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da Stripe`, proemios_stato: kind === "deposit" ? "acconto incassato" : "saldo incassato" };
+  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da Stripe`, proemios_stato: kind === "deposit" ? "acconto incassato" : "saldo incassato" };
   if (kind === "deposit") Object.assign(props, { dealstage: cfg.wonStage, closedate: ctx.now.toISOString(), ...(q.pkg ? { amount: q.pkg.total.toFixed(2), proemios_pacchetto: q.pkg.name } : {}), proemios_servizio: q.service });
   await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), contactId);
   if (kind !== "deposit") return;

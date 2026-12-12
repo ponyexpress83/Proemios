@@ -643,3 +643,23 @@ describe("final version: delivered to the client only after the confirmed balanc
     expect((await data(await call("coord", `studio/documents/${documentId}`))).finalDeliveryAllowed).toBe(false);
   });
 });
+
+describe("lead score follows the facts and its rule is versioned", () => {
+  it("rescored the lead when the client accepted, and applies an approved rule only from then on", async () => {
+    const [quote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, quoteId));
+    const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, quote!.leadId));
+    expect(lead!.leadScoreDetail!.reasons.map((r) => r.key)).toEqual(expect.arrayContaining(["base", "quoteAccepted"]));
+    expect(lead!.leadScoreDetail!.ruleVersion).toBe("punteggio-proposta-v1");
+    const rules = (await data(await call("owner", "crm/settings"))).settings["lead-score-rules"];
+    expect((await call("seller", "crm/settings", "PUT", { key: "lead-score-rules", value: { ...rules, version: "punteggio-v2" } })).status).toBe(403);
+    expect((await call("owner", "crm/settings", "PUT", { key: "lead-score-rules", value: { ...rules, version: "punteggio-v2", thresholds: { high: 40, medium: 60 } } })).status).toBe(422);
+    await data(await call("owner", "crm/settings", "PUT", { key: "lead-score-rules", value: { ...rules, version: "punteggio-v2", weights: { ...rules.weights, base: 30 } } }));
+    // Il punteggio già salvato resta com'era finché non arriva un fatto nuovo.
+    const [same] = await db.select().from(schema.leads).where(eq(schema.leads.id, quote!.leadId));
+    expect(same!.leadScore).toBe(lead!.leadScore);
+    const { rescoreForQuote } = await import("@/lib/platform/lead-scoring");
+    const updated = await rescoreForQuote(db as never, quoteId, { checkoutStarted: true });
+    expect(updated!.leadScoreDetail).toMatchObject({ ruleVersion: "punteggio-v2" });
+    expect(updated!.leadScore).toBe(Math.min(100, lead!.leadScore! + 20 + 20));
+  });
+});

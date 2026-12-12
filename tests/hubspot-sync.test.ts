@@ -103,12 +103,12 @@ beforeAll(async () => {
   Object.assign(process.env, { HUBSPOT_ACCESS_TOKEN: "synthetic-hubspot-token", HUBSPOT_SYNC_FROM: "2000-01-01T00:00:00.000Z", HUBSPOT_OPS_OWNER_EMAIL: "alberto@example.test", HUBSPOT_SALES_OWNER_EMAIL: "vendite@example.test" });
   const [seller] = await db.insert(identity.user).values({ id: "seller-1", name: "Venditrice", email: "vendite@example.test", emailVerified: true }).returning();
   sellerId = seller!.id;
-  const [lead] = await db.insert(schema.leads).values({ nome: "Marta Rossi", email: "Marta.Rossi@example.test", telefono: "+39 333 0000000", fonte: "preventivo" }).returning();
+  const [lead] = await db.insert(schema.leads).values({ nome: "Marta Rossi", email: "Marta.Rossi@example.test", telefono: "+39 333 0000000", fonte: "preventivo", consensoMarketing: true, attribution: { utmSource: "google", utmMedium: "cpc", utmCampaign: "lancio-dicembre", landingPath: "/servizi/editing" }, leadScore: 55, leadScoreDetail: { ruleVersion: "test", band: "medium", reasons: [{ key: "base", label: "Richiesta ricevuta", points: 10 }, { key: "quoteGenerated", label: "Preventivo generato e salvato", points: 10 }], signals: {}, at: "2026-12-12T00:00:00.000Z" } }).returning();
   leadId = lead!.id;
   const [contact] = await db.insert(crm.crmContacts).values({ name: "Marta Rossi", email: "marta.rossi@example.test", emailNormalized: "marta.rossi@example.test" }).returning();
   const [deal] = await db.insert(crm.crmDeals).values({ contactId: contact!.id, title: "Romanzo di Marta", ownerId: sellerId }).returning();
   dealId = deal!.id;
-  const [quote] = await db.insert(schema.quotes).values({ leadId, input: { projectType: "romanzo", requestedServices: ["editing", "layout"] }, pacchettiGenerati: [pkg] }).returning();
+  const [quote] = await db.insert(schema.quotes).values({ leadId, input: { projectType: "romanzo", requestedServices: ["editing", "layout"], wordCount: 52000, urgency: "standard" }, pacchettiGenerati: [pkg], prezzoTotale: 2200 }).returning();
   quoteId = quote!.id;
   await db.insert(platform.quoteRecords).values({ quoteId, pricingVersion: "test", dealId, selectedTier: "consigliato" });
 });
@@ -126,11 +126,14 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     const hs = fakeHubSpot();
     expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 3, failed: 0 });
     const contact = hs.s.contacts.get("marta.rossi@example.test")!;
-    expect(contact.properties).toMatchObject({ firstname: "Marta", lastname: "Rossi", proemios_origine: "preventivatore", proemios_lead_id: leadId });
+    expect(contact.properties).toMatchObject({ firstname: "Marta", lastname: "Rossi", proemios_origine: "preventivatore", proemios_lead_id: leadId, proemios_utm_source: "google", proemios_utm_medium: "cpc", proemios_utm_campaign: "lancio-dicembre", proemios_landing: "/servizi/editing", proemios_consenso_marketing: "sì" });
     expect(hs.s.deals.size).toBe(1);
     const deal = [...hs.s.deals.values()][0]!;
     expect(deal.properties).toMatchObject({ dealname: "Proemios · Romanzo di Marta", pipeline: "default", dealstage: "closedwon", amount: "2200.00", proemios_deal_id: dealId, proemios_quote_id: quoteId, proemios_pacchetto: "Consigliato", proemios_stato: "acconto incassato", hubspot_owner_id: "o-sales" });
     expect(deal.properties.proemios_incassi).toContain("acconto: € 880,00");
+    // Dati commerciali per chi vende: cosa chiede, quanto è lungo, quanto vale, con che priorità.
+    expect(deal.properties).toMatchObject({ proemios_tipo_progetto: "romanzo", proemios_servizi_richiesti: "editing, layout", proemios_urgenza: "standard", proemios_preventivo_totale: "2200.00", proemios_punteggio: 55, proemios_priorita: "Priorità media", proemios_motivi_punteggio: "Richiesta ricevuta; Preventivo generato e salvato" });
+    expect(deal.properties.proemios_lunghezza).toBe("52.000 parole · circa 312.000 battute · circa 173,4 cartelle · circa 174 pagine");
     expect(deal.lines.map((l) => hs.s.lines.get(l)!.name)).toEqual(["Editing professionale", "Impaginazione cartacea"]);
     const tasks = deal.tasks.map((t) => hs.s.tasks.get(t)!);
     expect(tasks.map((t) => t.hs_task_subject)).toEqual(["Primo contatto: Marta Rossi", "Acconto incassato: avvia la produzione · Marta Rossi"]);

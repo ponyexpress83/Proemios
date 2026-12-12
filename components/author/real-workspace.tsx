@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { BookOpen, FolderOpen, CreditCard, MessageSquare, FileText, ArrowRight, CheckCircle2, Clock3, LogOut, PlusCircle, Upload, ThumbsUp, RotateCcw, Bell, UserRound, CalendarDays } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { BRAND } from "@/config/brand";
 import { platformApi } from "@/components/platform/workspace";
 import type { Grant } from "@/lib/platform/permissions";
 import { JOURNEY_LABELS, type JourneyStage } from "@/lib/platform/commercial";
@@ -88,7 +89,7 @@ export function RealAuthorWorkspace({ user }: Props) {
   const referent = (p: Project) => p.referent?.name ?? p.members[0]?.name ?? null;
   return <div className="author-workspace proemios-author-real">
     <aside className="author-sidebar">
-      <Link href="/" className="author-logo">proemios<span>Dalle idee alle opere</span></Link>
+      <Link href="/" className="author-logo">proemios<span>{BRAND.payoff}</span></Link>
       <p className="sidebar-label">IL TUO SPAZIO</p>
       <nav aria-label="Navigazione autore">{nav.map(([id, label, Icon]) => <button type="button" key={id} className={view === id ? "active" : ""} aria-current={view === id ? "page" : undefined} onClick={() => open(id)}><Icon size={19} />{label}{id === "quotes" && pending > 0 ? <span className="sidebar-counter">{pending}</span> : null}{id === "notifications" && unread > 0 ? <span className="sidebar-counter" aria-label={`${unread} notifiche non lette`}>{unread}</span> : null}</button>)}</nav>
       <div className="sidebar-project"><BookOpen size={22} /><strong>{latest?.title ?? "Il tuo prossimo libro"}</strong><span>{latest ? labels[latest.stage] ?? latest.stage : "Il tuo progetto inizia da qui"}</span></div>

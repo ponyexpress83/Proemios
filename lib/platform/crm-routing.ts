@@ -6,6 +6,7 @@
  * venditore è offline: le scadenze mancate producono un avviso, non uno spostamento.
  */
 import { and, eq, inArray, isNull, lt, sql, notInArray } from "drizzle-orm";
+import { rescoreLead } from "./lead-scoring";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
@@ -105,6 +106,8 @@ export async function routeLead(tx: Tx, leadId: string, options: { now?: Date; n
   const now = options.now ?? new Date();
   const rules = await assignmentRules(tx);
   const { lead, contact, deal, reused } = await attachLead(tx, leadId, { createdBy: options.actorId ?? null });
+  // Ogni richiesta ha un punteggio con i suoi motivi: chi arriva dal preventivo lo ha già, per le altre si parte dai dati della richiesta.
+  if (!lead.leadScoreDetail) await rescoreLead(tx, leadId, {});
   const mode: AssignmentMode = (lead.sourceKind && rules.sourceModes[lead.sourceKind as keyof typeof rules.sourceModes]) || rules.mode;
   const candidates = await salesCandidates(tx);
   const owner = reused && deal.ownerId ? candidates.find((c) => c.userId === deal.ownerId) : undefined;

@@ -80,6 +80,20 @@ export function organizationJsonLd(): Json {
   };
 }
 
+/** Il sito come entità: nome, editore e lingua. Niente azione di ricerca: il sito non ha una ricerca interna. */
+export function webSiteJsonLd(): Json {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: BRAND.name,
+    alternateName: `${BRAND.name} — ${BRAND.payoff}`,
+    url: assoluto("/"),
+    inLanguage: "it-IT",
+    description: BRAND.description,
+    publisher: { "@type": "Organization", name: BRAND.name, legalName: BRAND.legalName, url: assoluto("/") },
+  };
+}
+
 export function serviceJsonLd(params: {
   nome: string;
   descrizione: string;

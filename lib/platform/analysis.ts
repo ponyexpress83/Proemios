@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { analysisJobs, notifications } from "@/db/platform-schema";
 import { user } from "@/db/auth-schema";
-import { analizza, aiConfigurata, estratto, AiError, type ReportCompleto } from "@/lib/ai";
+import { analizza, aiConfigurata, estratto, paroleEstratto, AiError, type ReportCompleto } from "@/lib/ai";
 import { calcolaMetriche, type MetricheTesto } from "@/lib/metrics";
 import { costBandForAnalysis } from "@/lib/pricing";
 import { estraiTesto, estensioneDi } from "@/lib/extract";
@@ -93,14 +93,16 @@ export async function runAnalysisJob(id: string) {
   if (!job?.sourceKey) return;
   try {
     const text = await new Response(await readPrivate(job.sourceKey)).text();
-    const result = await analizza(text), metrics = job.metrics as MetricheTesto;
-    const report: ReportCompleto = { ...result, metriche: metrics, fasciaCosto: costBandForAnalysis(metrics.parole, result.livelloIntervento), generatoIl: new Date().toISOString() };
+    const result = await analizza(text, { actorId: job.userId }), metrics = job.metrics as MetricheTesto;
+    // Il file salvato è già l'estratto: l'ambito dice quanta parte del testo ha letto il modello.
+    const analysed = Math.min(metrics.parole, paroleEstratto());
+    const report: ReportCompleto = { ...result, ambito: { paroleAnalizzate: analysed, paroleTotali: metrics.parole, estratto: analysed < metrics.parole }, metriche: metrics, fasciaCosto: costBandForAnalysis(metrics.parole, result.livelloIntervento), generatoIl: new Date().toISOString() };
     await getDb().transaction(async tx => {
       await tx.update(analysisJobs).set({ report, status: "completed", errorCode: null, lockedUntil: null, updatedAt: new Date() }).where(eq(analysisJobs.id, id));
       await tx.insert(notifications).values({ userId: job.userId, title: "Il report automatico è pronto", body: "Puoi consultarlo nello spazio delle analisi.", href: `/analisi-manoscritto?jobId=${id}` });
     });
     const [person] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, job.userId));
-    if (person) await enqueueMail(`analysis:${id}:ready`, { to: person.email, subject: "Il report automatico è pronto · Proemios", html: impaginaEmail("Il report è pronto", "<p>Accedi al tuo spazio per consultare il report. Le metriche riguardano il file completo; il giudizio automatico usa un estratto di massimo 8.000 parole.</p>") });
+    if (person) await enqueueMail(`analysis:${id}:ready`, { to: person.email, subject: "Il report automatico è pronto · Proemios", html: impaginaEmail("Il report è pronto", `<p>Accedi al tuo spazio per consultare il report. Le metriche riguardano il file completo; il giudizio automatico usa un estratto di massimo ${paroleEstratto().toLocaleString("it-IT")} parole.</p>`) });
   } catch (error) {
     const [current] = await getDb().select({ status: analysisJobs.status }).from(analysisJobs).where(eq(analysisJobs.id, id));
     if (current?.status === "completed") return;
