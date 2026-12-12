@@ -1,23 +1,43 @@
 # Proemios
 
-Sito editoriale Next.js/React e candidato operativo per autori e team. Identità pubblica conservata: barra avorio, footer blu scuro, logo attuale, libro interattivo, sei scene e cinque percorsi.
+Piattaforma editoriale per autori: sito pubblico, preventivo online, contratto, pagamenti, area del cliente, produzione con editor e AI, revisioni. Next.js 15, React 19, TypeScript, Postgres (Neon, Drizzle), Better Auth, Stripe, Resend, Fatture in Cloud, HubSpot.
 
-**Stato: candidato bloccato per l’uso reale; percorso completo scritto e verificato in test, da attivare con le configurazioni esterne** (vedi `docs/CONSEGNA_2026-10-16.md`, `AGENTS.md`). Auth personale/TOTP, progetti, CRM, proposte/PDF, ledger, outbox e jobs persistenti sono implementati. Le prove locali non certificano provider, dominio o account reali. Vedere [stato e requisiti](docs/production/STATUS.md) e [checklist](docs/production/RELEASE.md).
+**Stato al 12/12/2026.** Il codice per vendere è pronto e verificato nei test con servizi simulati. Non è in produzione: l'indirizzo pubblico mostra ancora una demo e nessun servizio esterno è stato collegato o provato. Stato, blocchi e prossimi passi: [docs/RELEASE_STATUS.md](docs/RELEASE_STATUS.md).
 
 ## Avvio
 
-Node 24, `npm ci`. Copiare `.env.example` in un file protetto locale e configurare solo servizi autorizzati. `npm run dev`; per verifica `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Le nuove integrazioni richiedono Postgres e servizi elencati nell’esempio. Nessuna chiave reale nel repository.
+```bash
+npm ci
+npm run dev
+```
 
-`npm run db:migrate` applica migrazioni additive: prima backup/restore e prova staging. Non usare db:push/reset su dati live. Seed soltanto test isolati. Test integrazione usa PostgreSQL PGlite, identità sintetiche e trasporti locali privati: nessuna email o transazione esterna.
+Copia `.env.example` in un file locale protetto e configura solo i servizi autorizzati. Senza `DATABASE_URL` le funzioni che dipendono dal database rispondono «non disponibile»: non si attiva nessuna demo.
 
-## Sicurezza e ambienti
+## Verifica
 
-Missing DATABASE_URL non abilita demo. DEMO_MODE è esplicito e mai attivo in produzione. Endpoint dipendenti rispondono 503 se non configurati; nessuna dashboard sintetica allo spazio reale. `/area-autore`, `/area-team` e `/admin` portano allo spazio autenticato, senza Basic Auth o password condivise. I permessi sono verificati sul server per risorsa; nascondere il menu non autorizza l’API.
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+```
 
-NEXT_PUBLIC_SITE_URL resta `https://proemios.it`; APP_URL/BETTER_AUTH_URL identificano l’origine applicativa autorizzata della preview/produzione. Preview noindex; PROEMIOS_PRODUCTION_READY soltanto dopo i gate. Nessun deploy produzione autorizzato da questa PR.
+I test usano un Postgres isolato (PGlite) con le migrazioni reali e servizi esterni simulati: nessuna email, pagamento, fattura o chiamata AI reale.
 
-Auth Better Auth 1.7.7 con password hash della libreria, verifica email e TOTP staff. Sessioni DB senza cookie cache; deleghe/revoche personali. Bootstrap owner vincolato all’email verificata autorizzata e una tantum, da chiudere dopo uso. Nessun account reale o invito inventato.
+## Migrazioni
 
-AI e pagamenti sono subordinati a configurazione e policy approvate. Analisi: metriche sull’intero file, giudizio su estratto fino 8000 parole, file massimo4MB, concorrente massimo1, quote approvate, report solo se provider riesce. Blob private/scanner necessari per file binari. PDF preventivo e accettazione app distinti da fattura/firma elettronica.
+Modifica lo schema in `db/`, poi `DATABASE_URL=postgresql://x@localhost/x npx drizzle-kit generate --name <nome>`. Le migrazioni sono additive. Su dati reali: prima un backup, poi `npm run db:migrate`. Mai `db:push`.
 
-Documentazione: [account](docs/production/ACCOUNTS.md), [input aziendali](docs/production/BUSINESS_INPUTS.md), [dati](docs/production/DATA.md), [gestione](docs/production/RUNBOOK.md), [backlog](docs/production/BACKLOG.md). Gli audit precedenti in evidence sono storici, non risultati dell’attuale versione. Le note di demo di altre consegne non sono istruzioni operative per questa versione.
+## Documenti
+
+| Per | Documento |
+|---|---|
+| Stato e blocchi | [RELEASE_STATUS](docs/RELEASE_STATUS.md), [PROJECT_AUDIT](docs/PROJECT_AUDIT.md) |
+| Lanciare | [LAUNCH_CHECKLIST](docs/LAUNCH_CHECKLIST.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [ROLLBACK](docs/ROLLBACK.md), [prompt per Cowork](docs/PROMPT_COWORK_LANCIO_OGGI.md) |
+| Configurare | [ENVIRONMENT_VARIABLES](docs/ENVIRONMENT_VARIABLES.md), [INTEGRATIONS](docs/INTEGRATIONS.md) |
+| Prezzi | [PRICING_RULES](docs/PRICING_RULES.md) |
+| Vendite e HubSpot | [SALES_WORKFLOW](docs/SALES_WORKFLOW.md), [PROEMIOS_HUBSPOT](docs/PROEMIOS_HUBSPOT.md) |
+| Sicurezza e test | [SECURITY_PRIVACY](docs/SECURITY_PRIVACY.md), [TEST_REPORT](docs/TEST_REPORT.md) |
+| Ricerca e assistenti | [SEO_GEO_AEO](docs/SEO_GEO_AEO.md), [CHATGPT_INTEGRATION](docs/CHATGPT_INTEGRATION.md) |
+| Codice | [ARCHITECTURE](docs/ARCHITECTURE.md), [AGENTS.md](AGENTS.md) |
+
+## Regole che non si cambiano senza autorizzazione
+
+Prezzi e acconto; conferma dei pagamenti solo da webhook firmato; permessi sempre sul server; nessuna chiave nel repository; nessun testo legale pubblicato senza revisione. L'elenco completo è in [AGENTS.md](AGENTS.md).

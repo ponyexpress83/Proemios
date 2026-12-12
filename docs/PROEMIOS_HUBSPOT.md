@@ -16,7 +16,7 @@ La sincronizzazione legge il registro degli eventi stabili (`crm_events`) nel la
 
 | Evento in Proemios | Cosa succede in HubSpot |
 |---|---|
-| Nuova richiesta (sito, preventivatore, analisi, inserimento a mano) | **Contatto** (nome, cognome, telefono, `proemios_origine`). **Trattativa** nella prima fase della pipeline, con il responsabile. **Attività** «Primo contatto», con scadenza di 4 ore lavorative. Se il commerciale ha già una trattativa aperta per quel contatto, Proemios la collega invece di crearne una nuova |
+| Nuova richiesta (sito, preventivatore, analisi, inserimento a mano) | **Contatto** (nome, cognome, telefono, `proemios_origine`, UTM, pagina di arrivo, consenso alle comunicazioni facoltative). **Trattativa** nella prima fase della pipeline, con il responsabile e i dati commerciali: tipo di progetto, servizi richiesti, lunghezza in parole e cartelle, tempi, totale del preventivo, punteggio, priorità, motivi e prossima azione. **Attività** «Primo contatto», con scadenza di 4 ore lavorative. Se il commerciale ha già una trattativa aperta per quel contatto, Proemios la collega invece di crearne una nuova |
 | Contratto accettato | Fase «contratto accettato». Importo del pacchetto, servizio e pacchetto |
 | Acconto verificato da Stripe | Trattativa **vinta**. Righe d'ordine dal pacchetto (una volta sola). **Attività per la produzione** «Acconto incassato: avvia la produzione», assegnata a `HUBSPOT_OPS_OWNER_EMAIL` (Alberto) |
 | Saldo o rata verificati | Incasso registrato sulla trattativa (`proemios_incassi`) |

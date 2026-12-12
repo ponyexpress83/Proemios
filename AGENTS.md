@@ -23,6 +23,11 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | Attribuzione di sessione | `lib/attribution.ts`, `lib/attribution-client.ts`, `components/marketing/session-attribution.tsx` |
 | Analytics con consenso | `lib/analytics.ts`, `components/marketing/analytics.tsx` |
 | Brevo (predisposto) | `lib/platform/brevo.ts`, `app/api/webhooks/brevo/route.ts` |
+| Lunghezza del testo: parole, battute, cartelle editoriali da 1.800 battute, pagine | `lib/length.ts`, `lib/word-count.ts` |
+| Punteggio dei contatti: motore puro, regola versionata `lead-score-rules`, salvataggio con i motivi e ricalcolo | `lib/crm-core/lead-score.ts`, `lib/platform/lead-scoring.ts`, migrazione `drizzle/0015_lead_score_detail.sql` |
+| Analisi del manoscritto: estratto, output strutturato, report | `lib/ai.ts` (chiama `lib/platform/ai-client.ts`), `lib/metrics.ts`, `lib/platform/analysis.ts`, `components/analisi/report.tsx` |
+| Strumenti per assistenti (MCP, sola lettura, dietro `MCP_ENABLED`) | `lib/mcp/tools.ts`, `lib/mcp/server.ts`, `app/api/mcp/route.ts` |
+| SEO: metadata, dati strutturati, robots, sitemap, llms.txt | `lib/seo.tsx`, `app/robots.ts`, `app/sitemap.ts`, `app/llms.txt/route.ts` |
 | HubSpot (CRM commerciale): client, sincronizzazione dagli eventi `crm_events`, modalità CRM e ruoli ritirati | `lib/platform/hubspot.ts`, `lib/platform/hubspot-sync.ts` (passo del lavoro frequente), `lib/crm-mode.ts`, `docs/PROEMIOS_HUBSPOT.md` |
 | Permessi e ruoli | `lib/platform/permissions.ts`, `lib/platform/access.ts`, `lib/platform/realms.ts` |
 | Router della piattaforma | `app/api/platform/[...path]/route.ts` |
@@ -51,7 +56,7 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | Proemios 2.0: revisioni del cliente, cicli inclusi, controllo qualità | `lib/platform/documents/revisions.ts` |
 | Proemios 2.0: cruscotto di produzione, adattatore Google Docs | `lib/platform/documents/production.ts`, `lib/platform/documents/google.ts`, `app/api/integrations/google/callback/route.ts` |
 | Proemios 2.0: cabina di regia, marginalità, costi di progetto, home del venditore e assistente | `lib/platform/admin-dashboard.ts`, `lib/platform/crm-seller.ts`; interfacce `components/platform/studio-views.tsx`, `seller-views.tsx`, `components/author/documents.tsx` |
-| Documentazione operativa | `docs/*.md`, per Proemios 2.0 `docs/PROEMIOS_*.md`; , in particolare `docs/CONSEGNA_CRM_2026-10-17.md`, `docs/CRM_OPERATIVO.md`, `docs/CRM_ARCHITETTURA.md` |
+| Documentazione operativa | per il lancio commerciale `docs/RELEASE_STATUS.md`, `docs/LAUNCH_CHECKLIST.md`, `docs/PROJECT_AUDIT.md`, `docs/PRICING_RULES.md`, `docs/DEPLOYMENT.md`, `docs/ROLLBACK.md`; `docs/*.md`, per Proemios 2.0 `docs/PROEMIOS_*.md`; , in particolare `docs/CONSEGNA_CRM_2026-10-17.md`, `docs/CRM_OPERATIVO.md`, `docs/CRM_ARCHITETTURA.md` |
 
 ## Regole che non si cambiano senza autorizzazione
 
@@ -71,6 +76,9 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 - Le migrazioni girano tutte in una transazione su un database nuovo: nei dati di migrazione confrontare i valori enum aggiunti nella stessa serie come testo (`"colonna"::text`).
 
 - AI editoriale: Claude produce solo proposte; il testo cambia solo per decisione di una persona (nuova revisione con blocco ottimistico). Nessuna lavorazione parte senza `EDITORIAL_AI_ENABLED=1`, regole `ai-rules` approvate, incasso verificato e contratto; una richiesta di revisione fuori contratto o senza cicli indicati non avvia mai lavorazioni. Il cliente non vede lavorazioni AI, costi, note interne o proposte del team. L'assistente commerciale restituisce solo bozze. Ogni chiamata registra il costo in `ai_usage`.
+- Analisi del manoscritto: il testo dell'autore entra solo come dato nel messaggio utente; il modello non ha strumenti e non decide prezzi; l'estratto non supera il limite dichiarato nell'informativa (8.000 parole). Ogni criticità porta una citazione dal testo.
+- Strumenti MCP: solo lettura, stesso motore dei prezzi del sito, nessun dato salvato e nessun manoscritto ricevuto. Gli strumenti che scrivono o leggono dati personali richiedono autenticazione e conferma.
+- Punteggio dei contatti: ordina il lavoro, non esclude nessuno e non usa dati personali irrilevanti; pesi e soglie solo dalla regola versionata.
 - Nei test i servizi esterni restano simulati (`setAiTransport`, `setGoogleFetch`): non dichiararli verificati finché non sono provati con il servizio reale.
 
 ## Convenzioni
