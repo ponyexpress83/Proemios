@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@neondatabase/serverless": "^0.10.4",
     "@types/pg": "8.23.1",
     "@vercel/blob": "2.8.1",
