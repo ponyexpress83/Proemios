@@ -460,12 +460,14 @@ export function computeQuote(input: PricingInput): QuoteResult {
  */
 export function costBandForAnalysis(
   wordCount: number,
-  level: "correzione-bozze" | "editing-leggero" | "editing-profondo",
+  level: "nessun-intervento" | "correzione-bozze" | "editing-leggero" | "editing-profondo",
 ): { min: number; max: number } {
   const words = Math.max(1, Math.round(wordCount));
 
   const revision =
-    level === "correzione-bozze"
+    level === "nessun-intervento"
+      ? 0
+      : level === "correzione-bozze"
       ? proofreadingCost(words)
       : level === "editing-profondo"
         ? editingCost(words)

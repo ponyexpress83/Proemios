@@ -112,7 +112,7 @@ export function setAiTransport(t: Transport | null) {
   transport = t ?? sdkTransport;
 }
 
-export type AiContext = { purpose: "editorial" | "client_revision" | "sales_assistant"; projectId?: string | null; jobId?: string | null; dealId?: string | null; actorId?: string | null };
+export type AiContext = { purpose: "editorial" | "client_revision" | "sales_assistant" | "manuscript_analysis"; projectId?: string | null; jobId?: string | null; dealId?: string | null; actorId?: string | null };
 /**
  * Una chiamata con costo registrato. Gli errori dell'API arrivano come
  * PlatformError con un codice: «retryable» se ripetere ha senso (limiti,
