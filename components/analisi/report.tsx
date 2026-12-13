@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { Filetto, Etichetta, cx } from "@/components/ui/primitivi";
-import { BottoneLink } from "@/components/ui/bottone";
+import { Bottone, BottoneLink } from "@/components/ui/bottone";
 import { euro, numero } from "@/lib/format";
 import { etichettaGulpease } from "@/lib/metrics";
 import { ANALISI } from "@/config/copy";
@@ -11,6 +11,7 @@ import { BRAND } from "@/config/brand";
 import type { ReportCompleto } from "@/lib/ai";
 
 const LIVELLO: Record<ReportCompleto["livelloIntervento"], string> = {
+  "nessun-intervento": "Nessun intervento sul testo",
   "correzione-bozze": "Correzione di bozze",
   "editing-leggero": "Editing leggero",
   "editing-profondo": "Editing profondo",
@@ -81,7 +82,15 @@ function Elenco({
   );
 }
 
-export function Report({ report, demo = false }: { report: ReportCompleto; demo?: boolean }) {
+export function Report({
+  report,
+  demo = false,
+  onContinue,
+}: {
+  report: ReportCompleto;
+  demo?: boolean;
+  onContinue?: () => void;
+}) {
   const m = report.metriche;
 
   const hrefPreventivo =
@@ -109,6 +118,13 @@ export function Report({ report, demo = false }: { report: ReportCompleto; demo?
           </span>
         </div>
         <p className="prosa-grande text-stampa mt-5">{report.sintesi}</p>
+        {report.ambito ? (
+          <p className="glossa text-stampa mt-3">
+            {report.ambito.estratto
+              ? `Ambito dell'analisi: il giudizio editoriale riguarda le prime ${numero(report.ambito.paroleAnalizzate)} parole su ${numero(report.ambito.paroleTotali)}. Le misure riguardano tutto il file.`
+              : `Ambito dell'analisi: tutto il testo caricato (${numero(report.ambito.paroleTotali)} parole).`}
+          </p>
+        ) : null}
 
         <Filetto className="my-6" tono="carta" />
 
@@ -179,6 +195,31 @@ export function Report({ report, demo = false }: { report: ReportCompleto; demo?
         />
       </div>
 
+      {report.criticita?.length ? (
+        <div>
+          <p className="apparato text-ottone mb-3">Criticità, con la prova nel testo</p>
+          <ol className="space-y-4">
+            {report.criticita.map((c, i) => (
+              <li key={i} className="rounded-scheda border-filetto bg-carta-alta border p-5">
+                <p className="font-display text-inchiostro text-lg font-medium">{c.titolo}</p>
+                <p className="apparato text-stampa mt-1">Gravità {c.gravita} · confidenza del giudizio {c.confidenza}</p>
+                <blockquote className="font-lettura text-stampa border-ottone/60 mt-3 border-l-2 pl-3 text-sm italic leading-relaxed">«{c.evidenza}»</blockquote>
+                <p className="font-lettura text-stampa mt-3 text-sm leading-relaxed">{c.spiegazione}</p>
+                <p className="font-lettura text-inchiostro mt-2 text-sm leading-relaxed"><strong>Cosa fare:</strong> {c.suggerimento}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      {report.limiti?.length ? (
+        <Elenco
+          titolo="Limiti di questa valutazione"
+          voci={report.limiti}
+          vuoto=""
+        />
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Elenco
           titolo="Ripetizioni e tic ricorrenti"
@@ -234,9 +275,15 @@ export function Report({ report, demo = false }: { report: ReportCompleto; demo?
           <h3 className="font-display text-2xl font-medium">{ANALISI.ctaPreventivo}</h3>
           <p className="prosa mt-2 max-w-md">{ANALISI.ctaPreventivoTesto}</p>
         </div>
-        <BottoneLink href={hrefPreventivo} misura="grande" className="shrink-0">
-          Calcola il preventivo
-        </BottoneLink>
+        {onContinue ? (
+          <Bottone misura="grande" onClick={onContinue}>
+            Torna al tuo preventivo →
+          </Bottone>
+        ) : (
+          <BottoneLink href={hrefPreventivo} misura="grande" className="shrink-0">
+            Calcola il preventivo
+          </BottoneLink>
+        )}
       </div>
 
       <p className="text-center">

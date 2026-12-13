@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "./link";
 import { Logo } from "./brand";
+import { BRAND } from "@/config/brand";
 import { services, paths } from "@/lib/editorial-content";
 const nav: [string, string][] = [
   ["Servizi", "/servizi"],
@@ -12,7 +13,7 @@ const nav: [string, string][] = [
   ["Per agenzie", "/per-agenzie"],
   ["Guide", "/blog"],
 ];
-export function Header() {
+export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -49,6 +50,7 @@ export function Header() {
             ))}
           </nav>
           <div className="nav-actions">
+            {analysisReady ? <Link href="/analisi-manoscritto" className="login-link">Analisi gratuita</Link> : null}
             <Link href="/accedi" className="login-link">
               Area autori
             </Link>
@@ -75,9 +77,9 @@ export function Header() {
                 <ArrowRight size={18} />
               </Link>
             ))}
-            <Link href="/analisi-manoscritto" onClick={() => setOpen(false)}>
+            {analysisReady ? <Link href="/analisi-manoscritto" onClick={() => setOpen(false)}>
               Analisi del testo →
-            </Link>
+            </Link> : null}
             <Link href="/preventivo" className="button" onClick={() => setOpen(false)}>
               Richiedi preventivo <ArrowRight size={18} />
             </Link>
@@ -114,13 +116,13 @@ export function Footer() {
         <div className="footer-top">
           <div>
             <Logo />
-            <p>Dalle idee alle opere.</p>
+            <p>{BRAND.payoff}.</p>
             <p className="footer-reassurance">
               Costi chiari. Scelte condivise. La tua voce, sempre.
             </p>
           </div>
           <Link href="/accedi" className="text-link">
-            Prova l’area autori <ArrowRight size={18} />
+            Accedi all’area autori <ArrowRight size={18} />
           </Link>
         </div>
         <div className="footer-columns">
