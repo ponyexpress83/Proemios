@@ -8,7 +8,7 @@ import { user } from "@/db/auth-schema";
 import { notificationPreferences } from "@/db/crm-schema";
 import { emailOutbox, notifications } from "@/db/platform-schema";
 import { impaginaEmail, esc } from "@/lib/email";
-import { appOrigin } from "./config";
+import { appOrigin, intakePreview } from "./config";
 import { protectMailHtml } from "./mail";
 import type { Tx } from "./crm-relations";
 
@@ -39,7 +39,7 @@ export async function notify(tx: Tx, userId: string, event: NotificationEvent, m
   const channel = pref?.channel ?? NOTIFICATION_EVENTS[event].default;
   if (channel === "off") return;
   if (channel === "in_app" || channel === "both") await tx.insert(notifications).values({ userId, title: message.title, body: message.body, href: message.href ?? null });
-  if (channel === "email" || channel === "both") {
+  if (!intakePreview() && (channel === "email" || channel === "both")) {
     const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
     if (person)
       await tx

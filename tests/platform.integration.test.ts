@@ -367,6 +367,36 @@ describe("public requests, invitation lifecycle and operating failures", () => {
       expect((await call("authorA", "invite-accept", "POST", { token })).status).toBe(403);
     }
   });
+  it("preview stores contact, deal and non-binding estimate once without sending any mail", async () => {
+    const { publicContact, publicQuote, publicFormReady } = await import("@/lib/platform/public-forms");
+    vi.stubEnv("PROEMIOS_INTAKE_ONLY", "1");
+    vi.stubEnv("PROEMIOS_TEST_MAIL_DIR", "");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    try {
+      expect(publicFormReady()).toBe(false);
+      expect(publicFormReady(true)).toBe(true);
+      const before = (await db.select().from(platform.emailOutbox)).length;
+      const key = randomUUID();
+      const request = (path: string, body: unknown) => new Request(origin + path, {
+        method: "POST", headers: { origin, "idempotency-key":key, "content-type":"application/json" },
+        body: JSON.stringify(body)
+      });
+      const contact = { nome:"Test autore", email:"intake@example.test", consensoPrivacy:true };
+      const make = () => request("/api/preventivo", { input: { ...priceInput, singleService:"cover", requestedServices:[] }, contatto:contact });
+      const saved = await data(await publicQuote(make()), 201);
+      expect(saved).toMatchObject({emailStatus:"disabled", commercialState:"estimate", expiresAt:null});
+      expect((await data(await publicQuote(make()), 201)).quoteId).toBe(saved.quoteId);
+      const [record] = await db.select().from(platform.quoteRecords).where(eq(platform.quoteRecords.quoteId,saved.quoteId));
+      expect(record?.dealId).toBeTruthy();
+      expect(await db.select().from(platform.quoteClaims).where(eq(platform.quoteClaims.quoteId,saved.quoteId))).toHaveLength(0);
+      const msg = await data(await publicContact(request("/api/contatto", { ...contact, messaggio:"Vorrei un confronto editoriale." })),201);
+      expect(msg.emailStatus).toBe("disabled");
+      expect(await db.select().from(platform.emailOutbox)).toHaveLength(before);
+      vi.stubEnv("VERCEL_ENV","production");
+      expect(publicFormReady(true)).toBe(false);
+      await expect(publicQuote(make())).rejects.toMatchObject({status:503});
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("persists public contact once, escapes content, separates interest from marketing", async () => {
     const { publicContact, publicWaitlist } = await import("@/lib/platform/public-forms");
     const key = randomUUID(), body = { nome:"<script>QA</script>", email:"contact@example.test", messaggio:"A synthetic contact request for testing.", consensoPrivacy:true, consensoMarketing:false };

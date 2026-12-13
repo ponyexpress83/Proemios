@@ -14,13 +14,16 @@ type Stato = "compilazione" | "invio" | "inviato" | "errore";
 export function ModuloContatto({
   motivo,
   quote,
+  intake = false,
   demoMode = false,
 }: {
   motivo?: string;
   quote?: string;
+  intake?: boolean;
   demoMode?: boolean;
 }) {
   const [stato, setStato] = useState<Stato>("compilazione");
+  const [reference,setReference] = useState("");
   const [errore, setErrore] = useState("");
   const [consenso, setConsenso] = useState(false);
   const [demoResponse, setDemoResponse] = useState(demoMode);
@@ -52,8 +55,9 @@ export function ModuloContatto({
           sito: String(fd.get("sito") ?? ""),
         }),
       });
-      const dati = (await res.json()) as { errore?: string; demo?: boolean };
+      const dati = (await res.json()) as { errore?: string; demo?: boolean; emailStatus?:string; requestId?:string };
       if (!res.ok) throw new Error(dati.errore ?? UI.erroreGenerico);
+      if (dati.emailStatus === "disabled" && dati.requestId) setReference(dati.requestId.slice(0,8).toUpperCase());
       setDemoResponse(dati.demo === true);
       setStato("inviato");
       form.reset();
@@ -73,7 +77,7 @@ export function ModuloContatto({
           {demoResponse ? "Hai provato il modulo." : "Grazie per averci scritto."}
         </h3>
         <p className="prosa mt-3">
-          {demoResponse
+          {reference ? "Riferimento "+reference+". La richiesta è registrata in beta. Nessuna email inviata." : demoResponse
             ? "Nessuna email è stata inviata e nessuna persona riceverà questa richiesta. Puoi continuare a esplorare il sito."
             : "La richiesta è disponibile al team. Puoi anche esplorare i percorsi nel configuratore di preventivo."}
         </p>
@@ -82,7 +86,7 @@ export function ModuloContatto({
   }
 
   return (
-    <form onSubmit={invia} className="space-y-5" noValidate>
+    <form onSubmit={invia} className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo id="ct-nome" label="Nome" obbligatorio>
           {(p) => <Input {...p} name="nome" required minLength={2} autoComplete="name" />}
@@ -131,14 +135,14 @@ export function ModuloContatto({
           </Link>{" "}
           e acconsento al trattamento dei dati per essere ricontattato. *
         </Consenso>
-        <Consenso
+        {!intake && <Consenso
           id="ct-marketing"
           name="consensoMarketing"
           checked={marketing}
           onChange={setMarketing}
         >
           Mandatemi anche le guide sull&rsquo;autopubblicazione. Facoltativo.
-        </Consenso>
+        </Consenso>}
       </div>
 
       {errore && (

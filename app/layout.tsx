@@ -8,7 +8,7 @@ import { Analytics } from "@/components/marketing/analytics";
 import { publicEnv } from "@/lib/env";
 
 import { FasciaDemo } from "@/components/layout/fascia-demo";
-import { analysisConfigured } from "@/lib/platform/analysis";
+
 
 
 import { JsonLd, organizationJsonLd, webSiteJsonLd, assoluto, indicizzazioneBloccata } from "@/lib/seo";
@@ -18,6 +18,8 @@ import "./experience.css";
 import "./refinements.css";
 import "./platform.css";
 import "./author-real.css";
+import "./reading.css";
+import { intakePreview, authConfigured, mailConfigured } from "@/lib/platform/config";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),
@@ -73,7 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FasciaDemo />
         <SessionAttribution />
         <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
-        <SiteChrome analysisReady={analysisConfigured()}>{children}</SiteChrome>
+        <SiteChrome accounts={authConfigured() && mailConfigured() && !intakePreview()}>{children}</SiteChrome>
       </body>
     </html>
   );

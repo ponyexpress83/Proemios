@@ -38,6 +38,12 @@ export function mailConfigured(): boolean {
       process.env.PROEMIOS_TEST_MAIL_DIR),
   );
 }
+/** Banco di prova per la raccolta richieste. Non apre la produzione e
+ * non abilita registrazione, checkout o servizi esterni. */
+export function intakePreview(): boolean {
+  return process.env.VERCEL_ENV === "preview" && process.env.PROEMIOS_INTAKE_ONLY === "1" &&
+    !explicitDemo();
+}
 export function explicitDemo(): boolean {
   return process.env.DEMO_MODE === "on" && process.env.VERCEL_ENV !== "production";
 }

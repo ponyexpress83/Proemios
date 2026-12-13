@@ -106,3 +106,14 @@ Stime da verificare sui listini ufficiali: non ho attivato né acquistato nulla.
 | Subito | credenziali, beta completa, prova generale |
 | 14–16/12 | produzione, primo acquisto reale, indicizzazione, campagne |
 | Dopo il lancio | catalogo modificabile dall'amministrazione; report dell'analisi in PDF; pagine dei servizi nuovi approvati; pixel e conversioni; zod 4; strumenti per assistenti con accesso autenticato; Publisher Match e Amazon Intelligence con fonti verificate; referral |
+
+## 13 dicembre 2026 · Anteprima per autori
+
+Il ramo `codex/mvp-autori` parte dalla modifica ai controlli dei file (#32). Non modifica il ramo di produzione. La beta è destinata al collaudo interno con dati di fantasia.
+
+- Se l’analisi online è spenta, la pagina di lettura misura solo il brano nel browser (30–8.000 parole, massimo 80.000 caratteri). Il passaggio alla stima usa unicamente il numero complessivo dichiarato. Il report si può stampare. Nessun giudizio narrativo o modello remoto.
+- La stima utilizza il listino esistente. Si può salvare in PDF tramite la finestra di stampa del browser. Se il server non riceve richieste, non viene presentato un modulo di raccolta dati.
+- Con `PROEMIOS_INTAKE_ONLY=1` solo in Preview, database migrato e configurazione di autenticazione valida, contatti e preventivi di prova vengono registrati in Postgres. La proposta è sempre una stima. Il codice non mette in coda email per queste richieste, non emette token di collegamento e non attiva acquisti. Il riferimento mostrato corrisponde ai primi otto caratteri dell’ID del preventivo o del contatto.
+- Verificare su un database isolato con `npm run db:migrate` oppure una singola build con `RUN_MIGRATIONS_ON_PREVIEW=1`. Riportare la variabile a 0 e verificare la tabella delle migrazioni. Nessuna modifica automatica in produzione.
+- Per tornare indietro ripristinare il deployment precedente del ramo di prova. Disattivare la modalità di raccolta e ridistribuire. Non cancellare i dati durante il ripristino.
+- Verifica locale con 275 test e servizi esterni simulati. La configurazione e il collaudo di Stripe, HubSpot, Resend, Fatture in Cloud e dell’analisi IA restano separati. La prova locale non certifica alcuna consegna reale.

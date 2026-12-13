@@ -9,11 +9,11 @@ const nav: [string, string][] = [
   ["Servizi", "/servizi"],
   ["Percorsi", "/percorsi"],
   ["Come funziona", "/come-funziona"],
-  ["Per professionisti", "/percorsi/libro-professionale"],
+  ["Analisi gratuita", "/analisi-manoscritto"],
   ["Per agenzie", "/per-agenzie"],
-  ["Guide", "/blog"],
+  ["Contatti", "/contatti"],
 ];
-export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
+export function Header({ accounts = true }: { accounts?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -50,10 +50,7 @@ export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
             ))}
           </nav>
           <div className="nav-actions">
-            {analysisReady ? <Link href="/analisi-manoscritto" className="login-link">Analisi gratuita</Link> : null}
-            <Link href="/accedi" className="login-link">
-              Area autori
-            </Link>
+            {accounts && <Link href="/accedi" className="login-link">Area autori</Link>}
             <Link className="button small" href="/preventivo">
               Richiedi preventivo <ArrowRight size={15} />
             </Link>
@@ -77,22 +74,17 @@ export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
                 <ArrowRight size={18} />
               </Link>
             ))}
-            {analysisReady ? <Link href="/analisi-manoscritto" onClick={() => setOpen(false)}>
-              Analisi del testo →
-            </Link> : null}
             <Link href="/preventivo" className="button" onClick={() => setOpen(false)}>
               Richiedi preventivo <ArrowRight size={18} />
             </Link>
-            <Link href="/accedi" onClick={() => setOpen(false)}>
-              Area autori
-            </Link>
+            {accounts && <Link href="/accedi" onClick={() => setOpen(false)}>Area autori</Link>}
           </nav>
         )}
       </header>
     </>
   );
 }
-export function Footer() {
+export function Footer({ accounts = true }: { accounts?: boolean }) {
   const cols = [
     ["Servizi", ...services.map((s) => [s.title, "/servizi/" + s.slug])],
     ["Percorsi", ...paths.map((p) => [p.title, "/percorsi/" + p.slug])],
@@ -121,8 +113,8 @@ export function Footer() {
               Costi chiari. Scelte condivise. La tua voce, sempre.
             </p>
           </div>
-          <Link href="/accedi" className="text-link">
-            Accedi all’area autori <ArrowRight size={18} />
+          <Link href={accounts ? "/accedi" : "/analisi-manoscritto"} className="text-link">
+            {accounts ? "Accedi all’area autori" : "Analizza il tuo testo"} <ArrowRight size={18} />
           </Link>
         </div>
         <div className="footer-columns">

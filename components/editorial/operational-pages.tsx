@@ -1,3 +1,7 @@
+import { LetturaLocale } from "@/components/analisi/lettura-locale";
+import { intakePreview } from "@/lib/platform/config";
+import { publicFormReady } from "@/lib/platform/public-forms";
+import { LocalRequest } from "@/components/moduli/local-request";
 import { demoAttiva } from "@/lib/demo";
 import type { QuotePrefill } from "@/lib/quote-brief";
 import { Eyebrow } from "./elements";
@@ -28,6 +32,9 @@ export function QuotePage({ precompilato }: { precompilato?: QuotePrefill }) {
           <FormDemoNotice />
           <Configuratore
             precompilato={precompilato}
+            onlineAnalysis={analysisConfigured() || demoAttiva()}
+            intake={intakePreview()}
+            canSubmit={publicFormReady(true)}
             demoMode={demoAttiva()}
             retention={env.MANUSCRIPT_RETENTION_DAYS}
           />
@@ -37,6 +44,7 @@ export function QuotePage({ precompilato }: { precompilato?: QuotePrefill }) {
   );
 }
 export function AnalysisPage({ retention }: { retention: number }) {
+  if (!analysisConfigured() && !demoAttiva()) return <LetturaLocale />;
   return (
     <section className="operative">
       <div className="container">
@@ -55,7 +63,7 @@ export function AnalysisPage({ retention }: { retention: number }) {
         </div>
         <div className="operative-surface">
           <FormDemoNotice analysis />
-          {demoAttiva() || analysisConfigured() ? <FlussoAnalisi giorniConservazione={retention} demoMode={demoAttiva()} /> : <div className="platform-card"><h2>Analisi in attivazione</h2><p>Il servizio sarà disponibile dopo la verifica dei fornitori e delle condizioni sui testi. Puoi già confrontare una stima senza caricare il manoscritto.</p><Link href="/preventivo" className="button">Scopri la stima →</Link><Link href="/contatti?motivo=editor">Parla con un editor →</Link></div>}
+          <FlussoAnalisi giorniConservazione={retention} demoMode={demoAttiva()} />
         </div>
       </div>
     </section>
@@ -94,7 +102,7 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
         </div>
         <div className="form-card">
           <FormDemoNotice />
-          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} />
+          {publicFormReady(true) ? <ModuloContatto motivo={motivo} quote={quote} intake={intakePreview()} demoMode={demoAttiva()} /> : <LocalRequest />}
         </div>
       </div>
     </section>
@@ -118,7 +126,7 @@ export function AgencyForm() {
         </div>
         <div className="form-card">
           <FormDemoNotice />
-          <ModuloAgenzia />
+          {publicFormReady(true) ? <ModuloAgenzia /> : <LocalRequest />}
         </div>
       </div>
     </section>

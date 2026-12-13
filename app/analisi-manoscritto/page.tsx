@@ -6,7 +6,7 @@ import { metadatiPagina } from "@/lib/seo";
 export const metadata: Metadata = metadatiPagina({
   titolo: "Analisi gratuita del manoscritto",
   descrizione:
-    "Carica il tuo testo e ricevi una prima diagnosi editoriale: leggibilità misurata, ritmo, ripetizioni, coerenza dei tempi verbali, lettore-tipo e fascia di costo.",
+    "Esamina il ritmo delle frasi, la lunghezza e le ripetizioni di un estratto. Leggi il riepilogo e prepara una stima per il tuo libro.",
   path: "/analisi-manoscritto",
 });
 
