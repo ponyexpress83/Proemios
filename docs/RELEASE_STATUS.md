@@ -1,6 +1,6 @@
 # Stato del rilascio
 
-Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
+Aggiornato: 13/12/2026, dopo il lavoro sull'MVP commerciale (`MVP_COMMERCIALE.md`).
 
 **In breve.** Il codice per vendere è pronto e verificato nei test. Non è in produzione e nessun servizio esterno è stato collegato o provato: per aprire lunedì 14/12 servono le credenziali e la prova generale sulla beta.
 
@@ -9,7 +9,7 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | Cosa | Valore |
 |---|---|
 | Produzione | `claude/kalamos-studio-phase-1-6z6xyw` a `16fe696` (demo del 6 ottobre) |
-| Rilascio | `release/team-demo-2026-10-14` a `1338bd6` |
+| Rilascio | `release/team-demo-2026-10-14` a `2d756ed` (contiene le PR #30 e #31) |
 | Sviluppo | `claude/proemios-complete-v1-w78xtx`, in PR verso il rilascio |
 | PR di rilascio | #28 (rilascio → produzione), in bozza |
 | Anteprima del rilascio | https://proemios-git-release-team-demo-2b2669-valerio-gestri-s-projects.vercel.app (richiede l'accesso a Vercel; al 12/11 senza Stripe, email e file) |
@@ -22,7 +22,7 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | 1. Audit | fatto: `PROJECT_AUDIT.md` |
 | 2. Piano | fatto: `PROJECT_AUDIT.md` §9, `LAUNCH_CHECKLIST.md` |
 | 3. Implementazione P0 | fatta per ciò che non dipende da credenziali |
-| 4. Test | 261 su 261 con servizi simulati: `TEST_REPORT.md` |
+| 4. Test | 285 su 285 con servizi simulati, più la prova nel browser a larghezza telefono in locale: `TEST_REPORT.md` |
 | 5. Correzioni | fatte: sicurezza di Next.js, analisi, punteggio |
 | 6. Anteprima | build riuscita in locale; anteprima Vercel generata a ogni push |
 | 7. Verifica delle integrazioni | **non eseguita**: mancano le credenziali |
@@ -45,6 +45,13 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | Pagina di errore generale | nel codice |
 | Posizionamento «Dall'idea al lettore» | nel codice |
 | Migrazione `0015_lead_score_detail` (una colonna, additiva) | applicata solo nei test |
+| Controllo dei contenuti attivi nei file caricati (PR #32) | test |
+| Preventivatore: lunghezza in cartelle, battute o pagine; servizi aggiuntivi dal catalogo; genere; lavorazione con o senza AI; riepilogo con IVA; percorso con o senza videocall | test e prova nel browser in locale |
+| Catalogo dei servizi aggiuntivi modificabile dall'amministrazione, senza prezzi finché non li approvi | test |
+| «Solo lavorazione umana» blocca le lavorazioni AI del progetto | test |
+| HubSpot: servizi aggiuntivi, genere, lavorazione, percorso | test con HubSpot simulato |
+| Statistiche gratuite dell'estratto, calcolate nel browser | test e prova nel browser in locale |
+| Migrazione `0016_quote_request_details` (una colonna, additiva) | applicata nei test e su un Postgres locale di prova |
 
 ## Stato dei servizi
 
@@ -56,7 +63,7 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | Resend | sì | sì | no | no | dominio verificato, chiave |
 | HubSpot | sì | sì | no | no | portale, token, email di Edgar |
 | Analisi del manoscritto | sì | sì | no | no | chiave Anthropic, termini approvati, limiti |
-| Archivio e scanner | sì | sì | no | no | store Blob, scelta dello scanner |
+| Archivio e controllo dei file | sì | sì | no | no | store Blob; antivirus o `UPLOAD_ALLOW_INSPECTED=1` |
 | Sicurezza | sì | sì | — | — | zod 4 dopo il lancio; revisione legale dei testi |
 | SEO | sì | sì | — | chiuso | apertura dell'indicizzazione, guide da pubblicare |
 
@@ -65,7 +72,7 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 1. Token Vercel nuovo e chiave API di Neon.
 2. Account Stripe e chiavi.
 3. Portale HubSpot ed email HubSpot di Edgar e Alberto.
-4. Scanner dei file, o decisione di partire senza.
+4. File dei clienti: antivirus, oppure scelta di accettare i file ispezionati (`UPLOAD_ALLOW_INSPECTED=1`).
 5. Listino: conferma di quello attivo o approvazione delle tariffe nuove.
 6. Commercialista: IVA e fatturazione. Legale: privacy, condizioni, cookie.
 7. Visibilità del repository `Kalamos-AI` e uso del nome «Kalamos AI».
@@ -93,7 +100,7 @@ Stime da verificare sui listini ufficiali: non ho attivato né acquistato nulla.
 ## Rischi residui
 
 1. Nessuna prova con servizi reali: i primi giorni vanno seguiti dalla Diagnostica.
-2. Senza scanner i clienti caricano solo file TXT.
+2. File dei clienti: senza antivirus si accettano solo TXT, oppure DOCX e PDF dopo il controllo dei contenuti attivi (`UPLOAD_ALLOW_INSPECTED=1`), che non riconosce malware noto.
 3. Testi legali e regole fiscali non validati.
 4. Avvisi di sicurezza aperti su zod 3 e dipendenze collegate: mitigati, correzione dopo il lancio.
 5. Dodici guide non pubblicate: poca superficie per la ricerca all'apertura.

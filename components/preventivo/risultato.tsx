@@ -8,15 +8,20 @@ import { Filetto, Etichetta, cx } from "@/components/ui/primitivi";
 import { euro, numero } from "@/lib/format";
 import { PREVENTIVO } from "@/config/copy";
 import type { QuoteResult } from "@/lib/pricing";
+import { euroCents, withVat, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { Costi } from "./costi";
 
 /**
  * Il risultato salvato. Il pacchetto scelto viene conservato sulla proposta e
  * riproposto dopo registrazione o accesso; il percorso interno di ritorno
  * porta alla pagina di conferma con la scelta ancora presente.
  */
-export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean }) {
+export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null }) {
   const [chosen, setChosen] = useState<string | null>(esito.packages.find((p) => p.recommended)?.tier ?? null);
   const offer = commercialState === "offer";
+  // Sotto la soglia e per i progetti standard non serve una videocall: basta la verifica di fattibilità.
+  const direct = dettagli?.journey === "direct";
+  const consigliato = esito.packages.find((p) => p.recommended);
   const ritorno = (tier: string) => `/area-autore/conferma/${quoteId}?pacchetto=${tier}`;
   const registration = (tier: string) => `/registrati?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
   const login = (tier: string) => `/accedi?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
@@ -28,15 +33,17 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
     <div>
       <div className="rounded-scheda border-ottone/50 bg-carta-alta mb-8 border p-6 sm:flex sm:items-center sm:justify-between sm:gap-8">
         <div>
-          <p className="apparato text-ottone">{offer ? "Pronta da confermare" : "Prima di scegliere"}</p>
-          <h3 className="font-display text-inchiostro mt-2 text-2xl font-medium">{offer ? "Scegli il pacchetto e conferma dalla tua area." : "Vuoi verificare insieme il preventivo?"}</h3>
+          <p className="apparato text-ottone">{offer ? "Pronta da confermare" : direct ? "Senza videocall" : "Prima di scegliere"}</p>
+          <h3 className="font-display text-inchiostro mt-2 text-2xl font-medium">{offer ? "Scegli il pacchetto e conferma dalla tua area." : direct ? "Verifichiamo la fattibilità e ti scriviamo." : dettagli ? "Fissiamo un colloquio di approfondimento." : "Vuoi verificare insieme il preventivo?"}</h3>
           <p className="prosa text-stampa mt-2 max-w-2xl text-sm">
             {offer
               ? `Crea l'account (o accedi): ritrovi questa proposta con il pacchetto scelto e paghi l'acconto in una pagina sola.${expiresAt ? ` La proposta vale fino al ${new Date(expiresAt).toLocaleDateString("it-IT")}.` : ""}`
-              : "Per i progetti editoriali la call resta gratuita: guardiamo il testo, capiamo cosa serve davvero e, se il lavoro è più semplice della stima, adeguiamo il prezzo."}
+              : direct
+                ? "Per un progetto come questo non serve una videocall: il team controlla che il lavoro sia fattibile nei tempi indicati e ti manda la proposta da confermare. Se preferisci parlarne, la call resta gratuita."
+                : "Per i progetti editoriali la call resta gratuita: guardiamo il testo, capiamo cosa serve davvero e, se il lavoro è più semplice della stima, adeguiamo il prezzo."}
           </p>
         </div>
-        <BottoneLink href={`/contatti?quote=${encodeURIComponent(quoteId)}`} variante={offer ? "secondario" : "primario"} className="mt-5 shrink-0 sm:mt-0">Richiedi una call</BottoneLink>
+        <BottoneLink href={`/contatti?quote=${encodeURIComponent(quoteId)}`} variante={offer || direct ? "secondario" : "primario"} className="mt-5 shrink-0 sm:mt-0">Richiedi una call</BottoneLink>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3" role="group" aria-label="I pacchetti">
@@ -49,7 +56,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
             <p className="prosa text-stampa mt-2 text-[0.95rem]">{p.headline}</p>
             <Filetto className="my-5" tono="carta" />
             <p className="cifre text-inchiostro text-3xl font-medium">{euro(p.total)}</p>
-            <p className="apparato text-stampa mt-2">Acconto {euro(p.deposit)}, saldo a consegna. IVA esclusa: il totale con IVA lo vedi prima di confermare.</p>
+            <p className="apparato text-stampa mt-2">Acconto {euro(p.deposit)}, saldo a consegna. {dettagli?.vat.vatMode === "excluded" ? `IVA esclusa: con IVA ${euroCents(withVat(Math.round(p.total * 100), dettagli.vat).grossCents)}.` : dettagli?.vat.vatMode === "included" ? "IVA inclusa." : dettagli ? "IVA non applicata." : "IVA esclusa: il totale con IVA lo vedi prima di confermare."}</p>
             <Filetto className="my-5" tono="carta" />
             <p className="apparato text-ottone">{PREVENTIVO.incluso}</p>
             <ul className="mt-3 space-y-2">{p.lineItems.map((v) => <li key={v.key} className="flex items-baseline justify-between gap-3 text-sm"><span className="font-lettura text-stampa">{v.label}</span><span className="cifre text-stampa shrink-0">{euro(v.amount)}</span></li>)}</ul>
@@ -61,6 +68,8 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
           </div>
         ))}
       </div>
+
+      {dettagli && consigliato && <Costi dettagli={dettagli} consigliato={consigliato} />}
 
       <p className="prosa mt-6">
         Abbiamo registrato la richiesta e ti abbiamo scritto. Crea l’account con lo stesso indirizzo email: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}

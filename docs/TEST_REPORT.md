@@ -1,17 +1,21 @@
 # Rapporto dei test
 
-Data: 12/12/2026, ramo `claude/proemios-complete-v1-w78xtx`.
+Data: 13/12/2026, ramo `claude/proemios-complete-v1-w78xtx`.
 
 | Controllo | Esito |
 |---|---|
-| `npm test` | **261 test su 261**, 21 file |
+| `npm test` | **285 test su 285**, 24 file |
 | `npm run typecheck` | pulito |
 | `npm run lint` | pulito |
 | `npm run build` | completata (Next.js 15.5.29) |
 
 **Cosa provano questi test.** Girano su un database Postgres isolato (PGlite) con le migrazioni reali e l'autenticazione reale. Stripe, Fatture in Cloud, Resend, HubSpot, Anthropic, Google, lo scanner e l'archivio dei file sono simulati. Nessun test certifica un servizio reale.
 
-**Cosa non è stato eseguito.** Nessuna prova in sandbox (Stripe in modalità test) e nessuna prova su un ambiente pubblicato: mancano le credenziali. La prova nel browser su telefono e da tastiera risale a ottobre e non è stata ripetuta in questo ciclo.
+**Prova nel browser del 13/12/2026 (locale).** Build di produzione avviata in locale su un Postgres 16 di prova con tutte le migrazioni applicate in ordine (fino alla `0016`), posta scritta su file. Chromium a larghezza telefono (390 px): preventivatore completo con lunghezza in cartelle, servizi aggiuntivi, lavorazione solo umana e genere; riepilogo con IVA; salvataggio; pagina delle statistiche. **17 controlli su 17**: nessuno scorrimento orizzontale in sei schermate, nessun errore JavaScript, nessuna richiesta di invio durante il calcolo delle statistiche. Nel database: contatto, preventivo con le scelte e i totali, evento `lead.created`; due email scritte su file (cliente e team). Il database di prova è stato eliminato a fine prova.
+
+**Cosa non è stato eseguito.** Nessuna prova in sandbox (Stripe in modalità test) e nessuna prova su un ambiente pubblicato: mancano le credenziali. Nessuna prova da tastiera o con lettore di schermo in questo ciclo. Nessuna richiesta ha raggiunto HubSpot, Resend o Stripe.
+
+**Una nota sulla stabilità.** Nella prima esecuzione completa del 13/12 cinque test di `crm.integration` sono falliti insieme ai tre dell'interfaccia del preventivatore (questi ultimi attesi: andavano aggiornati al nuovo passo). I cinque del CRM non si sono ripresentati eseguendo il file da solo né nelle esecuzioni complete successive; la causa non è stata individuata.
 
 ## I 30 scenari richiesti
 
@@ -58,9 +62,23 @@ Livelli: **T** = test automatico con servizi simulati; **S** = sandbox; **R** = 
 | `lead-score.test` | punteggio, fasce, motivi, budget basso che non esclude, regole non valide rifiutate |
 | `ai.test` (riscritto) | output strutturato, criticità con prova, limiti dell'estratto, tetto di spesa, modello non a listino, rifiuti e risposte troncate, manoscritto trattato come dato |
 | `seo.test` | robots chiuso prima del lancio, aree private escluse, crawler di ricerca e di addestramento separati, sitemap, llms.txt, metadata, dati strutturati |
+| `file-safety.test`, `studio.integration` (esteso) | DOCX con macro, oggetti incorporati e modelli remoti; PDF con script, avvio di programmi e allegati, anche nei flussi compressi; file illeggibili mai dichiarati puliti; accettazione senza antivirus solo per scelta esplicita |
 | `mcp.test` | inizializzazione, elenco degli strumenti, stima uguale al motore del sito, argomenti non validi, strumento sconosciuto |
 | `hubspot-sync.test` (esteso) | provenienza, consenso, servizi, lunghezza, totale, punteggio e priorità sulla trattativa |
 | `studio.integration` (esteso) | punteggio ricalcolato all'accettazione, regola versionata applicata solo da quel momento |
+
+### Aggiunti il 13/12/2026 (MVP commerciale)
+
+| File | Cosa copre |
+|---|---|
+| `service-catalog.test` | catalogo iniziale senza prezzi, forfait e prezzi a cartella, chiavi sconosciute e servizi non attivi ignorati, IVA nei tre regimi uguale al resto della piattaforma, soglia del colloquio, conversione tra parole, cartelle, battute e pagine, numeri scritti all'italiana |
+| `local-stats.test` | limite di 30 parole, troncamento dichiarato a 8.000, frasi, Gulpease, ripetizioni senza parole grammaticali, avverbi, dialoghi |
+| `platform.integration` (esteso) | preventivo con servizi aggiuntivi: prezzi solo dal catalogo approvato, campi in più rifiutati senza salvare nulla, permesso richiesto per approvare il catalogo, totali con la regola fiscale in vigore, stessa chiave senza doppioni, preventivi vecchi con i prezzi di allora, colloquio oltre la soglia, comportamento invariato senza extra |
+| `hubspot-sync.test` (esteso) | servizi aggiuntivi, genere, lavorazione, percorso, valore con gli extra e testo dell'attività del commerciale |
+| `studio.integration` (esteso) | «solo lavorazione umana» blocca l'avvio dell'AI e non crea lavorazioni |
+| `editorial-ui.test` (aggiornato) | sesto passo, riepilogo dei costi con IVA, messaggio sul percorso, lunghezza in cartelle |
+
+Prova a contrario: tolti il blocco «solo lavorazione umana» e la regola «con extra resta una stima», i test corrispondenti falliscono; ripristinati, passano.
 
 ## Difetti trovati e corretti in questo ciclo
 

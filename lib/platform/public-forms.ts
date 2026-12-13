@@ -28,9 +28,11 @@ import {
   pricingVersion,
   commissionRuleSchema,
   appOrigin,
+  defaultPaymentPolicy,
 } from "./config";
-import { getSetting, resolvePaymentPolicy, resolvePurchaseRule } from "./crm";
-import { initialCommercialState } from "./commercial";
+import { getSetting, resolvePaymentPolicy, resolvePurchaseRule, resolveServiceCatalog } from "./crm";
+import { initialCommercialState, purchasePath } from "./commercial";
+import { buildRequestDetails, euroCents, quoteDetailsSchema, vatLabel, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
 import { recordFunnel } from "./funnel";
 import { assignInboundLead } from "./inbound-routing";
 import { routeLead } from "./crm-routing";
@@ -68,6 +70,20 @@ export function publicFormReady() {
     (process.env.VERCEL_ENV !== "production" || process.env.CRON_SECRET),
   );
 }
+/** Catalogo (solo voci attive) e IVA da mostrare nel preventivatore: senza database valgono le proposte iniziali. */
+export async function publicQuoteSettings(): Promise<{ catalog: ServiceCatalog; vat: VatPolicy }> {
+  let catalog = defaultServiceCatalog, vat: VatPolicy = { vatMode: defaultPaymentPolicy.vatMode, vatRateBps: defaultPaymentPolicy.vatRateBps };
+  if (process.env.DATABASE_URL) {
+    try {
+      const [savedCatalog, tax] = await Promise.all([resolveServiceCatalog(), resolvePaymentPolicy()]);
+      catalog = savedCatalog;
+      vat = { vatMode: tax.vatMode, vatRateBps: tax.vatRateBps };
+    } catch {
+      /* il preventivatore resta utilizzabile con le proposte iniziali */
+    }
+  }
+  return { catalog: { ...catalog, items: catalog.items.filter((i) => i.active) }, vat };
+}
 export async function publicQuote(request: Request) {
   checkMutationOrigin(request);
   if (!publicFormReady() || !authConfigured()) throw unavailable();
@@ -89,8 +105,14 @@ export async function publicQuote(request: Request) {
   const tax = await resolvePaymentPolicy(),
     rule = commissionRuleSchema.safeParse(await getSetting("commission-rule")),
     purchase = await resolvePurchaseRule();
-  // Stima o proposta acquistabile: lo decide la regola, mai il browser.
-  const commercialState = initialCommercialState(body.input, purchase);
+  // Servizi aggiuntivi e percorso: prezzi dal catalogo approvato, mai dal browser.
+  const details = buildRequestDetails({ details: quoteDetailsSchema.parse(body.dettagli ?? {}), catalog: await resolveServiceCatalog(), wordCount: result.wordCount, baseCents: Math.round(selected.total * 100), complex: purchasePath(body.input) === "complex", vat: tax });
+  // Stima o proposta acquistabile: lo decide la regola, mai il browser. Con servizi
+  // aggiuntivi o un colloquio previsto resta una stima: la proposta la prepara il team.
+  const commercialState = details.extrasSummary.lines.length || details.journey === "consultation" ? "estimate" : initialCommercialState(body.input, purchase);
+  const extrasText = details.extrasSummary.lines.map((l) => `${l.name}: ${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}`);
+  const choicesText = [details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : ""].filter(Boolean);
+  const totalsText = `${euroCents(details.totals.netCents)} + ${vatLabel(tax)} ${euroCents(details.totals.taxCents)} = ${euroCents(details.totals.grossCents)}`;
   const token = randomBytes(32).toString("base64url"),
     requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const response = await getDb().transaction(async (tx) => {
@@ -125,7 +147,7 @@ export async function publicQuote(request: Request) {
         sourceKind: sourceKindOf(attribution),
         priority: body.input.urgency === "prioritaria" ? "high" : "normal",
         requiredSkill: body.input.singleService ?? null,
-        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto, projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: Math.round(selected.total * 100) }, await leadScoreRules(tx)),
+        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto, projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: details.totals.baseCents + details.totals.extrasCents }, await leadScoreRules(tx)),
       })
       .returning();
     const routed = await routeLead(tx, lead!.id, { notifyAssignee: false });
@@ -136,6 +158,7 @@ export async function publicQuote(request: Request) {
         leadId: lead!.id,
         input: body.input,
         pacchettiGenerati: result.packages,
+        requestDetails: details,
         prezzoTotale: selected.total,
         acconto: selected.deposit,
         stato: "draft",
@@ -153,7 +176,7 @@ export async function publicQuote(request: Request) {
         offeredAt: commercialState === "offer" ? new Date() : null,
         expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000) : null,
       });
-    await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full" });
+    await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full", journey: details.journey, extras: details.extrasSummary.lines.length });
     await tx
       .insert(quoteClaims)
       .values({
@@ -173,7 +196,7 @@ export async function publicQuote(request: Request) {
           .insert(affiliateConversions)
           .values({ affiliateId: referral.id, quoteId: quote!.id, ruleVersion: rule.data.version });
     }
-    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${result.packages.map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
+    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${result.packages.map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${extrasText.length ? `Servizi aggiuntivi: ${extrasText.join(", ")}. ` : ""}${choicesText.length ? `${choicesText.join(" · ")}. ` : ""}Percorso: ${JOURNEY_LABELS[details.journey].toLowerCase()}. ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
     const link = `${appOrigin()}/collega-preventivo?token=${token}`;
     await tx.insert(emailOutbox).values(await Promise.all([
       {
@@ -182,7 +205,7 @@ export async function publicQuote(request: Request) {
         subject: "Il tuo preventivo · Proemios",
         html: impaginaEmail(
           "Tre percorsi per il tuo libro",
-          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Le stime sono ${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>`,
+          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Le stime sono ${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>`,
         ),
       },
       {
@@ -191,11 +214,11 @@ export async function publicQuote(request: Request) {
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
-          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")} (IVA esclusa, ${result.wordCount.toLocaleString("it-IT")} parole).</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
+          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso consigliato: ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
         ),
       },
     ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
-    const saved = { quoteId: quote!.id, preventivo: result, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
+    const saved = { quoteId: quote!.id, preventivo: result, dettagli: details, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
     await tx
       .insert(operationKeys)
       .values({

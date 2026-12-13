@@ -13,6 +13,7 @@ import { json, PlatformError, unavailable, notFound } from "./http";
 import { authConfigured, mailConfigured } from "./config";
 import { getActor } from "./access";
 import { inspectUpload, scanUpload, storePrivate, readPrivate, deletePrivate, storageConfigured } from "./storage";
+import { assertNoActiveContent, binaryUploadsAvailable, inspectedUploadsAllowed, scannerConfigured } from "./file-safety";
 import { limitRequest } from "./rate-limit";
 import { enqueueMail } from "./mail";
 import { impaginaEmail } from "@/lib/email";
@@ -43,7 +44,12 @@ export async function submitAnalysis(request: Request) {
     return json({ jobId: previous.id, status: previous.status, report: previous.report }, previous.status === "completed" ? 200 : 202);
   }
   await limitRequest("analysis-upload", actor.id, 10, 3600);
-  if (!inspection.text && !(await scanUpload(bytes))) throw new PlatformError(503, "SCANNER_REQUIRED", "Il controllo di DOCX e PDF non è disponibile. Puoi usare un file TXT UTF-8.");
+  if (!inspection.text) {
+    if (!binaryUploadsAvailable()) throw new PlatformError(503, "SCANNER_REQUIRED", "Il controllo di DOCX e PDF non è disponibile. Puoi usare un file TXT UTF-8.");
+    const content = await assertNoActiveContent(inspection.mime, bytes);
+    const cleared = scannerConfigured() ? await scanUpload(bytes) : inspectedUploadsAllowed() && content.inspected;
+    if (!cleared) throw new PlatformError(503, "SCANNER_REQUIRED", "Il controllo di DOCX e PDF non è disponibile. Puoi usare un file TXT UTF-8.");
+  }
   const extension = estensioneDi(uploaded.name);
   if (!extension) throw new PlatformError(422, "INVALID_FILE", "Formato non ammesso.");
   let text: string;

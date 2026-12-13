@@ -6,6 +6,7 @@
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { LEAD_SCORE_LABELS, type LeadScoreRules } from "@/lib/crm-core/lead-score";
+import { EXTRA_CATEGORIES, EXTRA_UNITS, type ExtraItem, type ServiceCatalog } from "@/lib/service-catalog";
 import { hasPermission, type Grant, type Role } from "@/lib/platform/permissions";
 import { api, useLoad, useRun, Tag, Card, IntegrationKeys, ReportsCard } from "./crm-views";
 
@@ -80,7 +81,7 @@ export function SetupView() {
 
 // ── Impostazioni CRM ────────────────────────────────────────────────────────
 type SettingsData = { settings: Record<string, Record<string, unknown>>; defaults: string[]; canEdit: boolean; effects: Record<string, string> };
-const SECTIONS: Array<[string, string]> = [["brand", "Marchio"], ["catalog", "Catalogo"], ["pipelines", "Pipeline"], ["fields", "Campi personalizzati"], ["loss", "Motivi di perdita"], ["templates", "Modelli e checklist"], ["attribution", "Attribuzione"], ["assignment", "Assegnazione e scadenze"], ["simulator", "Prova assegnazione"], ["ai", "AI, costi e revisioni"], ["sellers", "Home venditori"], ["score", "Punteggio contatti"], ["automation", "Attività automatiche"], ["diagnostics", "Diagnostica"], ["api", "API e webhook"], ["history", "Storico"]];
+const SECTIONS: Array<[string, string]> = [["brand", "Marchio"], ["catalog", "Catalogo"], ["extras", "Servizi aggiuntivi"], ["pipelines", "Pipeline"], ["fields", "Campi personalizzati"], ["loss", "Motivi di perdita"], ["templates", "Modelli e checklist"], ["attribution", "Attribuzione"], ["assignment", "Assegnazione e scadenze"], ["simulator", "Prova assegnazione"], ["ai", "AI, costi e revisioni"], ["sellers", "Home venditori"], ["score", "Punteggio contatti"], ["automation", "Attività automatiche"], ["diagnostics", "Diagnostica"], ["api", "API e webhook"], ["history", "Storico"]];
 export function CrmSettingsView({ user }: { user: Profile }) {
   const [section, setSection] = useState("brand");
   useEffect(() => { const s = new URLSearchParams(location.search).get("section"); if (s && SECTIONS.some(([k]) => k === s)) setSection(s); }, []);
@@ -93,6 +94,7 @@ export function CrmSettingsView({ user }: { user: Profile }) {
     switch (section) {
       case "brand": return <BrandSection {...common} />;
       case "catalog": return <CatalogSection {...common} />;
+      case "extras": return <ExtrasSection {...common} />;
       case "pipelines": return <PipelinesSection {...common} />;
       case "fields": return <FieldsSection canEdit={s.canEdit} />;
       case "loss": return <LossSection {...common} />;
@@ -492,6 +494,46 @@ function SellerRulesSection({ data, reload }: SectionProps) {
     </Card>
   );
 }
+/** Servizi aggiuntivi del preventivo: prezzi (IVA esclusa) e soglia del colloquio. Senza prezzo il servizio resta «su preventivo». */
+function ExtrasSection({ data, reload }: SectionProps) {
+  const r = data.settings["service-catalog"] as unknown as ServiceCatalog;
+  const v = useVersioned("service-catalog", reload);
+  const [items, setItems] = useState<Array<ExtraItem & { price: string }>>(() => r.items.map((i) => ({ ...i, price: i.priceCents === null ? "" : String(i.priceCents / 100) })));
+  const set = (index: number, patch: Partial<ExtraItem & { price: string }>) => setItems((list) => list.map((x, i) => (i === index ? { ...x, ...patch } : x)));
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    v.preview({
+      version: String(f.get("version")),
+      consultationThresholdCents: Math.round(Number(f.get("threshold")) * 100),
+      items: items.map(({ price, ...i }) => ({ ...i, key: i.key || slug(i.name).replace(/_/g, "-"), priceCents: price.trim() === "" ? null : Math.round(Number(price.replace(",", ".")) * 100) })),
+    });
+  };
+  return (
+    <Card title={`Servizi aggiuntivi · ${r.version}`} action={data.defaults.includes("service-catalog") ? <Tag tone="warn">Proposta da verificare</Tag> : <Tag tone="ok">Approvata</Tag>}>
+      <p>Sono i servizi che il cliente può aggiungere nel preventivo. I prezzi sono IVA esclusa; un servizio senza prezzo compare come «su preventivo» e l&apos;importo lo indica il team nella proposta. I prezzi di editing, correzione, impaginazione e degli altri servizi principali restano nel listino del sito e non si cambiano da qui.</p>
+      {v.feedback}
+      <form className="platform-form" onSubmit={submit}>
+        <label>Colloquio di approfondimento da (euro, IVA esclusa)<input name="threshold" type="number" min={0} step={50} defaultValue={r.consultationThresholdCents / 100} disabled={!data.canEdit} /><small>Sotto questa cifra un progetto standard procede senza videocall, dopo la verifica di fattibilità.</small></label>
+        {items.map((it, i) => (
+          <fieldset key={i} className="crm-fieldset">
+            <legend>{it.name || "Nuovo servizio"}</legend>
+            <label>Nome<input value={it.name} onChange={(e) => set(i, { name: e.target.value })} required maxLength={80} disabled={!data.canEdit} /></label>
+            <label>Descrizione per il cliente<input value={it.description} onChange={(e) => set(i, { description: e.target.value })} maxLength={240} disabled={!data.canEdit} /></label>
+            <label>Gruppo<select value={it.category} onChange={(e) => set(i, { category: e.target.value as ExtraItem["category"] })} disabled={!data.canEdit}>{Object.entries(EXTRA_CATEGORIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label>Prezzo in euro, IVA esclusa<input value={it.price} onChange={(e) => set(i, { price: e.target.value })} inputMode="decimal" pattern="[0-9]*[.,]?[0-9]{0,2}" placeholder="vuoto = su preventivo" disabled={!data.canEdit} /></label>
+            <label>Il prezzo è<select value={it.unit} onChange={(e) => set(i, { unit: e.target.value as ExtraItem["unit"] })} disabled={!data.canEdit}>{Object.entries(EXTRA_UNITS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="platform-check"><input type="checkbox" checked={it.active} onChange={(e) => set(i, { active: e.target.checked })} disabled={!data.canEdit} />Visibile nel preventivo</label>
+          </fieldset>
+        ))}
+        {data.canEdit ? <button type="button" className="platform-text-button" onClick={() => setItems((list) => [...list, { key: "", name: "", description: "", category: "testo", priceCents: null, unit: "flat", active: true, price: "" }])}>Aggiungi un servizio</button> : null}
+        <VersionField value={r.version} />
+        {data.canEdit ? <button className="platform-button" disabled={v.busy}>Vedi cosa cambia</button> : null}
+      </form>
+      {v.panel}
+    </Card>
+  );
+}
 /** Pesi e soglie del punteggio dei contatti: ordina il lavoro commerciale, non esclude nessuno. */
 function LeadScoreSection({ data, reload }: SectionProps) {
   const r = data.settings["lead-score-rules"] as LeadScoreRules;
@@ -559,7 +601,7 @@ function HistorySection() {
   const h = useLoad<{ history: Array<{ key: string; version: string; approvedBy: string | null; createdAt: string; changes?: Change[] }> }>(`crm/settings/history?key=${key}`);
   return (
     <Card title="Storico delle regole">
-      <label>Regola<select value={key} onChange={(e) => setKey(e.target.value)}>{["assignment-rules", "attribution-rules", "catalog", "pipelines", "loss-reasons", "brand", "crm-flows", "ops-rules", "ai-rules", "cost-rules", "revision-rules", "seller-rules", "lead-score-rules"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
+      <label>Regola<select value={key} onChange={(e) => setKey(e.target.value)}>{["assignment-rules", "attribution-rules", "catalog", "pipelines", "loss-reasons", "brand", "crm-flows", "ops-rules", "ai-rules", "cost-rules", "revision-rules", "seller-rules", "lead-score-rules", "service-catalog"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
       {h.data?.history.length ? h.data.history.map((x) => <details key={x.version}><summary>{x.version} · {new Date(x.createdAt).toLocaleString("it-IT")} · {x.approvedBy ?? "—"}</summary><ul>{x.changes?.map((c, i) => <li key={i}><code>{c.path}</code>: {show(c.from)} → {show(c.to)}</li>)}</ul></details>) : <p className="platform-empty">Nessuna versione approvata: sono in uso i valori proposti.</p>}
     </Card>
   );

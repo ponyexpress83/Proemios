@@ -191,3 +191,26 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     expect(due.toISOString()).toBe("2026-11-16T12:00:00.000Z");
   });
 });
+
+describe("HubSpot: dettagli del preventivo", () => {
+  it("porta sulla trattativa servizi aggiuntivi, genere, lavorazione, percorso e il valore comprensivo degli extra a prezzo fisso", async () => {
+    const requestDetails = { extras: ["copertina-cartacea", "traduzione"], genre: "narrativa", processing: "human_only", lengthUnit: "parole", journey: "consultation", vat: { vatMode: "excluded", vatRateBps: 2200 }, extrasSummary: { catalogVersion: "test", pricedCents: 12000, onRequest: ["Traduzione"], lines: [{ key: "copertina-cartacea", name: "Copertina per la stampa", unit: "flat", quantity: 1, unitPriceCents: 12000, amountCents: 12000 }, { key: "traduzione", name: "Traduzione", unit: "per_cartella", quantity: 173.4, unitPriceCents: null, amountCents: null }] }, totals: { baseCents: 220000, extrasCents: 12000, netCents: 232000, taxCents: 51040, grossCents: 283040 } };
+    await db.update(schema.quotes).set({ requestDetails }).where(eq(schema.quotes.id, quoteId));
+    try {
+      const t0 = new Date("2026-12-13T09:00:00Z");
+      await emit("lead.created", `${leadId}-extra`, { leadId, dealId, source: "preventivatore" }, t0);
+      const hs = fakeHubSpot();
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+      const deal = [...hs.s.deals.values()][0]!;
+      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_preventivo_totale: "2320.00", proemios_genere: "Narrativa", proemios_lavorazione: "Solo lavorazione umana, senza AI generativa", proemios_percorso: "Con un colloquio di approfondimento", proemios_prossima_azione: "Fissare il colloquio di approfondimento" });
+      expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Traduzione (su preventivo)");
+      expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Copertina per la stampa (");
+      const task = hs.s.tasks.get(deal.tasks[0]!)!;
+      expect(task.hubspot_owner_id).toBe("o-sales");
+      expect(String(task.hs_task_body)).toContain("Percorso: Con un colloquio di approfondimento");
+      expect(String(task.hs_task_body)).toContain("Lavorazione: Solo lavorazione umana");
+    } finally {
+      await db.update(schema.quotes).set({ requestDetails: null }).where(eq(schema.quotes.id, quoteId));
+    }
+  });
+});

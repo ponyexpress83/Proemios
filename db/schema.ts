@@ -121,6 +121,8 @@ export const quotes = pgTable(
       .references(() => leads.id, { onDelete: "cascade" }),
     input: jsonb("input").notNull(),
     pacchettiGenerati: jsonb("pacchetti_generati").notNull(),
+    /** Scelte del cliente fuori dal motore dei prezzi (servizi aggiuntivi con i prezzi del momento, genere, lavorazione, percorso). */
+    requestDetails: jsonb("request_details"),
     pacchettoScelto: varchar("pacchetto_scelto", { length: 40 }),
     prezzoTotale: integer("prezzo_totale"),
     acconto: integer("acconto"),

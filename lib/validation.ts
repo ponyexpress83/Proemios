@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { quoteDetailsSchema } from "./service-catalog";
 
 /**
  * Zod su ogni confine (brief §2): form, API route, webhook, risposte AI.
@@ -85,6 +86,8 @@ export const preventivoSchema = z.object({
   input: pricingInputSchema,
   contatto: contattoPreventivoSchema,
   attribution: attributionSchema,
+  // Servizi aggiuntivi, genere, lavorazione: non entrano nel motore dei prezzi.
+  dettagli: quoteDetailsSchema.optional(),
   // Honeypot: se compilato è un bot.
   sito: z.string().max(0).optional(),
 });

@@ -19,7 +19,7 @@ Nessun force push. Ogni unione passa da una PR con il controllo `verify` verde.
 
 1. `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 2. `npm audit --omit=dev`: nessun avviso critico.
-3. Migrazioni nuove elencate: questo ciclo aggiunge `0015_lead_score_detail` (una colonna, additiva).
+3. Migrazioni nuove elencate: questo ciclo aggiunge `0015_lead_score_detail` e `0016_quote_request_details` (una colonna ciascuna, additive).
 4. Anteprima del ramo del rilascio pronta su Vercel e CI verde.
 
 ## Beta (ambito *Preview*, ramo del rilascio)
@@ -27,7 +27,7 @@ Nessun force push. Ogni unione passa da una PR con il controllo `verify` verde.
 1. Ramo Neon di backup del database della beta e lettura di prova.
 2. Variabili obbligatorie impostate (vedi `ENVIRONMENT_VARIABLES.md`), con chiavi Stripe di test.
 3. Migrazioni: `RUN_MIGRATIONS_ON_PREVIEW=1`, un redeploy, controllo nei log, poi rimozione della variabile.
-4. Diagnostica: database e migrazioni «Verificato», fino alla `0015`.
+4. Diagnostica: database e migrazioni «Verificato», fino alla `0016`.
 5. Webhook Stripe di test verso la beta. Le anteprime richiedono l'accesso a Vercel: serve il segreto «Protection Bypass for Automation» nell'indirizzo del webhook, oppure un dominio di staging.
 6. Prova generale: `PROMPT_COWORK_LANCIO_OGGI.md`, passo 5.
 

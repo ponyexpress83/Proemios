@@ -48,6 +48,7 @@ import { markFirstResponse, routeLead, setOwner } from "./crm-routing";
 import { crmDeals, crmApprovals, teamProfiles, crmContacts } from "@/db/crm-schema";
 import { normalizePhone } from "@/lib/crm-core/dedup";
 import { notify } from "./crm-notify";
+import { defaultServiceCatalog, serviceCatalogSchema, type ServiceCatalog } from "@/lib/service-catalog";
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
 export async function getSetting(key: string, db: Db = getDb()) {
@@ -99,6 +100,11 @@ async function notifyApprovers(approvalId: string, body: string) {
 export async function resolvePaymentPolicy(): Promise<PaymentPolicy> {
   const saved = paymentPolicySchema.safeParse(await getSetting("payment-policy"));
   return saved.success ? saved.data : defaultPaymentPolicy;
+}
+/** Il catalogo dei servizi aggiuntivi approvato, oppure la proposta iniziale (tutti «su preventivo»). */
+export async function resolveServiceCatalog(db: Db = getDb()): Promise<ServiceCatalog> {
+  const saved = serviceCatalogSchema.safeParse(await getSetting("service-catalog", db));
+  return saved.success ? saved.data : defaultServiceCatalog;
 }
 /** La regola di acquistabilità approvata dall'owner, oppure quella predefinita (prudente). */
 export async function resolvePurchaseRule(db: Db = getDb()): Promise<PurchaseRule> {

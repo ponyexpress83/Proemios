@@ -67,4 +67,4 @@ Il caricamento diretto richiede `BLOB_READ_WRITE_TOKEN`; senza, oltre i 4 MB si 
 | Test locali | sì, con l'archivio simulato da cartella |
 | Staging | no |
 
-Scanner e controlli non sono stati indeboliti: DOCX e PDF restano in quarantena finché lo scanner non li dichiara puliti.
+Dal 13/12/2026 ogni DOCX e PDF passa anche dal controllo dei contenuti attivi (macro, script, oggetti incorporati): chi ne contiene viene rifiutato, anche con lo scanner. Con lo scanner configurato, DOCX e PDF restano in quarantena finché non li dichiara puliti. Senza scanner si accettano solo TXT, salvo la scelta esplicita `UPLOAD_ALLOW_INSPECTED=1` (vedi `SECURITY_PRIVACY.md`).

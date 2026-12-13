@@ -24,7 +24,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 
 | Variabile | Funzione | Senza |
 |---|---|---|
-| `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | caricamento di DOCX e PDF | si accettano solo TXT |
+| `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | antivirus per DOCX e PDF | si accettano solo TXT, salvo `UPLOAD_ALLOW_INSPECTED=1` |
 | `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_SALES_OWNER_EMAIL`, `HUBSPOT_OPS_OWNER_EMAIL` | CRM commerciale | i contatti restano solo in Proemios |
 | `FIC_ACCESS_TOKEN`, `FIC_COMPANY_ID`, `FIC_VAT_ID`, `FIC_VAT_ID_EXEMPT`, `FIC_PAYMENT_ACCOUNT_ID` | fatture automatiche | fatture a mano |
 | `ANTHROPIC_API_KEY` | analisi e AI editoriale | funzioni AI spente |
@@ -39,6 +39,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `ANALYSIS_EXCERPT_WORDS` | 8000 | parole dell'estratto, tra 1.000 e 8.000 |
 | `ANALYSIS_MAX_COST_USD` | 1 | tetto di spesa per singola analisi |
 | `UPLOAD_DIRECT_MAX_MB` | 40 | dimensione massima dei file, fino a 100 |
+| `UPLOAD_ALLOW_INSPECTED` | 0 | 1 accetta, senza antivirus, DOCX e PDF che superano il controllo dei contenuti attivi. Scelta esplicita: vedi `SECURITY_PRIVACY.md` |
 | `STRIPE_PAYMENT_METHODS` | vuoto | vuoto = metodi attivi nella Dashboard |
 | `FIC_SEND_TO_SDI` | 0 | 1 invia subito allo SdI |
 | `HUBSPOT_DEAL_PIPELINE`, `HUBSPOT_DEAL_STAGE_LEAD`, `_ACCEPTED`, `_WON` | pipeline standard | id della pipeline dedicata |

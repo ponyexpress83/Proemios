@@ -224,6 +224,12 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     expect(noRules.status).toBe(409); expect((await noRules.json()).errore).toContain("non ancora approvate");
     expect((await call("editor", "crm/settings", "PUT", { key: "ai-rules", value: aiRules })).status).not.toBe(200);
     await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: aiRules }));
+    // Il cliente ha chiesto nel preventivo una lavorazione solo umana: l'AI non parte, nemmeno con tutto il resto in regola.
+    await db.update(schema.quotes).set({ requestDetails: { processing: "human_only" } }).where(eq(schema.quotes.id, quoteId));
+    const humanOnly = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
+    expect(humanOnly.status).toBe(409); expect((await humanOnly.json()).code).toBe("HUMAN_ONLY");
+    expect(await db.select().from(docs.aiJobs)).toHaveLength(0);
+    await db.update(schema.quotes).set({ requestDetails: { processing: "ai_assisted" } }).where(eq(schema.quotes.id, quoteId));
   });
   it("processes in chunks, retries a dropped connection without repeating work, stores structured proposals and notifies the editor", async () => {
     const started = await data(await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" }), 201);
@@ -661,5 +667,44 @@ describe("lead score follows the facts and its rule is versioned", () => {
     const updated = await rescoreForQuote(db as never, quoteId, { checkoutStarted: true });
     expect(updated!.leadScoreDetail).toMatchObject({ ruleVersion: "punteggio-v2" });
     expect(updated!.leadScore).toBe(Math.min(100, lead!.leadScore! + 20 + 20));
+  });
+});
+
+describe("uploaded files: active content is always refused; without antivirus only by explicit choice", () => {
+  const withMacro = async () => { const zip = await JSZip.loadAsync(await docxOf(manuscript)); zip.file("word/vbaProject.bin", new Uint8Array([1, 2, 3])); return zip.generateAsync({ type: "uint8array" }); };
+  const plain = async (text: string) => docxOf([{ text }]);
+  const fileCount = async () => (await db.select().from(platform.projectFiles).where(eq(platform.projectFiles.projectId, projectId))).length;
+
+  it("refuses a DOCX with macros even when the antivirus says clean, and stores nothing", async () => {
+    const before = await fileCount();
+    const refused = await upload("writer", projectId, "con-macro.docx", await withMacro());
+    expect(refused.status).toBe(422);
+    const body = await refused.json();
+    expect(body.code).toBe("ACTIVE_CONTENT"); expect(JSON.stringify(body)).toContain("macro");
+    expect(await fileCount()).toBe(before);
+  });
+  it("without antivirus accepts only TXT, unless inspected uploads are explicitly allowed", async () => {
+    const saved = [process.env.FILE_SCANNER_URL, process.env.FILE_SCANNER_TOKEN];
+    delete process.env.FILE_SCANNER_URL; delete process.env.FILE_SCANNER_TOKEN;
+    try {
+      const closed = await upload("writer", projectId, "senza-antivirus.docx", await plain("Un capitolo nuovo, senza antivirus."));
+      expect(closed.status).toBe(503); expect((await closed.json()).code).toBe("SCANNER_REQUIRED");
+      process.env.UPLOAD_ALLOW_INSPECTED = "1";
+      const accepted = await data(await upload("writer", projectId, "ispezionato.docx", await plain("Un capitolo nuovo, ispezionato.")), 201);
+      expect(accepted.file.status).toBe("ready");
+      const [logged] = (await db.select().from(platform.auditEvents).where(eq(platform.auditEvents.action, "file.uploaded"))).filter((l) => (l.detail as { fileId?: string } | null)?.fileId === accepted.file.id);
+      expect(logged!.detail).toMatchObject({ clearedBy: "inspection", status: "ready" });
+      // La scelta esplicita non apre alle macro.
+      const macro = await upload("writer", projectId, "macro-senza-antivirus.docx", await withMacro());
+      expect(macro.status).toBe(422); expect((await macro.json()).code).toBe("ACTIVE_CONTENT");
+    } finally {
+      delete process.env.UPLOAD_ALLOW_INSPECTED;
+      process.env.FILE_SCANNER_URL = saved[0]; process.env.FILE_SCANNER_TOKEN = saved[1];
+    }
+  });
+  it("records the antivirus as what cleared a file when one is configured", async () => {
+    const accepted = await data(await upload("writer", projectId, "con-antivirus.docx", await plain("Un capitolo nuovo, con antivirus.")), 201);
+    const [logged] = (await db.select().from(platform.auditEvents).where(eq(platform.auditEvents.action, "file.uploaded"))).filter((l) => (l.detail as { fileId?: string } | null)?.fileId === accepted.file.id);
+    expect(logged!.detail).toMatchObject({ clearedBy: "scanner" });
   });
 });

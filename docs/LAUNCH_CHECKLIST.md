@@ -8,7 +8,7 @@ Chi: **T** = titolare; **C** = Cowork guidato dal titolare (`PROMPT_COWORK_LANCI
 
 ## 1. Codice
 
-- [x] Funzioni P0 nel ramo di sviluppo, 261 test su 261, typecheck, lint e build puliti (S)
+- [x] Funzioni P0 nel ramo di sviluppo, 270 test su 270, typecheck, lint e build puliti (S)
 - [x] Aggiornamento di sicurezza di Next.js (S)
 - [ ] PR di questo ciclo unita nel ramo del rilascio (T dà il sì, S unisce)
 - [ ] CI verde sulla PR #28 dopo l'unione (S)
@@ -19,7 +19,7 @@ Chi: **T** = titolare; **C** = Cowork guidato dal titolare (`PROMPT_COWORK_LANCI
 - [ ] Chiave API di Neon (T)
 - [ ] Account Stripe con dati aziendali; chiavi di test (T)
 - [ ] Portale HubSpot di Proemios, o pipeline dedicata in quello di ProntoSito; email HubSpot di Edgar e di Alberto (T)
-- [ ] Scanner dei file scelto, oppure decisione di partire con i manoscritti via email (T)
+- [ ] File dei clienti: antivirus scelto, oppure `UPLOAD_ALLOW_INSPECTED=1` per accettare DOCX e PDF dopo il controllo dei contenuti attivi (T) — `SECURITY_PRIVACY.md`
 - [ ] Listino confermato; eventuali tariffe nuove approvate per iscritto (T) — `PRICING_RULES.md`
 - [ ] Regime IVA e regole di fatturazione validati (F)
 - [ ] Privacy, condizioni, cookie e clausola di approvazione tacita rivisti (L)
@@ -28,7 +28,7 @@ Chi: **T** = titolare; **C** = Cowork guidato dal titolare (`PROMPT_COWORK_LANCI
 
 - [ ] Ramo Neon di backup e lettura di prova (C)
 - [ ] Variabili obbligatorie sul ramo del rilascio (C) — `ENVIRONMENT_VARIABLES.md`
-- [ ] Migrazioni applicate fino alla `0015`; Diagnostica: database e migrazioni «Verificato» (C)
+- [ ] Migrazioni applicate fino alla `0016`; Diagnostica: database e migrazioni «Verificato» (C)
 - [ ] Dominio di invio verificato su Resend; email di registrazione ricevuta (C)
 - [ ] Webhook Stripe di test consegnato con risposta 200 (C)
 - [ ] Archivio privato collegato; file caricato e scaricato solo dal suo proprietario (C)

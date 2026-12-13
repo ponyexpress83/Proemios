@@ -4,6 +4,7 @@ import { PIPELINE_STATES, PIPELINE_LABELS, type PipelineState } from "@/lib/plat
 import Link from "next/link";
 import type { Route } from "next";
 import type { PricingInput } from "@/lib/pricing";
+import { euroCents, vatLabel, EDITING_LEVELS, GENRES, JOURNEY_LABELS, PROCESSING, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { authClient } from "@/lib/auth-client";
 import { WorkView, DealsView, ContactsView, PoolView, ApprovalsView, PeopleView, HandoffPanel } from "./crm-views";
 import { SetupView, CrmSettingsView } from "./crm-settings";
@@ -153,7 +154,7 @@ type ProjectDetail = {
   approvals: Array<{ fileId: string; decision: string }>;
 };
 type QuoteDetail = {
-  quote: Quote & { input: PricingInput };
+  quote: Quote & { input: PricingInput; requestDetails?: QuoteRequestDetails | null };
   history: Array<{ version: number; createdAt: string }>;
   record: { version: number; selectedTier: string | null; acceptedAt: string | null; commercialState: string; expiresAt: string | null; remindersPausedAt: string | null; reviewNote: string | null; reviewRequestedAt: string | null; preferredTier: string | null; paymentPlan: { installments: number; grantedBy: string; approvedBy?: string | null; note?: string | null } | null };
   contract: { id: string; version: number; termsVersion: string; acceptedAt: string; acceptances: { terms: true; orderSheet: true; earlyStart: boolean; marketing: boolean }; consumer: boolean; withdrawalDeadline: string | null; withdrawalRequestedAt: string | null; stableCopy: boolean; pdfUrl: string } | null;
@@ -1661,6 +1662,20 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
           <button className="platform-button" disabled={busy}>Nuova versione con sconto</button>
         </form>
       </details> : null}
+      {detail.quote.requestDetails ? (() => { const d = detail.quote.requestDetails!; return (
+        <section className="platform-card">
+          <h2>Richieste del cliente nel preventivo</h2>
+          <ul>
+            <li><strong>Percorso:</strong> {JOURNEY_LABELS[d.journey]}</li>
+            <li><strong>Lavorazione:</strong> {PROCESSING[d.processing]}{d.processing === "human_only" ? " — le lavorazioni AI su questo progetto sono bloccate." : ""}</li>
+            {d.genre ? <li><strong>Genere:</strong> {GENRES[d.genre]}</li> : null}
+            {d.editingLevel ? <li><strong>Editing indicato:</strong> {EDITING_LEVELS[d.editingLevel].split(":")[0]}</li> : null}
+            <li><strong>Servizi aggiuntivi:</strong> {d.extrasSummary.lines.length ? d.extrasSummary.lines.map((l) => `${l.name} (${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)})`).join(", ") : "nessuno"}</li>
+            <li><strong>Totale mostrato al cliente (percorso consigliato):</strong> {euroCents(d.totals.netCents)} + {vatLabel(d.vat)} {euroCents(d.totals.taxCents)} = {euroCents(d.totals.grossCents)}</li>
+          </ul>
+          <p><small>I servizi aggiuntivi non sono nei pacchetti qui sotto: vanno aggiunti alla proposta prima di renderla acquistabile. Catalogo {d.extrasSummary.catalogVersion}.</small></p>
+        </section>
+      ); })() : null}
       <section className="platform-card">
         <h2>Stato commerciale</h2>
         <p>

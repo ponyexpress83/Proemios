@@ -69,7 +69,14 @@ Solo dopo si aggiornano `config/pricing.ts`, le pagine dei servizi e i test.
 
 ## Catalogo modificabile dall'amministrazione
 
-Oggi dall'amministrazione si gestiscono i pacchetti dei link di vendita (Impostazioni CRM → Catalogo), le regole d'acquisto, gli sconti e le provvigioni. I prezzi unitari stanno nel codice.
+Dall'amministrazione si gestiscono:
+
+- i **servizi aggiuntivi** del preventivatore (Impostazioni CRM → Servizi aggiuntivi, regola `service-catalog`): nome, descrizione, prezzo IVA esclusa a forfait o a cartella, visibilità, e la soglia oltre la quale il percorso prevede un colloquio. Un servizio senza prezzo compare «su preventivo». La proposta iniziale non contiene prezzi: vanno inseriti e approvati dal titolare;
+- i pacchetti dei link di vendita (Impostazioni CRM → Catalogo), le regole d'acquisto, gli sconti e le provvigioni.
+
+Il calcolo dei servizi aggiuntivi è in `lib/service-catalog.ts`: forfait, oppure prezzo a cartella per le cartelle stimate del testo; IVA dalla regola fiscale in vigore. Ogni preventivo salva righe, prezzi e versione del catalogo di quel momento (`quotes.request_details`).
+
+I prezzi unitari dei servizi principali (editing, correzione, impaginazione, copertina, EPUB, KDP, ISBN, scheda Amazon) stanno ancora nel codice.
 
 Portarli nel database con storico e approvazione richiede 3–4 giorni e tocca il motore dei prezzi: è pianificato dopo il lancio (P1), per non mettere a rischio preventivi e checkout a due giorni dall'apertura.
 

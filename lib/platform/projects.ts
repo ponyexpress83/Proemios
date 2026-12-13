@@ -28,6 +28,7 @@ import { can } from "./permissions";
 import { readBody, json, notFound, forbidden, PlatformError } from "./http";
 import { limitRequest } from "./rate-limit";
 import { storePrivate, readPrivate, deletePrivate, inspectUpload, scanUpload, DIRECT_UPLOAD_MAX_BYTES } from "./storage";
+import { assertNoActiveContent, binaryUploadsAvailable, inspectedUploadsAllowed, scannerConfigured, type ContentInspection } from "./file-safety";
 import { enqueueMail } from "./mail";
 import { appOrigin } from "./config";
 import { assertBalanceForFinalDelivery } from "./final-delivery";
@@ -407,9 +408,13 @@ export async function projectUpload(request: Request, actor: Actor, id: string) 
  */
 export async function saveUpload(actor: Actor, access: Awaited<ReturnType<typeof projectAccess>>, id: string, name: string, kind: "manuscript" | "delivery", bytes: Uint8Array, stored?: string) {
   let inspection: ReturnType<typeof inspectUpload>;
+  // Esito del controllo dei contenuti attivi: serve a decidere se il file è disponibile senza antivirus.
+  let content: ContentInspection = { inspected: true, findings: [] };
   try {
     inspection = inspectUpload(name, bytes, stored ? DIRECT_UPLOAD_MAX_BYTES : undefined);
-    if (!inspection.text && (!process.env.FILE_SCANNER_URL || !process.env.FILE_SCANNER_TOKEN)) throw new PlatformError(503, "SCANNER_REQUIRED", "Il controllo di DOCX e PDF non è attivo. Puoi usare un file TXT UTF-8.");
+    if (!inspection.text && !binaryUploadsAvailable()) throw new PlatformError(503, "SCANNER_REQUIRED", "Il controllo di DOCX e PDF non è attivo. Puoi usare un file TXT UTF-8.");
+    // Macro, script e oggetti incorporati si rifiutano sempre, prima di salvare qualcosa.
+    if (!inspection.text) content = await assertNoActiveContent(inspection.mime, bytes);
   } catch (error) {
     if (stored) await deletePrivate(stored).catch(() => {});
     throw error;
@@ -463,9 +468,12 @@ export async function saveUpload(actor: Actor, access: Awaited<ReturnType<typeof
     const { storageKey: _storageKey, hash: _hash, ...visible } = file;
     return json({ file: visible, duplicate: true });
   }
+  let clearedBy: "scanner" | "inspection" | null = null;
   if (!inspection.text) {
     try {
-      if (await scanUpload(bytes)) {
+      // Con l'antivirus decide l'antivirus; senza, vale la scelta esplicita di accettare i file ispezionati.
+      clearedBy = scannerConfigured() ? ((await scanUpload(bytes)) ? "scanner" : null) : inspectedUploadsAllowed() && content.inspected ? "inspection" : null;
+      if (clearedBy) {
         await getDb()
           .update(projectFiles)
           .set({ status: "ready" })
@@ -489,6 +497,8 @@ export async function saveUpload(actor: Actor, access: Awaited<ReturnType<typeof
     fileId: file.id,
     version: file.version,
     status: file.status,
+    // Come è stato reso disponibile: antivirus, oppure solo controllo dei contenuti attivi.
+    clearedBy,
   });
   await notifyProject(
     access.project,

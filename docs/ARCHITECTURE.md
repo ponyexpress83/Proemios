@@ -7,7 +7,7 @@ Data: 12/12/2026. Mappa breve: il dettaglio per modulo è in `AGENTS.md` (tabell
 | Livello | Scelta |
 |---|---|
 | Applicazione | Next.js 15.5 (App Router), React 19, TypeScript; pagine pubbliche renderizzate sul server |
-| Dati | Postgres su Neon, Drizzle; 16 migrazioni versionate e additive (`drizzle/0000`–`0015`) |
+| Dati | Postgres su Neon, Drizzle; 17 migrazioni versionate e additive (`drizzle/0000`–`0016`) |
 | Accesso | Better Auth: email verificata, sessioni su database, codice a due passaggi per il team |
 | Pagamenti | Stripe Checkout; conferma solo da webhook firmato |
 | Fatture | Fatture in Cloud |
