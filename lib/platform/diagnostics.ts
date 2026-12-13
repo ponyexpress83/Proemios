@@ -103,6 +103,14 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   const brevoEvent = await db.select({ at: webhookEvents.createdAt }).from(webhookEvents).where(like(webhookEvents.type, "brevo.%")).orderBy(desc(webhookEvents.createdAt)).limit(1);
   out.push(process.env.BREVO_API_KEY ? { key: "brevo", label: "Brevo", optional: true, state: brevoEvent.length ? "verified" : "configured", detail: brevoEvent.length ? `Ultimo evento ricevuto il ${brevoEvent[0]!.at.toLocaleDateString("it-IT")}.` : "Configurato; nessun evento ricevuto." } : { key: "brevo", label: "Brevo", optional: true, state: "not_configured", detail: "Facoltativo: serve per campagne e liste esterne." });
   out.push({ key: "storage", label: "Archivio file privato", optional: false, state: process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL ? "configured" : process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? "configured" : "not_configured", detail: process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? "Vercel Blob privato impostato; la prova è un caricamento riuscito." : process.env.PROEMIOS_TEST_RUN === "1" ? "Cartella locale di prova." : "Archivio non configurato: i materiali non si caricano." });
+  {
+    const { scannerConfigured, inspectedUploadsAllowed } = await import("./file-safety");
+    out.push(scannerConfigured()
+      ? { key: "file-check", label: "Controllo dei file caricati", optional: false, state: "configured", detail: "Antivirus esterno configurato. Ogni DOCX e PDF passa anche dal controllo dei contenuti attivi (macro, script, oggetti incorporati)." }
+      : inspectedUploadsAllowed()
+        ? { key: "file-check", label: "Controllo dei file caricati", optional: false, state: "configured", detail: "Senza antivirus: DOCX e PDF sono accettati dopo il controllo dei contenuti attivi (macro, script, oggetti incorporati, collegamenti esterni). Questo controllo non riconosce malware noto.", action: "Per il controllo completo collegare un antivirus (FILE_SCANNER_URL, FILE_SCANNER_TOKEN)." }
+        : { key: "file-check", label: "Controllo dei file caricati", optional: false, state: "not_configured", detail: "I clienti possono caricare solo file TXT: DOCX e PDF vengono rifiutati.", action: "Collegare un antivirus (FILE_SCANNER_URL, FILE_SCANNER_TOKEN) oppure accettare i file ispezionati con UPLOAD_ALLOW_INSPECTED=1." });
+  }
   // Motore editoriale (Anthropic): «verificata» solo con una chiamata riuscita negli ultimi 30 giorni.
   const { aiUsage } = await import("@/db/document-schema");
   const { approvedAiRules } = await import("./ai-client");

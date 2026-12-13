@@ -11,7 +11,8 @@ Data: 12/12/2026. Per ogni servizio: cosa fa, quali variabili servono e a che li
 | Fatture in Cloud | fattura a ogni incasso, senza doppioni | `FIC_ACCESS_TOKEN`, `FIC_COMPANY_ID`, `FIC_VAT_ID`, `FIC_VAT_ID_EXEMPT`, `FIC_PAYMENT_ACCOUNT_ID`, `FIC_SEND_TO_SDI` | sì | sì | no | no | no |
 | Resend | email transazionali | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_INTERNAL` | sì | sì | no | no | no |
 | Vercel Blob | file privati | `BLOB_READ_WRITE_TOKEN` | sì | sì | no | no | no |
-| Scanner dei file | controllo di DOCX e PDF | `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | sì | sì | no | no | servizio da scegliere |
+| Antivirus dei file | controllo completo di DOCX e PDF | `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | sì | sì | no | no | servizio da scegliere |
+| Controllo dei contenuti attivi | rifiuta macro, script, oggetti incorporati; interno, senza servizi esterni | facoltativa `UPLOAD_ALLOW_INSPECTED` | sì | sì, su file veri | — | — | attivo sempre; da solo basta solo per scelta esplicita |
 | HubSpot | contatti, trattative, righe, attività, punteggio | `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_SALES_OWNER_EMAIL`, `HUBSPOT_OPS_OWNER_EMAIL` e facoltative `HUBSPOT_DEAL_*` | sì | sì | no | no | no |
 | Anthropic | analisi del manoscritto, AI editoriale | `ANTHROPIC_API_KEY`, facoltativa `ANTHROPIC_MODEL` | sì | sì | — | no | no |
 | Google Docs | editor collaborativo (facoltativo) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | sì | sì | no | no | no |

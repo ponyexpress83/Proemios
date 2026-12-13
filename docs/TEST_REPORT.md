@@ -4,7 +4,7 @@ Data: 12/12/2026, ramo `claude/proemios-complete-v1-w78xtx`.
 
 | Controllo | Esito |
 |---|---|
-| `npm test` | **261 test su 261**, 21 file |
+| `npm test` | **270 test su 270**, 22 file |
 | `npm run typecheck` | pulito |
 | `npm run lint` | pulito |
 | `npm run build` | completata (Next.js 15.5.29) |
@@ -58,6 +58,7 @@ Livelli: **T** = test automatico con servizi simulati; **S** = sandbox; **R** = 
 | `lead-score.test` | punteggio, fasce, motivi, budget basso che non esclude, regole non valide rifiutate |
 | `ai.test` (riscritto) | output strutturato, criticità con prova, limiti dell'estratto, tetto di spesa, modello non a listino, rifiuti e risposte troncate, manoscritto trattato come dato |
 | `seo.test` | robots chiuso prima del lancio, aree private escluse, crawler di ricerca e di addestramento separati, sitemap, llms.txt, metadata, dati strutturati |
+| `file-safety.test`, `studio.integration` (esteso) | DOCX con macro, oggetti incorporati e modelli remoti; PDF con script, avvio di programmi e allegati, anche nei flussi compressi; file illeggibili mai dichiarati puliti; accettazione senza antivirus solo per scelta esplicita |
 | `mcp.test` | inizializzazione, elenco degli strumenti, stima uguale al motore del sito, argomenti non validi, strumento sconosciuto |
 | `hubspot-sync.test` (esteso) | provenienza, consenso, servizi, lunghezza, totale, punteggio e priorità sulla trattativa |
 | `studio.integration` (esteso) | punteggio ricalcolato all'accettazione, regola versionata applicata solo da quel momento |
