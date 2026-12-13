@@ -52,7 +52,7 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | CRM: configurazione guidata, simulatore di assegnazione (stesso motore, nessuna scrittura) | `lib/platform/crm-setup.ts` |
 | Attività automatiche: lavori frequente/giornaliero con blocco e registro | `lib/platform/automation.ts`, `app/api/cron/route.ts`, `app/api/cron/frequent/route.ts`, `lib/platform/cron-auth.ts`, migrazione `drizzle/0013_automation_runs.sql`, `.github/workflows/crm-frequent-cron.yml` (predisposto) |
 | Diagnostica delle integrazioni e stato delle migrazioni | `lib/platform/diagnostics.ts` |
-| Build su Vercel con migrazioni solo in anteprima (opt-in `RUN_MIGRATIONS_ON_PREVIEW=1`) | `scripts/vercel-build.mjs` (script `vercel-build`) |
+| Build su Vercel: migrazioni in anteprima con `RUN_MIGRATIONS_ON_PREVIEW=1`; in produzione solo dentro la finestra dichiarata `PRODUCTION_MIGRATION_UNTIL` (al massimo due ore) | `scripts/vercel-build.mjs` (script `vercel-build`), regola in `scripts/migration-plan.mjs` |
 | Collaudo A–F su un'anteprima con account di prova | `scripts/collaudo-crm.mjs`, `docs/CRM_COLLAUDO.md`, prompt operativo `docs/PROMPT_COWORK_CRM.md` |
 | Proemios 2.0: Document Studio (documento di lavoro, revisioni, versioni, consegne, DOCX con revisioni native) | `lib/platform/documents/service.ts`, `text.ts`, `ooxml.ts`, `router.ts` (`/api/platform/studio/...`), `db/document-schema.ts`, migrazione `drizzle/0014_document_studio.sql` |
 | Proemios 2.0: motore editoriale AI (coda, porzioni, costi, budget) e client Anthropic | `lib/platform/documents/ai-engine.ts`, `lib/platform/ai-client.ts` (trasporto sostituibile nei test), `app/api/jobs/ai/route.ts` |
