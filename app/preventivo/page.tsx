@@ -2,6 +2,7 @@ import { QuotePage } from "@/components/editorial/operational-pages";
 import type { Metadata } from "next";
 import { quotePrefill } from "@/lib/quote-brief";
 import { metadatiPagina } from "@/lib/seo";
+import { publicQuoteSettings } from "@/lib/platform/public-forms";
 
 export const metadata: Metadata = metadatiPagina({
   titolo: "Calcola il preventivo",
@@ -15,5 +16,6 @@ export default async function PreventivoPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  return <QuotePage precompilato={quotePrefill(await searchParams)} />;
+  const settings = await publicQuoteSettings();
+  return <QuotePage precompilato={quotePrefill(await searchParams)} catalog={settings.catalog} vat={settings.vat} />;
 }

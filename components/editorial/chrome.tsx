@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "./link";
 import { Logo } from "./brand";
+import { BRAND } from "@/config/brand";
 import { services, paths } from "@/lib/editorial-content";
 const nav: [string, string][] = [
   ["Servizi", "/servizi"],
@@ -115,7 +116,7 @@ export function Footer() {
         <div className="footer-top">
           <div>
             <Logo />
-            <p>Dalle idee alle opere.</p>
+            <p>{BRAND.payoff}.</p>
             <p className="footer-reassurance">
               Costi chiari. Scelte condivise. La tua voce, sempre.
             </p>

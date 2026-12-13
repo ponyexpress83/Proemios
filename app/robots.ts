@@ -13,17 +13,30 @@ import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
  */
 export const dynamic = "force-dynamic";
 
+const PRIVATE_PATHS = ["/admin", "/api/", "/area-autore", "/area-team", "/spazio", "/accedi", "/accesso-team", "/accesso-partner", "/partner", "/registrati", "/recupera-accesso", "/nuova-password", "/verifica-accesso", "/invito", "/collega-preventivo", "/sicurezza", "/preventivo/grazie", "/proposta/"];
+/**
+ * Crawler degli assistenti AI che cercano e citano pagine per rispondere a una
+ * persona: hanno le stesse regole dei motori di ricerca.
+ */
+export const AI_SEARCH_CRAWLERS = ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User"];
+/**
+ * Crawler che raccolgono testi per addestrare modelli: una scelta distinta
+ * dalla ricerca. Ammessi per impostazione; ROBOTS_BLOCK_AI_TRAINING=1 li
+ * esclude senza toccare la ricerca.
+ */
+export const AI_TRAINING_CRAWLERS = ["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "CCBot"];
+
 export default function robots(): MetadataRoute.Robots {
   if (indicizzazioneBloccata()) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
-
+  const open = { allow: "/", disallow: PRIVATE_PATHS };
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/admin", "/api/", "/area-autore", "/area-team", "/spazio", "/accedi", "/accesso-team", "/registrati", "/recupera-accesso", "/nuova-password", "/verifica-accesso", "/invito", "/collega-preventivo", "/sicurezza", "/preventivo/grazie"],
-    },
+    rules: [
+      { userAgent: "*", ...open },
+      { userAgent: AI_SEARCH_CRAWLERS, ...open },
+      process.env.ROBOTS_BLOCK_AI_TRAINING === "1" ? { userAgent: AI_TRAINING_CRAWLERS, disallow: "/" } : { userAgent: AI_TRAINING_CRAWLERS, ...open },
+    ],
     sitemap: assoluto("/sitemap.xml"),
     host: assoluto("/"),
   };

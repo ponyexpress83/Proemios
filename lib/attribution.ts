@@ -11,6 +11,8 @@ export type LeadAttribution = {
   landingPath?: string;
   referrer?: string;
   firstSeenAt?: string;
+  /** Id della campagna dal link tracciato (parametro «pc»). */
+  campaignId?: string;
 };
 
 const MAX_VALUE = 500;
@@ -35,6 +37,7 @@ export function sanitizeAttribution(input: unknown): LeadAttribution | null {
     landingPath: clean(raw.landingPath),
     referrer: clean(raw.referrer),
     firstSeenAt: clean(raw.firstSeenAt),
+    campaignId: typeof raw.campaignId === "string" && /^[0-9a-f-]{36}$/.test(raw.campaignId) ? raw.campaignId : undefined,
   };
 
   return Object.values(result).some(Boolean) ? result : null;
@@ -56,27 +59,4 @@ export function attributionFromRequest(req: Request): LeadAttribution | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Score operativo, non predittivo: serve solo a dare priorita alle call.
- * Il commerciale puo sempre ignorarlo o sovrascriverlo.
- */
-export function scoreLead(params: {
-  hasPhone?: boolean;
-  wordCount?: number;
-  projectType?: string;
-  urgency?: string;
-  requestedServices?: number;
-  noteLength?: number;
-}): number {
-  let score = 20;
-  if (params.hasPhone) score += 15;
-  if ((params.wordCount ?? 0) >= 20_000) score += 15;
-  if ((params.wordCount ?? 0) >= 60_000) score += 10;
-  if (params.projectType === "memoir" || params.projectType === "libro-professionale") score += 15;
-  if (params.urgency === "prioritaria") score += 10;
-  if ((params.requestedServices ?? 0) >= 3) score += 10;
-  if ((params.noteLength ?? 0) >= 120) score += 5;
-  return Math.min(100, score);
 }

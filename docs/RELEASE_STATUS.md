@@ -1,0 +1,115 @@
+# Stato del rilascio
+
+Aggiornato: 13/12/2026, dopo il lavoro sull'MVP commerciale (`MVP_COMMERCIALE.md`).
+
+**In breve.** Il codice per vendere è pronto e verificato nei test. Non è in produzione e nessun servizio esterno è stato collegato o provato: per aprire lunedì 14/12 servono le credenziali e la prova generale sulla beta.
+
+## Rami e commit
+
+| Cosa | Valore |
+|---|---|
+| Produzione | `claude/kalamos-studio-phase-1-6z6xyw` a `16fe696` (demo del 6 ottobre) |
+| Rilascio | `release/team-demo-2026-10-14` a `2d756ed` (contiene le PR #30 e #31) |
+| Sviluppo | `claude/proemios-complete-v1-w78xtx`, in PR verso il rilascio |
+| PR di rilascio | #28 (rilascio → produzione), in bozza |
+| Anteprima del rilascio | https://proemios-git-release-team-demo-2b2669-valerio-gestri-s-projects.vercel.app (richiede l'accesso a Vercel; al 12/11 senza Stripe, email e file) |
+| Produzione verificata | nessuna: l'indirizzo pubblico mostra la demo |
+
+## Fasi
+
+| Fase | Stato |
+|---|---|
+| 1. Audit | fatto: `PROJECT_AUDIT.md` |
+| 2. Piano | fatto: `PROJECT_AUDIT.md` §9, `LAUNCH_CHECKLIST.md` |
+| 3. Implementazione P0 | fatta per ciò che non dipende da credenziali |
+| 4. Test | 285 su 285 con servizi simulati, più la prova nel browser a larghezza telefono in locale: `TEST_REPORT.md` |
+| 5. Correzioni | fatte: sicurezza di Next.js, analisi, punteggio |
+| 6. Anteprima | build riuscita in locale; anteprima Vercel generata a ogni push |
+| 7. Verifica delle integrazioni | **non eseguita**: mancano le credenziali |
+| 8. Preparazione del rilascio | procedura e checklist pronte; nessun passo eseguito |
+| 9. P1 non bloccanti | primo passo di MCP; il resto pianificato |
+| 10. Documentazione | fatta |
+
+## Fatto in questo ciclo
+
+| Cosa | Livello |
+|---|---|
+| PR #30 unita nel rilascio (HubSpot, ruoli ritirati) | unita |
+| Cartelle editoriali da 1.800 battute nel conteggio e nel preventivatore | test |
+| Punteggio dei contatti configurabile, con motivi e ricalcolo | test |
+| HubSpot: dati commerciali, provenienza, consenso, punteggio | test con HubSpot simulato |
+| Analisi del manoscritto: output strutturato, criticità con prova, limiti, costo registrato | test con AI simulata |
+| Robots per crawler AI, `llms.txt`, dati strutturati del sito | test |
+| Server MCP in sola lettura, spento per impostazione | test con richieste reali del protocollo |
+| Next.js 15.5.29 e aggiornamenti di sicurezza | build e test |
+| Pagina di errore generale | nel codice |
+| Posizionamento «Dall'idea al lettore» | nel codice |
+| Migrazione `0015_lead_score_detail` (una colonna, additiva) | applicata solo nei test |
+| Controllo dei contenuti attivi nei file caricati (PR #32) | test |
+| Preventivatore: lunghezza in cartelle, battute o pagine; servizi aggiuntivi dal catalogo; genere; lavorazione con o senza AI; riepilogo con IVA; percorso con o senza videocall | test e prova nel browser in locale |
+| Catalogo dei servizi aggiuntivi modificabile dall'amministrazione, senza prezzi finché non li approvi | test |
+| «Solo lavorazione umana» blocca le lavorazioni AI del progetto | test |
+| HubSpot: servizi aggiuntivi, genere, lavorazione, percorso | test con HubSpot simulato |
+| Statistiche gratuite dell'estratto, calcolate nel browser | test e prova nel browser in locale |
+| Migrazione `0016_quote_request_details` (una colonna, additiva) | applicata nei test e su un Postgres locale di prova |
+
+## Stato dei servizi
+
+| Servizio | Nel codice | Test | Reale | Produzione | Cosa manca |
+|---|---|---|---|---|---|
+| Neon | sì | sì | beta al 12/11 | no | database di produzione, chiave API |
+| Stripe | sì | sì | no | no | account e chiavi |
+| Fatture in Cloud | sì | sì | no | no | collegamento, regole validate dal commercialista |
+| Resend | sì | sì | no | no | dominio verificato, chiave |
+| HubSpot | sì | sì | no | no | portale, token, email di Edgar |
+| Analisi del manoscritto | sì | sì | no | no | chiave Anthropic, termini approvati, limiti |
+| Archivio e controllo dei file | sì | sì | no | no | store Blob; antivirus o `UPLOAD_ALLOW_INSPECTED=1` |
+| Sicurezza | sì | sì | — | — | zod 4 dopo il lancio; revisione legale dei testi |
+| SEO | sì | sì | — | chiuso | apertura dell'indicizzazione, guide da pubblicare |
+
+## Blocchi che richiedono il titolare
+
+1. Token Vercel nuovo e chiave API di Neon.
+2. Account Stripe e chiavi.
+3. Portale HubSpot ed email HubSpot di Edgar e Alberto.
+4. File dei clienti: antivirus, oppure scelta di accettare i file ispezionati (`UPLOAD_ALLOW_INSPECTED=1`).
+5. Listino: conferma di quello attivo o approvazione delle tariffe nuove.
+6. Commercialista: IVA e fatturazione. Legale: privacy, condizioni, cookie.
+7. Visibilità del repository `Kalamos-AI` e uso del nome «Kalamos AI».
+8. Sì all'unione della PR di questo ciclo nel rilascio.
+
+## Approvazioni che ti chiederò
+
+Unione della PR nel rilascio; ogni passo in produzione (database, migrazioni, variabili, dominio, PR #28); apertura dell'indicizzazione; attivazione di AI, fatture allo SdI e strumenti per assistenti.
+
+## Costi ricorrenti o potenziali
+
+Stime da verificare sui listini ufficiali: non ho attivato né acquistato nulla.
+
+| Voce | Costo |
+|---|---|
+| Vercel | piano attuale. Da verificare: se il progetto è sul piano gratuito, i termini di Vercel lo riservano all'uso non commerciale e per vendere serve il piano a pagamento. I cron più frequenti di uno al giorno si evitano con un pianificatore esterno gratuito |
+| Neon | piano attuale; un secondo database per la produzione |
+| Stripe | commissione per transazione, secondo il metodo di pagamento |
+| Resend | piano gratuito entro i limiti di invio |
+| Scanner dei file | da preventivare secondo il servizio scelto |
+| Anthropic | a consumo: circa 0,08–0,15 $ per analisi di un estratto; AI editoriale entro i tetti approvati (proposta: 15 $ per lavorazione, 300 $ al mese) |
+| HubSpot | piano attuale; nessun upgrade richiesto dal codice |
+| Fatture in Cloud | abbonamento esistente |
+
+## Rischi residui
+
+1. Nessuna prova con servizi reali: i primi giorni vanno seguiti dalla Diagnostica.
+2. File dei clienti: senza antivirus si accettano solo TXT, oppure DOCX e PDF dopo il controllo dei contenuti attivi (`UPLOAD_ALLOW_INSPECTED=1`), che non riconosce malware noto.
+3. Testi legali e regole fiscali non validati.
+4. Avvisi di sicurezza aperti su zod 3 e dipendenze collegate: mitigati, correzione dopo il lancio.
+5. Dodici guide non pubblicate: poca superficie per la ricerca all'apertura.
+6. Tariffe ipotizzate molto diverse dal listino per il ghostwriting: da decidere prima delle campagne.
+
+## Prossime attività
+
+| Quando | Cosa |
+|---|---|
+| Subito | credenziali, beta completa, prova generale |
+| 14–16/12 | produzione, primo acquisto reale, indicizzazione, campagne |
+| Dopo il lancio | catalogo modificabile dall'amministrazione; report dell'analisi in PDF; pagine dei servizi nuovi approvati; pixel e conversioni; zod 4; strumenti per assistenti con accesso autenticato; Publisher Match e Amazon Intelligence con fonti verificate; referral |
