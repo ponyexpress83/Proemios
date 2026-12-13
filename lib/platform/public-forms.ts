@@ -18,12 +18,13 @@ import {
 } from "@/db/platform-schema";
 import { user } from "@/db/auth-schema";
 import { preventivoSchema, contattoSchema, agenziaSchema, waitlistSchema } from "@/lib/validation";
-import { computeQuote } from "@/lib/pricing";
+import { computeQuote, distinctPackages } from "@/lib/pricing";
 import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { json, readBody, checkMutationOrigin, hashToken, unavailable, PlatformError, afterResponse } from "./http";
 import { limitRequest, requestIdentity } from "./rate-limit";
 import {
   mailConfigured,
+  intakePreview,
   authConfigured,
   pricingVersion,
   commissionRuleSchema,
@@ -48,6 +49,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, title: string, body: string) {
   if (!sellerId) return;
   await tx.insert(notifications).values({ userId: sellerId, title, body, href: `/spazio?lead=${leadId}` });
+  if (intakePreview()) return;
   const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId));
   if (seller)
     await tx
@@ -60,17 +62,18 @@ async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, tit
       })
       .onConflictDoNothing();
 }
-export function publicFormReady() {
+export function publicFormReady(allowIntake = false) {
   return Boolean(
     process.env.DATABASE_URL &&
     authConfigured() &&
-    mailConfigured() &&
+    ((allowIntake && intakePreview()) || mailConfigured()) &&
     (process.env.VERCEL_ENV !== "production" || process.env.CRON_SECRET),
   );
 }
 export async function publicQuote(request: Request) {
   checkMutationOrigin(request);
-  if (!publicFormReady() || !authConfigured()) throw unavailable();
+  if (!publicFormReady(true)) throw unavailable();
+  const intake = intakePreview();
   await limitRequest("public-quote", requestIdentity(request), 10, 3600);
   const body = await readBody(
     request,
@@ -90,8 +93,8 @@ export async function publicQuote(request: Request) {
     rule = commissionRuleSchema.safeParse(await getSetting("commission-rule")),
     purchase = await resolvePurchaseRule();
   // Stima o proposta acquistabile: lo decide la regola, mai il browser.
-  const commercialState = initialCommercialState(body.input, purchase);
-  const token = randomBytes(32).toString("base64url"),
+  const commercialState = intake ? "estimate" : initialCommercialState(body.input, purchase);
+  const token = intake ? "" : randomBytes(32).toString("base64url"),
     requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const response = await getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`quote:${key}`}))`);
@@ -154,7 +157,7 @@ export async function publicQuote(request: Request) {
         expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000) : null,
       });
     await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full" });
-    await tx
+    if (!intake) await tx
       .insert(quoteClaims)
       .values({
         quoteId: quote!.id,
@@ -173,16 +176,16 @@ export async function publicQuote(request: Request) {
           .insert(affiliateConversions)
           .values({ affiliateId: referral.id, quoteId: quote!.id, ruleVersion: rule.data.version });
     }
-    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${result.packages.map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
+    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${distinctPackages(result).map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
     const link = `${appOrigin()}/collega-preventivo?token=${token}`;
-    await tx.insert(emailOutbox).values(await Promise.all([
+    if (!intake) await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `quote:${quote!.id}:author`,
         recipient: body.contatto.email,
         subject: "Il tuo preventivo · Proemios",
         html: impaginaEmail(
-          "Tre percorsi per il tuo libro",
-          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Le stime sono ${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>`,
+          body.input.singleService ? "La stima per il tuo servizio" : "Tre percorsi per il tuo libro",
+          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Stima IVA esclusa · ${distinctPackages(result).map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>`,
         ),
       },
       {
@@ -191,11 +194,11 @@ export async function publicQuote(request: Request) {
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
-          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")} (IVA esclusa, ${result.wordCount.toLocaleString("it-IT")} parole).</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
+          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${distinctPackages(result).map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")} (IVA esclusa, ${result.wordCount.toLocaleString("it-IT")} parole).</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
         ),
       },
     ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
-    const saved = { quoteId: quote!.id, preventivo: result, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
+    const saved = { quoteId: quote!.id, preventivo: result, emailStatus: intake ? "disabled" : "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
     await tx
       .insert(operationKeys)
       .values({
@@ -206,12 +209,13 @@ export async function publicQuote(request: Request) {
       });
     return saved;
   });
-  if (body.contatto.consensoMarketing) afterResponse(() => getDb().select({ id: leads.id }).from(leads).where(eq(leads.email, body.contatto.email.toLowerCase())).then((rows) => Promise.all(rows.map((r) => syncBrevoContact(r.id)))).catch(() => undefined));
+  if (!intake && body.contatto.consensoMarketing) afterResponse(() => getDb().select({ id: leads.id }).from(leads).where(eq(leads.email, body.contatto.email.toLowerCase())).then((rows) => Promise.all(rows.map((r) => syncBrevoContact(r.id)))).catch(() => undefined));
   return json(response, 201);
 }
 export async function publicContact(request: Request, agency = false) {
   checkMutationOrigin(request);
-  if (!publicFormReady()) throw unavailable();
+  if (!publicFormReady(true)) throw unavailable();
+  const intake = intakePreview();
   await limitRequest(
     agency ? "public-agency" : "public-contact",
     requestIdentity(request),
@@ -264,7 +268,7 @@ export async function publicContact(request: Request, agency = false) {
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
     await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${message}`);
-    await tx.insert(emailOutbox).values(await Promise.all([
+    if (!intake) await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,
         recipient: body.email,
@@ -285,7 +289,7 @@ export async function publicContact(request: Request, agency = false) {
         ),
       },
     ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
-    const saved = { ok: true, requestId: lead!.id, emailStatus: "queued" };
+    const saved = { ok: true, requestId: lead!.id, emailStatus: intake ? "disabled" : "queued" };
     await tx.insert(operationKeys).values({ key, requestHash, result: saved, expiresAt: new Date(Date.now() + 86400_000) });
     return saved;
   });
@@ -295,7 +299,7 @@ export async function publicContact(request: Request, agency = false) {
 /** An interest request is not a subscription or a general marketing consent. */
 export async function publicWaitlist(request: Request) {
   checkMutationOrigin(request);
-  if (!publicFormReady()) throw unavailable();
+  if (intakePreview() || !publicFormReady()) throw unavailable();
   await limitRequest("public-waitlist", requestIdentity(request), 5, 3600);
   const body = await readBody(request, waitlistSchema);
   const email = body.email.toLowerCase();

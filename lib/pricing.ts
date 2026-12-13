@@ -73,6 +73,12 @@ export type QuotePackage = {
   deposit: number;
 };
 
+/** Il motore mantiene tre posizioni per compatibilità anche per il singolo
+ * servizio. Nei riepiloghi e nelle email ogni opzione appare una sola volta. */
+export function distinctPackages(quote: QuoteResult) {
+  return quote.packages.filter((p, i, all) => all.findIndex(other => other.tier === p.tier) === i);
+}
+
 export type QuoteResult = {
   wordCount: number;
   estimatedPages: number;

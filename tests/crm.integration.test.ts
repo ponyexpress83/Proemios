@@ -788,6 +788,15 @@ describe("putting the CRM into use: invitations, configuration, simulator and sc
     const [own] = await db.select().from(crm.crmAttributions).where(and(eq(crm.crmAttributions.quoteId, fresh.quoteId), eq(crm.crmAttributions.current, true)));
     expect(own).toMatchObject({ status: "final", creditedSellerId: actors.sellerA!.id, path: "package_link" });
   });
+  // Il webhook dell'altro scenario resta attivo. Anche il cron deve usare un
+  // destinatario simulato, senza attendere la rete o il DNS di example.test.
+  beforeAll(() => {
+    const transport = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url) !== "https://hooks.example.test/crm") throw new Error("Destinazione inattesa nel collaudo");
+      return new Response(null, {status: 204});
+    });
+    return () => { transport.mockRestore(); };
+  });
   it("runs frequent and daily jobs with a lock, skips a repeated daily run and never duplicates effects", async () => {
     const { runJob, frequentWork, dailyWork, automationSnapshot } = await import("@/lib/platform/automation");
     const counts = async () => ({ mail: (await db.select().from(platform.emailOutbox)).length, notifications: (await db.select().from(platform.notifications)).length, deliveries: (await db.select().from(crm.webhookDeliveries)).length, commissions: (await db.select().from(platform.commissions)).length });

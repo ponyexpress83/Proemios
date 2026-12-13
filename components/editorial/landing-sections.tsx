@@ -20,9 +20,9 @@ export function EntryPoints() {
         <div className="section-heading">
           <div>
             <Eyebrow>DA DOVE PARTI?</Eyebrow>
-            <h2 id="entry-title">Tre porte,<br />una <em>sola</em> risposta chiara.</h2>
+            <h2 id="entry-title">A che punto è<br />il tuo <em>libro?</em></h2>
           </div>
-          <p>Ogni ingresso apre il preventivo con le risposte giuste già date.</p>
+          <p>Scegli da dove iniziare. Puoi cambiare le risposte prima di confermare.</p>
         </div>
         <div className="entry-grid">
           {entries.map(({ icon: Icon, title, text, href, cta }) => (
@@ -58,9 +58,9 @@ export function PricingGuide() {
         <div className="section-heading">
           <div>
             <Eyebrow>QUANTO COSTA</Eyebrow>
-            <h2 id="pricing-title">Prezzi di partenza,<br />con le ipotesi <em>scritte accanto.</em></h2>
+            <h2 id="pricing-title">Quanto costa<br />pubblicare un <em>libro?</em></h2>
           </div>
-          <p>Calcolati dal listino in vigore. Il tuo preventivo dipende da lunghezza e stato del testo: lo vedi in due minuti, senza lasciare dati.</p>
+          <p>Per orientarti, partiamo da un romanzo di 50.000 parole. Cambia la lunghezza nel preventivo per vedere la tua stima.</p>
         </div>
         <ul className="pricing-list">
           {rows.map((r) => (

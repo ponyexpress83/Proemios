@@ -63,7 +63,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
       </div>
 
       <p className="prosa mt-6">
-        Abbiamo registrato la richiesta e ti abbiamo scritto. Crea l’account con lo stesso indirizzo email: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}
+        Abbiamo registrato la richiesta e messo in coda l’email di conferma. Crea l’account con lo stesso indirizzo email: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}
         <Link href={chosen ? login(chosen) : ("/accedi" as Route)} className="hover:text-ottone underline">Hai già un account? Accedi.</Link>
       </p>
 

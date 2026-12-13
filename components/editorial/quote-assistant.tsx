@@ -94,6 +94,8 @@ export default function QuoteAssistant({
     if (step === 2) {
       const words = wordsFromText(draft);
       if (words) return advance({ wordCount: words }, words.toLocaleString("it-IT") + " parole");
+      setError("Indica il numero di parole dell’opera intera. Se conosci solo le pagine o le cartelle, puoi scegliere una fascia indicativa.");
+      return;
     }
     if (step === 4) {
       if (/urgent|veloce|priorit|presto/i.test(draft))
@@ -168,7 +170,7 @@ export default function QuoteAssistant({
                   <span>{step === -1 ? "IL TUO BRIEF" : `PASSO ${step + 1} DI 5`}</span>
                   <h2>{step === -1 ? "Raccontaci il tuo libro, in una volta sola." : questions[step]}</h2>
                 </div>
-                {step === -1 && <p className="assistant-note">Esempio: “Ho scritto un romanzo di 50.000 parole, da revisionare. Mi servono editing, copertina e impaginazione”. Il prezzo viene sempre dal listino, non da un importo inventato dall’AI. Il campione e la capacità vanno verificati prima di confermare la consegna.</p>}
+                {step === -1 && <p className="assistant-note">Esempio: “Ho scritto un romanzo di 50.000 parole, da revisionare. Mi servono editing, copertina e impaginazione”. Indica la lunghezza dell’opera intera. Lascia fuori dati personali e brani del libro.</p>}
                 <div className="assistant-choices">
                   {step === -1 && <button onClick={()=>setStep(0)}>Preferisco il percorso guidato <ArrowRight size={16}/></button>}
                   {step === 0 &&

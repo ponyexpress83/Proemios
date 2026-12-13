@@ -6,12 +6,18 @@ import {
   editorialScene,
 } from "@/lib/editorial-journey";
 import { quotePrefill, quoteStep, applyAnalysisWords, hasManuscript } from "@/lib/quote-brief";
-import { quoteWizardUrl } from "@/lib/quote-assistant";
+import { quoteWizardUrl, wordsFromText } from "@/lib/quote-assistant";
 import { computeQuote } from "@/lib/pricing";
 import { paths } from "@/lib/editorial-content";
 import { AUTHOR_SECTIONS, authorSection } from "@/components/author/navigation";
 
 describe("narrazione editoriale", () => {
+  it("non scambia pagine, cartelle o battute per parole", () => {
+    expect(wordsFromText("200 pagine")).toBeUndefined();
+    expect(wordsFromText("120 cartelle")).toBeUndefined();
+    expect(wordsFromText("150.000 battute")).toBeUndefined();
+    expect(wordsFromText("200 pagine, circa 50.000 parole")).toBe(50000);
+  });
   it("compie un solo ciclo e resta sulla pubblicazione", () => {
     let state = initialJourney;
     for (let i = 0; i < 6; i++) state = journeyReducer(state, { type: "tick" });

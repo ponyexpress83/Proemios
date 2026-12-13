@@ -241,3 +241,33 @@ describe("azioni della demo autore", () => {
   });
 });
 
+
+describe("beta per autori", () => {
+  const input = { tipo: "romanzo", statoTesto: "finito-da-revisionare", parole: 50000, servizi: ["editing"], tempi: "standard" } as const;
+  it("offre una stima stampabile e non raccoglie contatti quando il server è spento", () => {
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true}));
+    render(createElement(Configuratore,{intake:true,canSubmit:false,precompilato:{...input, servizi:["editing"]}}));
+    expect(screen.queryByLabelText(/^Email/)).toBeNull();
+    const draft = screen.getByLabelText("Messaggio per l’editor") as HTMLTextAreaElement;
+    expect(draft.value.match(/950/g)).toHaveLength(1);
+    expect(screen.queryByText("Conferma")).toBeNull();
+    expect(screen.getByRole("button",{name:/Stampa o salva/})).toBeTruthy();
+    fireEvent.click(screen.getByText("Modifica le risposte"));
+    expect(screen.getByRole("heading",{name:"Hai una scadenza?"})).toBeTruthy();
+  });
+  it("il testo di esempio non lascia il browser e il preventivo usa solo la lunghezza dichiarata", async () => {
+    const { LetturaLocale } = await import("@/components/analisi/lettura-locale");
+    const network = vi.fn();
+    vi.stubGlobal("fetch",network);
+    render(createElement(LetturaLocale));
+    fireEvent.click(screen.getByText("Prova un esempio"));
+    fireEvent.click(screen.getByRole("button",{name:/Analizza l/}));
+    expect(screen.getByText(/stazione × 3/)).toBeTruthy();
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/preventivo");
+    fireEvent.change(screen.getByLabelText(/Quante parole/),{target:{value:"55000"}});
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/preventivo?parole=55000");
+    expect(network).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Cancella testo"));
+    expect(screen.queryByText(/stazione × 3/)).toBeNull();
+  });
+});

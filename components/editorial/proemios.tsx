@@ -332,9 +332,9 @@ export function Team() {
           <div>
             <Eyebrow>IL VALORE DEL CONFRONTO</Eyebrow>
             <h2>
-              Non lavori con una piattaforma.
+              Chi lavora
               <br />
-              Lavori con <em>persone.</em>
+              al tuo <em>libro?</em>
             </h2>
           </div>
           <Link href="/chi-siamo" className="text-link">
@@ -542,7 +542,7 @@ export function Agency() {
     </section>
   );
 }
-export function HomePage() {
+export function HomePage({ intake = false }: { intake?: boolean }) {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -556,22 +556,21 @@ export function HomePage() {
       <section className="hero">
         <div className="hero-grid container">
           <div className="hero-copy">
-            <Eyebrow>DALL’IDEA AL LIBRO PUBBLICATO</Eyebrow>
+            <Eyebrow>PROEMIOS · DALL’IDEA AL LETTORE</Eyebrow>
             <h1>
               Dai forma
               <br />
               alla tua <em>storia.</em>
             </h1>
             <p>
-              Proemios riunisce editing, scrittura, produzione e pubblicazione in un unico percorso.
-              Un team editoriale, una piattaforma, tutto il tuo progetto sotto controllo.
+              Hai un’idea, una bozza o un libro finito? Scopri come migliorare il testo e quanto costa portarlo alla pubblicazione, dall’editing alla copertina.
             </p>
             <div className="hero-actions">
               <button type="button" className="button" onClick={openAssistant}>
                 Calcola il preventivo <ArrowRight size={20} />
               </button>
-              <Link href="/contatti?motivo=editor" className="button secondary">
-                Parla con un editor
+              <Link href="/analisi-manoscritto" className="button secondary">
+                Analizza un estratto
               </Link>
             </div>
             <ul className="trust">
@@ -623,8 +622,7 @@ export function HomePage() {
         </div>
       </section>
       <Team />
-      <TrustDetails />
-      <Platform />
+      {!intake && <><TrustDetails /><Platform /></>}
       <section className="section">
         <div className="container">
           <div className="section-heading">
@@ -642,7 +640,7 @@ export function HomePage() {
           <ServicesGrid />
         </div>
       </section>
-      <section className="section paths-section" id="da-dove-parti">
+      {!intake && <><section className="section paths-section" id="da-dove-parti">
         <div className="container">
           <div className="section-heading">
             <div>
@@ -672,7 +670,7 @@ export function HomePage() {
           Parliamo di collaborazione <ArrowRight size={18} />
         </Link>
       </section>
-      <Faq />
+      <Faq /></>}
       <CTA />
       <MobileCta hidden={assistantOpen} />
     </Shell>
