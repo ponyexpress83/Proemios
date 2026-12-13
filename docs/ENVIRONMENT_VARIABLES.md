@@ -60,6 +60,8 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | Variabile | Uso |
 |---|---|
 | `RUN_MIGRATIONS_ON_PREVIEW=1` | applica le migrazioni durante una build di anteprima; si rimuove subito dopo. In produzione blocca la build |
+| `PRODUCTION_MIGRATION_UNTIL` | data e ora ISO (al massimo due ore avanti): fino a quell'istante una build di produzione applica le migrazioni. Dopo non ha più effetto; si rimuove comunque |
+| `PRODUCTION_MIGRATION_BACKUP` | nome della copia di sicurezza verificata: obbligatoria se il database di produzione contiene già dati, altrimenti la build si ferma |
 
 ## Da non impostare in produzione
 
