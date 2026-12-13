@@ -14,15 +14,17 @@ export class CountError extends Error {
 }
 const MAX_BYTES = 20 * 1024 * 1024;
 export async function wordsFromFile(file: File): Promise<CountResult> {
+  const { text, method } = await textFromFile(file);
+  const length = measureText(text);
+  return { words: length.words, method, length };
+}
+/** Il testo di un TXT o di un DOCX, letto nel browser: il file non viene inviato. */
+export async function textFromFile(file: File): Promise<{ text: string; method: "txt" | "docx" }> {
   const name = file.name.toLowerCase();
   if (file.size > MAX_BYTES) throw new CountError("dimensione", "Il file è troppo grande per il conteggio nel browser: incolla il testo o indica il numero.");
-  if (name.endsWith(".txt") || file.type === "text/plain") { const length = measureText(await file.text()); return { words: length.words, method: "txt", length }; }
+  if (name.endsWith(".txt") || file.type === "text/plain") return { text: await file.text(), method: "txt" };
   if (name.endsWith(".pdf") || file.type === "application/pdf") throw new CountError("pdf", "I PDF non si contano nel browser: incolla il testo oppure indica il numero di parole. Il file non è stato inviato.");
-  if (name.endsWith(".docx")) {
-    const xml = await docxDocumentXml(new Uint8Array(await file.arrayBuffer()));
-    const length = measureText(docxText(xml));
-    return { words: length.words, method: "docx", length };
-  }
+  if (name.endsWith(".docx")) return { text: docxText(await docxDocumentXml(new Uint8Array(await file.arrayBuffer()))), method: "docx" };
   throw new CountError("formato", "Formati letti nel browser: TXT e DOCX. In alternativa incolla il testo.");
 }
 /** Il testo del corpo di un DOCX, con paragrafi e tabulazioni resi come spazi. */

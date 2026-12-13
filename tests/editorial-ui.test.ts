@@ -140,7 +140,19 @@ describe("preventivatore in tre momenti", () => {
     expect(screen.getByRole("button", { name: /Romanzo.*modifica/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /50.000 parole.*modifica/ })).toBeTruthy();
     next();
+    // Ultimo passo, tutto facoltativo: servizi aggiuntivi, lavorazione con o senza AI, genere.
+    expect(screen.getByRole("heading", { name: "Vuoi aggiungere altro?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Traduzione.*su preventivo/ }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: /^Traduzione/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Solo lavorazione umana/ }));
+    next();
     expect(screen.getByRole("heading", { name: "La tua proposta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /1 servizio aggiuntivo · senza AI.*modifica/ })).toBeTruthy();
+    // Riepilogo trasparente: voci, imponibile, IVA, totale; ciò che è su preventivo resta fuori dal totale.
+    const costi = screen.getByTestId("riepilogo-costi").textContent ?? "";
+    expect(costi).toContain("Imponibile"); expect(costi).toContain("IVA 22%"); expect(costi).toContain("Totale IVA inclusa");
+    expect(costi).toContain("Non compresi nel totale, perché su preventivo: Traduzione");
+    expect(screen.getByTestId("percorso").textContent).toContain("non serve una videocall");
     expect(screen.getByLabelText(/^Nome/)).toBeTruthy();
     expect(network.mock.calls.every((c) => String(c[0]).includes("/api/eventi"))).toBe(true);
     // Una risposta si modifica dai riepiloghi senza perdere le altre.
@@ -159,10 +171,14 @@ describe("preventivatore in tre momenti", () => {
     render(createElement(Configuratore, { precompilato: { tipo: "romanzo", statoTesto: "finito-da-revisionare" }, demoMode: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "Una frase di prova con sette parole qui." } });
-    expect((screen.getByLabelText("Oppure indica il numero preciso") as HTMLInputElement).value).toBe("8");
+    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("8");
     expect(screen.getByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeTruthy();
     expect(network.mock.calls.filter((c) => !String(c[0]).includes("/api/eventi"))).toHaveLength(0);
     expect(screen.queryByLabelText(/^Nome/)).toBeNull();
+    // La stessa lunghezza si può indicare in cartelle da 1.800 battute: il prezzo resta calcolato sulle parole.
+    fireEvent.click(screen.getByRole("button", { name: "Cartelle (1.800 battute)" }));
+    fireEvent.change(screen.getByLabelText(/^Oppure indica il numero preciso/), { target: { value: "180" } });
+    expect(screen.getByTestId("lunghezza").textContent).toContain("54.000 parole");
     next();
     expect(screen.getByRole("heading", { name: "Di quali servizi hai bisogno?" })).toBeTruthy();
   });
@@ -186,7 +202,7 @@ describe("preventivatore in tre momenti", () => {
     expect(screen.getByRole("button", { name: /Copertina/ }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "← Indietro" }));
     expect(screen.getByRole("button", { name: "Torna al tuo preventivo →" })).toBeTruthy();
-    expect((screen.getByLabelText("Oppure indica il numero preciso") as HTMLInputElement).value).toBe("50000");
+    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("50000");
     fireEvent.click(screen.getByRole("button", { name: /Romanzo.*modifica/ }));
     expect((screen.getByLabelText(/Descrivi il tuo progetto/) as HTMLTextAreaElement).value).toBe("Storia di lavoro");
   });

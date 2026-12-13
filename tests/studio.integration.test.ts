@@ -224,6 +224,12 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     expect(noRules.status).toBe(409); expect((await noRules.json()).errore).toContain("non ancora approvate");
     expect((await call("editor", "crm/settings", "PUT", { key: "ai-rules", value: aiRules })).status).not.toBe(200);
     await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: aiRules }));
+    // Il cliente ha chiesto nel preventivo una lavorazione solo umana: l'AI non parte, nemmeno con tutto il resto in regola.
+    await db.update(schema.quotes).set({ requestDetails: { processing: "human_only" } }).where(eq(schema.quotes.id, quoteId));
+    const humanOnly = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
+    expect(humanOnly.status).toBe(409); expect((await humanOnly.json()).code).toBe("HUMAN_ONLY");
+    expect(await db.select().from(docs.aiJobs)).toHaveLength(0);
+    await db.update(schema.quotes).set({ requestDetails: { processing: "ai_assisted" } }).where(eq(schema.quotes.id, quoteId));
   });
   it("processes in chunks, retries a dropped connection without repeating work, stores structured proposals and notifies the editor", async () => {
     const started = await data(await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" }), 201);

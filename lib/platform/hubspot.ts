@@ -86,6 +86,10 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
     { name: "proemios_priorita", label: "Proemios: priorità commerciale" },
     { name: "proemios_motivi_punteggio", label: "Proemios: motivi del punteggio" },
     { name: "proemios_prossima_azione", label: "Proemios: prossima azione consigliata" },
+    { name: "proemios_servizi_aggiuntivi", label: "Proemios: servizi aggiuntivi richiesti" },
+    { name: "proemios_genere", label: "Proemios: genere del libro" },
+    { name: "proemios_lavorazione", label: "Proemios: lavorazione richiesta (con o senza AI)" },
+    { name: "proemios_percorso", label: "Proemios: percorso commerciale" },
   ],
 };
 

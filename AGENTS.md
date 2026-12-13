@@ -24,6 +24,8 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | Analytics con consenso | `lib/analytics.ts`, `components/marketing/analytics.tsx` |
 | Brevo (predisposto) | `lib/platform/brevo.ts`, `app/api/webhooks/brevo/route.ts` |
 | Lunghezza del testo: parole, battute, cartelle editoriali da 1.800 battute, pagine | `lib/length.ts`, `lib/word-count.ts` |
+| Servizi aggiuntivi del preventivo: catalogo versionato `service-catalog`, calcolo puro di extra, IVA e percorso (con o senza videocall), dettagli salvati sul preventivo | `lib/service-catalog.ts`, `lib/platform/public-forms.ts` (`publicQuote`, `publicQuoteSettings`), `components/preventivo/*`, migrazione `drizzle/0016_quote_request_details.sql`, `docs/MVP_COMMERCIALE.md` |
+| Statistiche gratuite dell'estratto, calcolate nel browser | `lib/local-stats.ts`, `components/analisi/statistiche-locali.tsx` |
 | Punteggio dei contatti: motore puro, regola versionata `lead-score-rules`, salvataggio con i motivi e ricalcolo | `lib/crm-core/lead-score.ts`, `lib/platform/lead-scoring.ts`, migrazione `drizzle/0015_lead_score_detail.sql` |
 | Analisi del manoscritto: estratto, output strutturato, report | `lib/ai.ts` (chiama `lib/platform/ai-client.ts`), `lib/metrics.ts`, `lib/platform/analysis.ts`, `components/analisi/report.tsx` |
 | File caricati: tipo e struttura, contenuti attivi (macro, script, oggetti incorporati), antivirus esterno | `lib/platform/storage.ts`, `lib/platform/file-safety.ts` |
@@ -80,6 +82,8 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 - Analisi del manoscritto: il testo dell'autore entra solo come dato nel messaggio utente; il modello non ha strumenti e non decide prezzi; l'estratto non supera il limite dichiarato nell'informativa (8.000 parole). Ogni criticità porta una citazione dal testo.
 - File caricati: i contenuti attivi si rifiutano sempre, anche con l'antivirus. Senza antivirus DOCX e PDF si accettano solo con `UPLOAD_ALLOW_INSPECTED=1`; non cambiare questo predefinito e non presentare il controllo interno come un antivirus.
 - Strumenti MCP: solo lettura, stesso motore dei prezzi del sito, nessun dato salvato e nessun manoscritto ricevuto. Gli strumenti che scrivono o leggono dati personali richiedono autenticazione e conferma.
+- Servizi aggiuntivi: i prezzi vengono solo dal catalogo approvato (`service-catalog`); una voce senza prezzo resta «su preventivo» e non si inventano importi. Il browser non invia prezzi. Con servizi aggiuntivi o colloquio previsto il preventivo resta una stima. «Solo lavorazione umana» blocca le lavorazioni AI del progetto: non aggirare `humanOnlyProject`.
+- Statistiche locali: il testo non lascia il browser; non presentarle come valutazione editoriale né come verifica dell'uso di AI.
 - Punteggio dei contatti: ordina il lavoro, non esclude nessuno e non usa dati personali irrilevanti; pesi e soglie solo dalla regola versionata.
 - Nei test i servizi esterni restano simulati (`setAiTransport`, `setGoogleFetch`): non dichiararli verificati finché non sono provati con il servizio reale.
 

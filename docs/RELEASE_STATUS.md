@@ -1,6 +1,6 @@
 # Stato del rilascio
 
-Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
+Aggiornato: 13/12/2026, dopo il lavoro sull'MVP commerciale (`MVP_COMMERCIALE.md`).
 
 **In breve.** Il codice per vendere è pronto e verificato nei test. Non è in produzione e nessun servizio esterno è stato collegato o provato: per aprire lunedì 14/12 servono le credenziali e la prova generale sulla beta.
 
@@ -9,7 +9,7 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | Cosa | Valore |
 |---|---|
 | Produzione | `claude/kalamos-studio-phase-1-6z6xyw` a `16fe696` (demo del 6 ottobre) |
-| Rilascio | `release/team-demo-2026-10-14` a `1338bd6` |
+| Rilascio | `release/team-demo-2026-10-14` a `2d756ed` (contiene le PR #30 e #31) |
 | Sviluppo | `claude/proemios-complete-v1-w78xtx`, in PR verso il rilascio |
 | PR di rilascio | #28 (rilascio → produzione), in bozza |
 | Anteprima del rilascio | https://proemios-git-release-team-demo-2b2669-valerio-gestri-s-projects.vercel.app (richiede l'accesso a Vercel; al 12/11 senza Stripe, email e file) |
@@ -22,7 +22,7 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | 1. Audit | fatto: `PROJECT_AUDIT.md` |
 | 2. Piano | fatto: `PROJECT_AUDIT.md` §9, `LAUNCH_CHECKLIST.md` |
 | 3. Implementazione P0 | fatta per ciò che non dipende da credenziali |
-| 4. Test | 270 su 270 con servizi simulati: `TEST_REPORT.md` |
+| 4. Test | 285 su 285 con servizi simulati, più la prova nel browser a larghezza telefono in locale: `TEST_REPORT.md` |
 | 5. Correzioni | fatte: sicurezza di Next.js, analisi, punteggio |
 | 6. Anteprima | build riuscita in locale; anteprima Vercel generata a ogni push |
 | 7. Verifica delle integrazioni | **non eseguita**: mancano le credenziali |
@@ -45,6 +45,13 @@ Aggiornato: 12/12/2026, fine del ciclo di sviluppo.
 | Pagina di errore generale | nel codice |
 | Posizionamento «Dall'idea al lettore» | nel codice |
 | Migrazione `0015_lead_score_detail` (una colonna, additiva) | applicata solo nei test |
+| Controllo dei contenuti attivi nei file caricati (PR #32) | test |
+| Preventivatore: lunghezza in cartelle, battute o pagine; servizi aggiuntivi dal catalogo; genere; lavorazione con o senza AI; riepilogo con IVA; percorso con o senza videocall | test e prova nel browser in locale |
+| Catalogo dei servizi aggiuntivi modificabile dall'amministrazione, senza prezzi finché non li approvi | test |
+| «Solo lavorazione umana» blocca le lavorazioni AI del progetto | test |
+| HubSpot: servizi aggiuntivi, genere, lavorazione, percorso | test con HubSpot simulato |
+| Statistiche gratuite dell'estratto, calcolate nel browser | test e prova nel browser in locale |
+| Migrazione `0016_quote_request_details` (una colonna, additiva) | applicata nei test e su un Postgres locale di prova |
 
 ## Stato dei servizi
 

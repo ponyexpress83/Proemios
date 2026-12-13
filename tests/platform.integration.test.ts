@@ -1224,3 +1224,63 @@ describe("complex-job attachment, initial check stage and order button", () => {
     expect((await data(await call("owner", `projects/${project}`, "PATCH", { stage: "editing" }))).project.stage).toBe("editing");
   });
 });
+
+describe("preventivo: servizi aggiuntivi, lavorazione e percorso", () => {
+  const post = async (body: Record<string, unknown>, key = randomUUID()) => {
+    const { publicQuote } = await import("@/lib/platform/public-forms");
+    return publicQuote(new Request(`${origin}/api/preventivo`, { method: "POST", headers: { origin, "idempotency-key": key, "content-type": "application/json" }, body: JSON.stringify(body) }));
+  };
+  const cover = { ...priceInput, requestedServices: [], singleService: "cover" };
+  it("salva le scelte con i prezzi del catalogo approvato, calcola l'IVA e non accetta prezzi dal browser", async () => {
+    const { defaultServiceCatalog } = await import("@/lib/service-catalog");
+    const { moneyBreakdown } = await import("@/lib/platform/config");
+    const { resolvePaymentPolicy } = await import("@/lib/platform/crm");
+    const policy = await resolvePaymentPolicy();
+    // Senza catalogo approvato ogni servizio aggiuntivo è «su preventivo»: nessun importo inventato.
+    const email = "extras-default@example.test";
+    const first = await data(await post({ input: cover, dettagli: { extras: ["copertina-cartacea", "inventato"], processing: "human_only", genre: "narrativa", lengthUnit: "cartelle" }, contatto: { nome: "Extra Default", email, consensoPrivacy: true, consensoMarketing: false } }), 201);
+    expect(first.dettagli.extrasSummary.lines).toEqual([expect.objectContaining({ key: "copertina-cartacea", amountCents: null })]);
+    expect(first.dettagli.totals.extrasCents).toBe(0);
+    expect(first.dettagli.journey).toBe("direct");
+    // Un servizio a prezzo fisso sarebbe acquistabile subito; con un servizio aggiuntivo resta una stima da completare.
+    expect(first.commercialState).toBe("estimate");
+    const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, first.quoteId));
+    expect(row!.requestDetails).toMatchObject({ processing: "human_only", genre: "narrativa", lengthUnit: "cartelle", extras: ["copertina-cartacea"], journey: "direct", vat: { vatMode: policy.vatMode, vatRateBps: policy.vatRateBps } });
+    const { revealMailHtml } = await import("@/lib/platform/mail");
+    const mail = await revealMailHtml((await db.select().from(platform.emailOutbox)).find((r) => r.recipient === email && r.eventKey === `quote:${first.quoteId}:author`)!.html);
+    expect(mail).toContain("Copertina per la stampa: su preventivo");
+    expect(mail).toContain("non serve una videocall");
+    expect(mail).toContain("solo lavorazione umana");
+    expect(mail).toContain("I servizi «su preventivo» non sono compresi");
+    // I campi in più (un prezzo deciso dal browser) vengono rifiutati.
+    await expect(post({ input: cover, dettagli: { extras: [], priceCents: 1 }, contatto: { nome: "Extra Rejected", email: "x-extra@example.test", consensoPrivacy: true, consensoMarketing: false } })).rejects.toThrow("Controlla i campi");
+    expect(await db.select().from(schema.leads).where(eq(schema.leads.email, "x-extra@example.test"))).toHaveLength(0);
+    // L'amministrazione approva i prezzi: solo chi gestisce le regole può farlo.
+    const value = { version: "servizi-test-v1", consultationThresholdCents: 200_000, items: defaultServiceCatalog.items.map((i) => (i.key === "copertina-cartacea" ? { ...i, priceCents: 12_000 } : i.key === "seconda-correzione" ? { ...i, priceCents: 150 } : i)) };
+    expect((await call("sellerA", "crm/settings", "PUT", { key: "service-catalog", value })).status).toBe(403);
+    await data(await call("owner", "crm/settings", "PUT", { key: "service-catalog", value }));
+    const key = randomUUID();
+    const body = { input: cover, dettagli: { extras: ["copertina-cartacea", "seconda-correzione"], processing: "ai_assisted" }, contatto: { nome: "Extra Priced", email: "extras-priced@example.test", consensoPrivacy: true, consensoMarketing: false } };
+    const priced = await data(await post(body, key), 201);
+    const base = Math.round(priced.preventivo.packages.find((p: { recommended?: boolean }) => p.recommended).total * 100);
+    // 50.000 parole = 300.000 battute stimate = 166,7 cartelle a 1,50 €.
+    expect(priced.dettagli.extrasSummary.lines.map((l: { amountCents: number }) => l.amountCents)).toEqual([12_000, Math.round(150 * 166.7)]);
+    // Imponibile, IVA e totale seguono la regola fiscale in vigore, come nel resto della piattaforma.
+    expect(priced.dettagli.totals).toEqual({ baseCents: base, extrasCents: 12_000 + 25_005, ...moneyBreakdown((base + 37_005) / 100, policy) });
+    expect(priced.dettagli.extrasSummary.catalogVersion).toBe("servizi-test-v1");
+    // Stessa richiesta, stessa chiave: nessun doppione e lo stesso riepilogo.
+    const again = await data(await post(body, key), 201);
+    expect(again.quoteId).toBe(priced.quoteId); expect(again.dettagli).toEqual(priced.dettagli);
+    // Il preventivo salvato prima dell'approvazione conserva i prezzi di allora.
+    const [old] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, first.quoteId));
+    expect((old!.requestDetails as { extrasSummary: { catalogVersion: string } }).extrasSummary.catalogVersion).toBe(defaultServiceCatalog.version);
+    // Una soglia più bassa manda al colloquio anche un servizio standard: resta una stima.
+    await data(await call("owner", "crm/settings", "PUT", { key: "service-catalog", value: { ...value, version: "servizi-test-v2", consultationThresholdCents: 10_000 } }));
+    const talk = await data(await post({ input: cover, contatto: { nome: "Extra Talk", email: "extras-talk@example.test", consensoPrivacy: true, consensoMarketing: false } }), 201);
+    expect(talk.dettagli.journey).toBe("consultation"); expect(talk.commercialState).toBe("estimate");
+    await db.delete(platform.platformSettings).where(eq(platform.platformSettings.key, "service-catalog"));
+    // Senza dettagli e sotto la soglia tutto resta com'era: il servizio a prezzo fisso è acquistabile.
+    const plain = await data(await post({ input: cover, contatto: { nome: "Extra Plain", email: "extras-plain@example.test", consensoPrivacy: true, consensoMarketing: false } }), 201);
+    expect(plain.commercialState).toBe("offer"); expect(plain.dettagli).toMatchObject({ extras: [], processing: "no_preference", journey: "direct" });
+  });
+});

@@ -6,6 +6,7 @@
  */
 import { and, desc, eq, sql } from "drizzle-orm";
 import { defaultLeadScoreRules, leadScoreRulesSchema } from "@/lib/crm-core/lead-score";
+import { defaultServiceCatalog, serviceCatalogSchema } from "@/lib/service-catalog";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { leads } from "@/db/schema";
@@ -50,6 +51,7 @@ const SCHEMAS = {
   "revision-rules": revisionRulesSchema,
   "seller-rules": sellerRulesSchema,
   "lead-score-rules": leadScoreRulesSchema,
+  "service-catalog": serviceCatalogSchema,
 } as const;
 type Key = keyof typeof SCHEMAS;
 const DEFAULTS: Record<Key, unknown> = {
@@ -65,6 +67,7 @@ const DEFAULTS: Record<Key, unknown> = {
   "revision-rules": { version: "revisioni-proposta-v1", roundsIncludedByService: {}, autoStartIncluded: true },
   "seller-rules": defaultSellerRules,
   "lead-score-rules": defaultLeadScoreRules,
+  "service-catalog": defaultServiceCatalog,
 };
 
 /** Differenze leggibili tra due valori (percorso → prima/dopo), senza i campi di approvazione. */
@@ -102,6 +105,7 @@ const EFFECTS: Record<Key, string> = {
   "revision-rules": "Vale per le richieste di revisione inviate da ora in poi; i cicli già registrati mantengono il loro tipo.",
   "seller-rules": "Cambia solo come vengono raggruppate le trattative nella home dei venditori: nessun record viene modificato.",
   "lead-score-rules": "Vale per le richieste nuove e per i ricalcoli da ora in poi (preventivo accettato, pagamento avviato). I punteggi già salvati restano com'erano, con la regola che li ha prodotti.",
+  "service-catalog": "Vale per i preventivi calcolati da ora in poi. Quelli già salvati conservano i servizi e i prezzi del momento in cui sono stati richiesti; proposte, contratti e pagamenti non cambiano.",
 };
 /** Controlli che impediscono di togliere ciò che i record esistenti usano: si archivia, non si elimina. */
 async function guardRemovals(key: Key, value: Record<string, unknown>) {

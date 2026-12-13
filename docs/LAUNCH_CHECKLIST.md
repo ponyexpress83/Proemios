@@ -28,7 +28,7 @@ Chi: **T** = titolare; **C** = Cowork guidato dal titolare (`PROMPT_COWORK_LANCI
 
 - [ ] Ramo Neon di backup e lettura di prova (C)
 - [ ] Variabili obbligatorie sul ramo del rilascio (C) — `ENVIRONMENT_VARIABLES.md`
-- [ ] Migrazioni applicate fino alla `0015`; Diagnostica: database e migrazioni «Verificato» (C)
+- [ ] Migrazioni applicate fino alla `0016`; Diagnostica: database e migrazioni «Verificato» (C)
 - [ ] Dominio di invio verificato su Resend; email di registrazione ricevuta (C)
 - [ ] Webhook Stripe di test consegnato con risposta 200 (C)
 - [ ] Archivio privato collegato; file caricato e scaricato solo dal suo proprietario (C)

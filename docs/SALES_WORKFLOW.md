@@ -23,6 +23,17 @@ Il commerciale lavora in HubSpot e apre Proemios solo per preparare una proposta
 | 6. Produzione | Alberto e gli editor | passaggio, assegnazione, lavorazione, consegne, revisioni | stato della produzione sulla trattativa |
 | 7. Saldo | cliente | checkout del saldo; poi la consegna definitiva | incasso registrato |
 
+### Con o senza videocall
+
+Il preventivatore decide il primo passo e lo dice al cliente e al commerciale (`MVP_COMMERCIALE.md`):
+
+- **Senza videocall**: progetto standard con imponibile sotto la soglia (proposta: 2.000 €). Il commerciale verifica la fattibilità e manda la proposta da confermare. La call resta disponibile se il cliente la chiede.
+- **Colloquio di approfondimento**: ghostwriting, memoir e biografie, bozze incomplete, oppure imponibile dalla soglia in su.
+
+In HubSpot il percorso è nella proprietà `proemios_percorso` e nella prossima azione; l'attività «Primo contatto» lo riporta insieme a valore, servizi aggiuntivi e lavorazione richiesta.
+
+Se il cliente ha chiesto «solo lavorazione umana», sul progetto le lavorazioni AI non partono.
+
 ## Punteggio dei contatti
 
 Ogni richiesta ha un punteggio da 0 a 100, una fascia e i motivi (Impostazioni CRM → Punteggio contatti; regola `lead-score-rules`, versionata).

@@ -10,6 +10,7 @@ import { z } from "zod";
 import { z as z4 } from "zod/v4";
 import { getDb } from "@/db";
 import { projects } from "@/db/platform-schema";
+import { quotes } from "@/db/schema";
 import { aiJobChunks, aiJobs, docComments, docRevisions, docSuggestions, documents, revisionCycles, type DocParagraph } from "@/db/document-schema";
 import { audit, projectAccess, type Actor } from "../access";
 import { can } from "../permissions";
@@ -123,6 +124,12 @@ type StartInput = z.infer<typeof startInput>;
  * verificato, contratto accettato), tecniche (AI abilitata, regole e tetti
  * approvati) e autorizzative. Una sola lavorazione aperta per documento.
  */
+/** Il cliente ha chiesto nel preventivo una lavorazione senza AI generativa: vale per tutto il progetto. */
+export async function humanOnlyProject(quoteId: string | null): Promise<boolean> {
+  if (!quoteId) return false;
+  const [quote] = await getDb().select({ details: quotes.requestDetails }).from(quotes).where(eq(quotes.id, quoteId));
+  return (quote?.details as { processing?: string } | null)?.processing === "human_only";
+}
 export async function startJob(actorId: string | null, documentId: string, input: StartInput) {
   const blocker = await aiBlocker();
   if (blocker) throw new PlatformError(409, "AI_UNAVAILABLE", blocker);
@@ -130,6 +137,7 @@ export async function startJob(actorId: string | null, documentId: string, input
   const [project] = await getDb().select().from(projects).where(eq(projects.id, doc.projectId));
   if (!project?.startedAt) throw new PlatformError(409, "NOT_STARTED", "Il progetto non ha ancora un incasso verificato che ne autorizzi l'avvio.");
   if (!(await projectContract(project))) throw new PlatformError(409, "NO_CONTRACT", "Manca un contratto accettato per questo progetto.");
+  if (await humanOnlyProject(project.quoteId)) throw new PlatformError(409, "HUMAN_ONLY", "Il cliente ha chiesto una lavorazione solo umana, senza AI generativa: su questo progetto le lavorazioni AI non partono.");
   const open = await getDb().select({ id: aiJobs.id }).from(aiJobs).where(and(eq(aiJobs.documentId, documentId), inArray(aiJobs.status, ["queued", "running", "paused"])));
   if (open.length) throw new PlatformError(409, "AI_BUSY", "C'è già una lavorazione AI aperta su questo documento.");
   const rules = (await approvedAiRules())!;

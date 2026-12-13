@@ -24,6 +24,7 @@ import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
+import { euroCents, GENRES, JOURNEY_LABELS, PROCESSING, type QuoteRequestDetails } from "@/lib/service-catalog";
 import {
   HubSpotError,
   createDeal,
@@ -155,14 +156,25 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
   const [quote] = await getDb().select().from(quotes).where(eq(quotes.leadId, lead.id)).orderBy(desc(quotes.createdAt)).limit(1);
   const input = (quote?.input ?? {}) as { projectType?: string; singleService?: string; requestedServices?: string[]; wordCount?: number; urgency?: string };
   const detail = lead.leadScoreDetail;
-  const next = detail?.band === "high" ? "Chiamare o scrivere oggi: il contatto è pronto a decidere" : detail?.band === "medium" ? "Scrivere entro la scadenza e proporre il passo successivo" : "Qualificare: capire progetto, tempi e budget";
+  const request = (quote?.requestDetails ?? null) as QuoteRequestDetails | null;
+  // Il percorso deciso dal preventivo (senza videocall o con colloquio) indica il primo passo del venditore.
+  const step = request?.journey === "consultation" ? "fissare il colloquio di approfondimento" : request?.journey === "direct" ? "verificare la fattibilità e inviare la proposta da confermare, senza videocall" : null;
+  const next = step ? `${detail?.band === "high" ? "Oggi: " : ""}${step}`.replace(/^./, (c) => c.toUpperCase()) : detail?.band === "high" ? "Chiamare o scrivere oggi: il contatto è pronto a decidere" : detail?.band === "medium" ? "Scrivere entro la scadenza e proporre il passo successivo" : "Qualificare: capire progetto, tempi e budget";
+  // Valore del preventivo: percorso consigliato più i servizi aggiuntivi a prezzo fisso, come mostrato al cliente.
+  const total = quote?.prezzoTotale != null ? (request ? (request.totals.baseCents + request.totals.extrasCents) / 100 : quote.prezzoTotale) : null;
   return {
     proemios_tipo_progetto: input.projectType,
     proemios_servizi_richiesti: input.singleService ?? (input.requestedServices?.length ? input.requestedServices.join(", ") : null),
     proemios_lunghezza: input.wordCount ? describeLength(estimateFromWords(input.wordCount)) : null,
     proemios_urgenza: input.urgency,
-    proemios_preventivo_totale: quote?.prezzoTotale != null ? quote.prezzoTotale.toFixed(2) : null,
-    ...(quote?.prezzoTotale != null ? { amount: quote.prezzoTotale.toFixed(2) } : {}),
+    proemios_preventivo_totale: total != null ? total.toFixed(2) : null,
+    ...(total != null ? { amount: total.toFixed(2) } : {}),
+    ...(request ? {
+      proemios_servizi_aggiuntivi: request.extrasSummary.lines.length ? request.extrasSummary.lines.map((l) => `${l.name} (${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)})`).join(", ") : "nessuno",
+      proemios_genere: request.genre ? GENRES[request.genre] : null,
+      proemios_lavorazione: PROCESSING[request.processing],
+      proemios_percorso: JOURNEY_LABELS[request.journey],
+    } : {}),
     proemios_quote_id: quote?.id,
     ...scoreProps(lead),
     proemios_prossima_azione: lead.nextAction ?? (detail ? next : null),
@@ -197,9 +209,11 @@ async function leadCreated(ctx: Ctx, leadId: string, crmDealId: string | null, s
   if (!lead) return;
   const contactId = await contactFor(ctx, lead, source);
   const deal = await ensureDeal(ctx, lead, crmDealId, contactId);
-  await updateDeal(ctx.client, deal.id, onlyAvailable(await commercialProps(lead), ctx.available.deals), null);
+  const props = await commercialProps(lead);
+  await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), null);
   const owner = await salesOwner(ctx, crmDealId);
-  await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
+  const brief = [props.amount ? `Preventivo: € ${Number(props.amount).toLocaleString("it-IT")} (IVA esclusa)` : "", props.proemios_percorso ? `Percorso: ${props.proemios_percorso}` : "", props.proemios_servizi_aggiuntivi && props.proemios_servizi_aggiuntivi !== "nessuno" ? `Servizi aggiuntivi: ${props.proemios_servizi_aggiuntivi}` : "", props.proemios_lavorazione ? `Lavorazione: ${props.proemios_lavorazione}` : ""].filter(Boolean).join(". ");
+  await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. ${brief ? `${brief}. ` : ""}La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
 }
 
 async function quoteContext(quoteId: string) {
