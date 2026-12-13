@@ -23,6 +23,10 @@ export function wordsFromText(text: string): number | undefined {
         ({ venti: "20000", cinquanta: "50000", ottanta: "80000", centoventi: "120000" })[v]!,
     );
   if (/-\s*\d/.test(t)) return;
+  if (/\b(pagin[ae]|pag|cartell[ae]|battut[ae]|caratteri|capitoli|euro)\b|€/i.test(t)) {
+    const words = t.match(/(\d+(?:[., ]\d{3})*\s*(?:mila|k)?)\s+parole\b/i);
+    return words ? wordsFromText(words[1]!) : undefined;
+  }
   const m = t.match(/(\d+(?:[.,]\d+)*(?:\s+\d{3})*)\s*(mila|k)?/);
   if (!m) return;
   const multiplier = m[2] ? 1000 : 1;

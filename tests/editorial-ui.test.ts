@@ -248,6 +248,9 @@ describe("beta per autori", () => {
     vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true}));
     render(createElement(Configuratore,{intake:true,canSubmit:false,precompilato:{...input, servizi:["editing"]}}));
     expect(screen.queryByLabelText(/^Email/)).toBeNull();
+    const draft = screen.getByLabelText("Messaggio per l’editor") as HTMLTextAreaElement;
+    expect(draft.value.match(/950/g)).toHaveLength(1);
+    expect(screen.queryByText("Conferma")).toBeNull();
     expect(screen.getByRole("button",{name:/Stampa o salva/})).toBeTruthy();
     fireEvent.click(screen.getByText("Modifica le risposte"));
     expect(screen.getByRole("heading",{name:"Hai una scadenza?"})).toBeTruthy();

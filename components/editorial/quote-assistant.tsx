@@ -94,6 +94,8 @@ export default function QuoteAssistant({
     if (step === 2) {
       const words = wordsFromText(draft);
       if (words) return advance({ wordCount: words }, words.toLocaleString("it-IT") + " parole");
+      setError("Indica il numero di parole dell’opera intera. Se conosci solo le pagine o le cartelle, puoi scegliere una fascia indicativa.");
+      return;
     }
     if (step === 4) {
       if (/urgent|veloce|priorit|presto/i.test(draft))

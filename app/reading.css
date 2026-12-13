@@ -268,3 +268,27 @@
     border: 0;
   }
 }
+.proemios-public .draft-request {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 26px);
+  border-radius: 14px;
+  background: #f4eee5;
+}
+.proemios-public .draft-request h3 {
+  font-size: clamp(26px, 3vw, 36px);
+}
+.proemios-public .draft-request textarea {
+  background: #fffdfa;
+  padding: 14px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #d5c7b9;
+  line-height: 1.5;
+}
+.proemios-public .draft-request .button {
+  padding: 12px 14px;
+  white-space: normal;
+  height: auto;
+}

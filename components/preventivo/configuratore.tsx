@@ -12,7 +12,7 @@ import { Filetto, cx } from "@/components/ui/primitivi";
 import { RisultatoPreventivo } from "./risultato";
 import { VoiceBrief } from "./voice-brief";
 import { TIPI_PROGETTO, STATI_TESTO, QUANTITA_MATERIALE, PRESET_PAROLE, SERVIZI, TEMPI } from "./opzioni";
-import { computeQuote, type ProjectType, type TextState, type ServiceKey, type QuoteResult } from "@/lib/pricing";
+import { computeQuote, distinctPackages, type ProjectType, type TextState, type ServiceKey, type QuoteResult } from "@/lib/pricing";
 import { FlussoAnalisi } from "@/components/analisi/flusso";
 import { Report } from "@/components/analisi/report";
 import type { ReportCompleto } from "@/lib/ai";
@@ -235,8 +235,8 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
   }
   const progress = (
     <div className="mb-8" aria-label="Avanzamento">
-      <ol className="quote-moments" aria-label="I tre momenti del preventivo">
-        {MOMENTS.map((m, i) => <li key={m} aria-current={moment === i + 1 ? "step" : undefined} className={moment > i + 1 ? "done" : moment === i + 1 ? "current" : ""}><span>{i + 1}</span>{m}</li>)}
+      <ol className="quote-moments" aria-label="Fasi del preventivo">
+        {MOMENTS.slice(0, canSubmit ? 3 : 2).map((m, i) => <li key={m} aria-current={moment === i + 1 ? "step" : undefined} className={moment > i + 1 ? "done" : moment === i + 1 ? "current" : ""}><span>{i + 1}</span>{m}</li>)}
       </ol>
       {moment === 1 && (
         <>
@@ -262,7 +262,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
       <h2 className="wizard-question" ref={question} tabIndex={-1}>Richiesta salvata</h2>
       <p role="status">Riferimento <strong>{risultato.quoteId.slice(0,8).toUpperCase()}</strong>. Il team trova la stima nel registro delle richieste. Nessuna email inviata e nessun ordine attivato.</p>
       <p>{numero(risultato.esito.wordCount)} parole · importi indicativi, IVA esclusa</p>
-      <div className="receipt-cards">{risultato.esito.packages.map(p=><article key={p.tier}>
+      <div className="receipt-cards">{distinctPackages(risultato.esito).map(p=><article key={p.tier}>
         <h3>{p.name}</h3><strong>{euro(p.total)}</strong>
         <p>{p.includes.join(" · ")}</p>
       </article>)}</div>
@@ -310,7 +310,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
                     : "Stima dal listino per i dati inseriti. Dopo la verifica del testo il team la conferma: se il lavoro è meno di quanto stimato, il prezzo scende."}
               </p>
               <div className="estimate-cards">
-                {anteprima.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i).map((p) => (
+                {distinctPackages(anteprima).map((p) => (
                   <div key={p.tier} className={cx("rounded-scheda border p-5", p.recommended ? "border-ottone bg-carta-alta" : "border-filetto bg-carta-alta")}>
                     <p className="font-display text-inchiostro text-xl">{p.name}</p>
                     <p className="cifre text-inchiostro mt-2 text-2xl">{euro(p.total)}</p>
@@ -329,7 +329,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
             <button type="button" className="text-link" onClick={()=>window.print()}>Stampa o salva la stima in PDF →</button>
           </div>
           {!canSubmit ? <div className="local-summary">
-            <p>La stima è pronta. Puoi conservarla sul tuo dispositivo o modificare le risposte. In questa versione l’invio al team è sospeso.</p>
+            {anteprima && <QuoteDraft description={chips.map(c => c.label).join(" · ")} quote={anteprima} />}
             <Bottone variante="secondario" onClick={back}>Modifica le risposte</Bottone>
           </div> : <div className="quote-contact">
           <h3 className="font-display text-inchiostro text-xl">{intake ? "Registra una richiesta di prova" : "Salva la proposta e continua"}</h3>
@@ -462,7 +462,7 @@ function Riepilogo({ anteprima, demoMode, manuscript, statoTesto }: { anteprima:
         {anteprima ? (
           <>
             <div className="mt-4 space-y-2">
-              {anteprima.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i).map((p) => (
+              {distinctPackages(anteprima).map((p) => (
                 <div key={p.tier} className={cx("flex items-baseline justify-between gap-3 rounded-[2px] px-3 py-2.5", p.recommended ? "bg-ottone/15" : "bg-carta")}>
                   <span className={cx("font-ui text-sm", p.recommended ? "text-inchiostro" : "text-stampa")}>{p.name}</span>
                   <span className="cifre text-inchiostro text-sm">{euro(p.total)}</span>
@@ -470,7 +470,7 @@ function Riepilogo({ anteprima, demoMode, manuscript, statoTesto }: { anteprima:
               ))}
             </div>
             <button type="button" className="text-link" onClick={() => {
-              const text = `PROEMIOS — STIMA INDICATIVA${demoMode ? " DEMO" : ""}\n${anteprima.wordCount} parole\n\n` + anteprima.packages.map((p) => `${p.name}: ${euro(p.total)}\n${p.includes.join(", ")}`).join("\n\n") + "\n\n" + anteprima.disclaimer;
+              const text = `PROEMIOS — STIMA INDICATIVA${demoMode ? " DEMO" : ""}\n${anteprima.wordCount} parole\n\n` + distinctPackages(anteprima).map((p) => `${p.name}: ${euro(p.total)}\n${p.includes.join(", ")}`).join("\n\n") + "\n\n" + anteprima.disclaimer;
               const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
               const a = document.createElement("a"); a.href = url; a.download = "proemios-riepilogo-stima.txt"; a.click(); URL.revokeObjectURL(url);
             }}>Scarica la stima, senza dati personali →</button>
@@ -487,6 +487,27 @@ function Riepilogo({ anteprima, demoMode, manuscript, statoTesto }: { anteprima:
 }
 
 // ── Sotto-componenti ──────────────────────────────────────────────────────
+
+function QuoteDraft({description, quote}: {description: string; quote: QuoteResult}) {
+  const [notice,setNotice] = useState("");
+  const draft = [
+    "Buongiorno, vorrei confrontarmi con un editor su questo progetto.",
+    description,
+    ...distinctPackages(quote).map(p => p.name + " · " + euro(p.total) + " IVA esclusa"),
+    "Potete verificare la stima e indicarmi i tempi di consegna?",
+    "Grazie."
+  ].join("\n");
+  return <section className="draft-request">
+    <h3>Chiedi un parere all’editor</h3>
+    <p>L’invio automatico è sospeso. Copia il riepilogo nella conversazione con il tuo referente. Il testo del libro e i dati di contatto restano esclusi.</p>
+    <textarea aria-label="Messaggio per l’editor" rows={6} readOnly value={draft} onFocus={e=>e.currentTarget.select()} />
+    <button className="button" type="button" onClick={async()=>{
+      try { await navigator.clipboard.writeText(draft); setNotice("Riepilogo copiato. Puoi incollarlo in chat o in un’email.") }
+      catch { setNotice("Seleziona il riepilogo e copialo con la tastiera.") }
+    }}>Copia la richiesta</button>
+    <p role="status">{notice}</p>
+  </section>;
+}
 
 function Griglia({ children }: { children: React.ReactNode }) {
   return <div className="grid gap-3 sm:grid-cols-2">{children}</div>;
