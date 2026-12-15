@@ -70,5 +70,5 @@ Numero confermato dal titolare il 15/12/2026 (+39 320 536 1486), salvato in `con
 ## Problemi trovati e non risolti qui
 
 - **/accedi «area autore in attivazione» sulle anteprime**: `authConfigured()` richiede `DATABASE_URL`, `BETTER_AUTH_SECRET` e `APP_URL`; su Vercel sono impostate solo per Production. Serve aggiungerle all'ambiente Preview (decisione del proprietario: l'anteprima userebbe lo stesso database).
-- **Regione**: `vercel.json` non indica `regions`, quindi le funzioni girano a `iad1` (USA) mentre Neon è a Francoforte. Proposta: `"regions": ["fra1"]`. Non modificato.
+- **Regione**: dal 15/12/2026, su autorizzazione del titolare, `vercel.json` fissa le funzioni a `fra1` (Francoforte), vicino al database Neon. Vale per le anteprime da subito e per la produzione al prossimo rilascio.
 - **Dominio**: deciso il 15/12/2026, `proemios.io` per sito ed email (`config/brand.ts`). Il dominio non è ancora collegato al progetto Vercel: richiede i record DNS, da approvare.
