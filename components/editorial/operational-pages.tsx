@@ -76,7 +76,9 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
           <Eyebrow>
             {motivo === "editor"
               ? "PARLA CON UN EDITOR"
-              : quote
+              : motivo === "assistenza"
+                ? "ASSISTENZA SUL TUO PROGETTO"
+                : quote
                 ? "PARLIAMO DEL TUO PREVENTIVO"
                 : "PARLIAMONE"}
           </Eyebrow>

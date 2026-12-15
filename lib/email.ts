@@ -54,9 +54,22 @@ export async function inviaEmail({ to, subject, html, replyTo, idempotencyKey, a
   }
 }
 
-/** Destinatario delle notifiche interne. */
-export function destinatarioInterno(): string {
-  return env.EMAIL_INTERNAL ?? BRAND.email.quotes;
+/**
+ * Area interna che riceve una notifica del team:
+ * - commerciale: preventivi, contatti, agenzie, proposte (EMAIL_SALES);
+ * - operativo: assistenza a clienti con un progetto in corso (EMAIL_OPERATIONS);
+ * - generale: pagamenti, fatture, recesso e tutto il resto (EMAIL_INTERNAL).
+ * Un'area senza indirizzo proprio ricade su EMAIL_INTERNAL.
+ * I messaggi dentro la piattaforma vanno invece alle persone assegnate al progetto.
+ */
+export type AreaInterna = "commerciale" | "operativo" | "generale";
+
+/** Destinatario delle notifiche interne per area. */
+export function destinatarioInterno(area: AreaInterna = "generale"): string {
+  const generale = env.EMAIL_INTERNAL ?? BRAND.email.quotes;
+  if (area === "commerciale") return env.EMAIL_SALES ?? generale;
+  if (area === "operativo") return env.EMAIL_OPERATIONS ?? generale;
+  return generale;
 }
 
 /** Escape HTML per interpolare dati utente nei template. */

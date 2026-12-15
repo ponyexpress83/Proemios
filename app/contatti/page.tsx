@@ -15,7 +15,7 @@ export default async function ContattiPage({
   searchParams: Promise<{ motivo?: string; quote?: string }>;
 }) {
   const sp = await searchParams;
-  const motivo = sp.motivo === "editor" ? "editor" : undefined;
+  const motivo = sp.motivo === "editor" || sp.motivo === "assistenza" ? sp.motivo : undefined;
   const quote =
     sp.quote && /^(demo-[a-z]+-\d+|[0-9a-f-]{36})$/.test(sp.quote) ? sp.quote : undefined;
   return <ContactPage motivo={motivo} quote={quote} />;

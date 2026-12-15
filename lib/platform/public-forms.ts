@@ -210,7 +210,7 @@ export async function publicQuote(request: Request) {
       },
       {
         eventKey: `quote:${quote!.id}:team`,
-        recipient: destinatarioInterno(),
+        recipient: destinatarioInterno("commerciale"),
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
@@ -256,6 +256,8 @@ export async function publicContact(request: Request, agency = false) {
       : contact.success
         ? contact.data.messaggio
         : "";
+  // Assistenza su un progetto in corso: va all'area operativa, non al commerciale.
+  const assistenza = !agency && contact.success && contact.data.motivo === "assistenza";
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const suppliedKey = request.headers.get("idempotency-key");
   if (suppliedKey && !z.string().uuid().safeParse(suppliedKey).success) throw new PlatformError(400, "INVALID_KEY", "Richiesta non valida.");
@@ -299,7 +301,7 @@ export async function publicContact(request: Request, agency = false) {
       },
       {
         eventKey: `contact:${lead!.id}:team`,
-        recipient: destinatarioInterno(),
+        recipient: destinatarioInterno(assistenza ? "operativo" : "commerciale"),
         replyTo: body.email,
         subject: "Nuovo contatto · Proemios",
         html: impaginaEmail(

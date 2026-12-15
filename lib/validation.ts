@@ -130,6 +130,8 @@ export const contattoSchema = z.object({
     .string()
     .min(10, "Scrivi qualche riga in più: bastano due frasi sul progetto.")
     .max(4000),
+  /** «assistenza»: cliente con un progetto in corso, va all'area operativa. */
+  motivo: z.enum(["assistenza"]).optional(),
   consensoPrivacy: consensoSchema,
   consensoMarketing: z.boolean().default(false),
   attribution: attributionSchema,
