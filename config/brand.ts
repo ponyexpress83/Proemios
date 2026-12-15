@@ -10,7 +10,7 @@ export const BRAND = {
   legalName: "Smart Content S.r.l.s.",
   payoff: "Dall'idea al lettore",
   payoffEn: "From idea to reader",
-  // Dominio principale. Il .com appartiene a terzi: non generare mai URL su proemios.com.
+  // Dominio del sito (da confermare: le email sono su proemios.io). Il .com appartiene a terzi: non generare mai URL su proemios.com.
   domain: "proemios.it",
   url: "https://proemios.it",
   tagline:
@@ -18,10 +18,12 @@ export const BRAND = {
   description:
     "Dall’idea al libro: scrittura, editing, impaginazione, copertina e pubblicazione. Un percorso editoriale con costi chiari, approvazioni condivise e preventivo personalizzato.",
   email: {
-    general: "ciao@proemios.it", // TODO confermare
-    quotes: "preventivi@proemios.it",
-    agencies: "agenzie@proemios.it",
-    privacy: "privacy@proemios.it",
+    // Casella confermata dal titolare (dicembre 2026): le email sono su proemios.io.
+    // Finché non esistono caselle dedicate, preventivi, agenzie e privacy usano info@.
+    general: "info@proemios.io",
+    quotes: "info@proemios.io",
+    agencies: "info@proemios.io",
+    privacy: "info@proemios.io",
   },
   social: {
     instagram: "", // TODO

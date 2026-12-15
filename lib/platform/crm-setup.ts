@@ -84,7 +84,7 @@ export async function setupStatus(actor: Actor) {
   // 1. Marchio e azienda
   const brandSaved = has("brand");
   const missingLegal = campiMancanti();
-  const generalEmailTodo = BRAND.email.general === "ciao@proemios.it";
+  const generalEmailTodo = !BRAND.email.general.includes("@");
   sections.push({
     key: "brand", title: "Marchio e azienda", href: "/spazio?tab=crm-settings&section=brand",
     status: missingLegal ? "error" : brandSaved ? "configured" : "todo",
