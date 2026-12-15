@@ -5,6 +5,7 @@ import { services, articles } from "@/lib/editorial-content";
 import { Header, Footer } from "./chrome";
 import { Testata } from "@/components/layout/testata";
 import { Colophon } from "@/components/layout/colophon";
+import { WhatsappButton } from "@/components/marketing/whatsapp-button";
 export function SiteChrome({ children, analysisReady = false }: { children: ReactNode; analysisReady?: boolean }) {
   const pathname = usePathname();
   if (["/area-autore","/area-team","/spazio","/admin"].some(p=>pathname.startsWith(p))) return <div className="proemios-public">{children}</div>;
@@ -43,6 +44,7 @@ export function SiteChrome({ children, analysisReady = false }: { children: Reac
         <div className={modern ? "editorial-content" : "legacy-content"}>{children}</div>
       </main>
       <Footer />
+      <WhatsappButton />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { numero } from "@/lib/format";
 import { countWords, describeLength } from "@/lib/length";
 import { localStats, LOCAL_MAX_WORDS, LOCAL_MIN_WORDS, type LocalStats } from "@/lib/local-stats";
 import { textFromFile } from "@/lib/word-count";
+import { ReportEmail } from "./report-email";
 
 /** «8.000»: in italiano i numeri di quattro cifre non prendono il punto da soli. */
 const MAX = String(LOCAL_MAX_WORDS).replace(/\B(?=(\d{3})+$)/g, ".");
@@ -63,9 +64,10 @@ export function StatisticheLocali() {
             <p className="font-ui text-inchiostro text-sm font-medium">Cosa dicono, e cosa no, questi numeri</p>
             <p className="font-lettura text-stampa mt-1 text-sm">Sono misure statistiche. Non sono una valutazione editoriale professionale: non giudicano trama, voce, struttura o qualità. E non permettono di stabilire in modo affidabile se un testo è stato scritto con l&rsquo;intelligenza artificiale: nessuna statistica di questo tipo può farlo.</p>
           </div>
+          <ReportEmail stats={stats} />
           <div className="mt-6 flex flex-wrap gap-3">
             <BottoneLink href={`/preventivo${stats.troncato ? "" : `?parole=${stats.length.words}`}` as Route}>Calcola il preventivo →</BottoneLink>
-            <BottoneLink href={"/contatti?motivo=editor" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>
+            <BottoneLink href={"/contatti?motivo=consulenza&tipo=manoscritto" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>
           </div>
         </div>
       )}

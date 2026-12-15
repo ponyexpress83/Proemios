@@ -54,6 +54,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `PROEMIOS_PRODUCTION_READY` | 0 | 1 apre l'indicizzazione: solo a checklist completata |
 | `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | vuoto | GA4 dopo il consenso; prima va aggiornata la pagina cookie |
 | `NEXT_PUBLIC_CALENDAR_URL` | vuoto | link per prenotare una chiamata |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | vuoto | numero WhatsApp Business **confermato**, solo cifre con prefisso (es. `393331234567`). Vuoto: il pulsante WhatsApp non compare. Il clic non crea contatti |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | vuoto | Google Docs |
 | `BREVO_API_KEY`, `BREVO_LIST_ID`, `BREVO_WEBHOOK_SECRET` | vuoto | campagne |
 

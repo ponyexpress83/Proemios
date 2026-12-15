@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HomePage } from "@/components/editorial/proemios";
+import { AssistantLauncher } from "@/components/home/assistant-launcher";
 import { Configuratore } from "@/components/preventivo/configuratore";
 import { AuthorWorkspace } from "@/components/author/workspace";
 import { DemoLogin } from "@/components/author/demo-login";
@@ -58,16 +58,16 @@ afterEach(() => {
 
 describe("interazioni della homepage", () => {
   it("ricava il preventivo da un unico brief completo senza inviare dati", async () => {
-    render(createElement(HomePage));
-    fireEvent.click(screen.getByRole("button", {name:"Calcola il preventivo"}));
+    render(createElement(AssistantLauncher));
+    fireEvent.click(screen.getByRole("button", {name:"Descrivilo a parole"}));
     fireEvent.change(screen.getByRole("textbox", {name:"La tua risposta"}), {target:{value:"Ho scritto un romanzo finito di 50.000 parole. Voglio editing, copertina e impaginazione."}});
     fireEvent.click(screen.getByRole("button", {name:"Conferma risposta"}));
     expect(screen.getByRole("heading", {name:"Tre percorsi, una storia."})).toBeTruthy();
     expect(within(screen.getByRole("dialog")).getByText(/50.000 parole/)).toBeTruthy();
   });
   it("con «solo un servizio» l’assistente mostra una sola proposta a prezzo di listino con il dettaglio voci", async () => {
-    render(createElement(HomePage));
-    fireEvent.click(screen.getByRole("button", {name:"Calcola il preventivo"}));
+    render(createElement(AssistantLauncher));
+    fireEvent.click(screen.getByRole("button", {name:"Descrivilo a parole"}));
     fireEvent.change(screen.getByRole("textbox", {name:"La tua risposta"}), {target:{value:"Ho scritto un romanzo finito di 50.000 parole."}});
     fireEvent.click(screen.getByRole("button", {name:"Conferma risposta"}));
     const dialog = within(screen.getByRole("dialog"));
@@ -86,9 +86,9 @@ describe("interazioni della homepage", () => {
     expect(dialog.getAllByText("450 €")).toHaveLength(2);
     expect(dialog.getByRole("link", {name:/Rivedi e completa/}).getAttribute("href")).toContain("singolo=1");
   });
-  it("libro e CTA aprono lo stesso assistente, preservano le risposte e restituiscono il focus", async () => {
-    render(createElement(HomePage));
-    const cta = screen.getByRole("button", { name: "Calcola il preventivo" });
+  it("l’assistente conserva le risposte e restituisce il focus al pulsante", async () => {
+    render(createElement(AssistantLauncher));
+    const cta = screen.getByRole("button", { name: "Descrivilo a parole" });
     fireEvent.click(cta);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     await waitFor(() => expect(document.activeElement?.id).toBe("assistant-input"));
@@ -97,16 +97,12 @@ describe("interazioni della homepage", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(cta);
-    const book = screen.getByRole("button", {
-      name: "Apri l’assistente per il preventivo del tuo libro",
-    });
-    fireEvent.click(book);
+    fireEvent.click(cta);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "A che punto è il testo?" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Romanzo" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Chiudi assistente" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(book);
+    expect(document.activeElement).toBe(cta);
   });
   it("reduced motion offre sei scene statiche selezionabili senza autoplay", () => {
     const change = vi.fn();

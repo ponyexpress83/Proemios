@@ -10,6 +10,7 @@ import { ModuloAgenzia } from "@/components/moduli/modulo-agenzia";
 import { publicEnv, env } from "@/lib/env";
 import type { ServiceCatalog, VatPolicy } from "@/lib/service-catalog";
 import { analysisConfigured } from "@/lib/platform/analysis";
+import type { ConsultationCatalog, ConsultationKind } from "@/lib/consultations";
 export function QuotePage({ precompilato, catalog, vat }: { precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
   return (
     <section className="operative quote-operative">
@@ -68,7 +69,7 @@ export function AnalysisPage({ retention }: { retention: number }) {
     </section>
   );
 }
-export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string }) {
+export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { motivo?: string; quote?: string; consulenze?: ConsultationCatalog; tipoConsulenza?: ConsultationKind }) {
   return (
     <section className="operative">
       <div className="form-layout container">
@@ -78,6 +79,8 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
               ? "PARLA CON UN EDITOR"
               : motivo === "assistenza"
                 ? "ASSISTENZA SUL TUO PROGETTO"
+                : motivo === "consulenza"
+                ? "CONSULENZE"
                 : quote
                 ? "PARLIAMO DEL TUO PREVENTIVO"
                 : "PARLIAMONE"}
@@ -87,10 +90,17 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
             <br />
             con un <em>dialogo.</em>
           </h1>
-          <p className="intro">
-            Un’idea da mettere a fuoco, una domanda sul manoscritto o un progetto da avviare.
-            Raccontaci di cosa hai bisogno.
-          </p>
+          {motivo === "consulenza" ? (
+            <p className="intro">
+              Un professionista al tuo fianco. Scegli il tipo di incontro: ti scriviamo per
+              concordare giorno, modalità e, se previsto, il costo prima di confermare.
+            </p>
+          ) : (
+            <p className="intro">
+              Un’idea da mettere a fuoco, una domanda sul manoscritto o un progetto da avviare.
+              Raccontaci di cosa hai bisogno.
+            </p>
+          )}
           {publicEnv.NEXT_PUBLIC_CALENDAR_URL && (
             <Link
               href={publicEnv.NEXT_PUBLIC_CALENDAR_URL}
@@ -103,7 +113,7 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
         </div>
         <div className="form-card">
           <FormDemoNotice />
-          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} />
+          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} consulenze={consulenze} tipoConsulenza={tipoConsulenza} />
         </div>
       </div>
     </section>

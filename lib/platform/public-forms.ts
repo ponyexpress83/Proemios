@@ -47,6 +47,7 @@ export function sourceKindOf(attribution: LeadAttribution | null): "campaign" | 
 }
 import { protectMailHtml } from "./mail";
 import { formChoices, preferencesFooter, recordChoices } from "./consent";
+import { CONSULTATION_LABELS } from "@/lib/consultations";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /** Il venditore assegnato lo sa subito: notifica nello spazio e email con il link. */
@@ -268,6 +269,9 @@ export async function publicContact(request: Request, agency = false) {
   // Assistenza su un progetto in corso: va all'area operativa, non al commerciale.
   const assistenza = !agency && contact.success && contact.data.motivo === "assistenza";
   const preferred = !agency && contact.success ? contact.data.canalePreferito : undefined;
+  const consulenza = !agency && contact.success && contact.data.motivo === "consulenza" ? (contact.data.consulenza ?? "conoscitivo") : null;
+  const stats = !agency && contact.success && contact.data.motivo === "report-analisi" ? (contact.data.statistiche ?? null) : null;
+  const topic = consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : "";
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const suppliedKey = request.headers.get("idempotency-key");
   if (suppliedKey && !z.string().uuid().safeParse(suppliedKey).success) throw new PlatformError(400, "INVALID_KEY", "Richiesta non valida.");
@@ -285,7 +289,7 @@ export async function publicContact(request: Request, agency = false) {
         nome: name,
         email: body.email.toLowerCase(),
         telefono: body.telefono,
-        fonte: agency ? "agenzie" : "contatto",
+        fonte: agency ? "agenzie" : stats ? "analisi" : "contatto",
         // Informativa resa (nota sotto il modulo): non è un consenso.
         consensoPrivacy: true,
         consensoMarketing: contact.success ? contact.data.consensoMarketing : false,
@@ -294,32 +298,34 @@ export async function publicContact(request: Request, agency = false) {
         attribution: contact.success ? sanitizeAttribution(contact.data.attribution) : null,
         sourceDetail: contact.success ? sanitizeAttribution(contact.data.attribution)?.utmCampaign ?? null : null,
         sourceKind: agency ? "partner" : sourceKindOf(contact.success ? sanitizeAttribution(contact.data.attribution) : null),
-        note: message,
+        note: topic + message,
       })
       .returning();
-    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
+    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : consulenza ? "consulenza" : stats ? "analisi-gratuita" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
-    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${message}`);
+    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
     await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,
         recipient: body.email,
-        subject: "Richiesta ricevuta · Proemios",
+        subject: stats ? "Il report del tuo estratto · Proemios" : consulenza ? "Richiesta di consulenza ricevuta · Proemios" : "Richiesta ricevuta · Proemios",
         html: impaginaEmail(
-          "Richiesta ricevuta",
-          `<p>Ciao ${esc(name)}, abbiamo registrato il tuo messaggio. Il team ti risponderà appena possibile.</p>${preferencesFooter(lead!.id)}`,
+          stats ? "Il report del tuo estratto" : "Richiesta ricevuta",
+          stats
+            ? `<p>Ciao ${esc(name)}, ecco le statistiche calcolate nel tuo browser. Il testo non ci è stato inviato.</p>${statsTable(stats)}<p>Sono misure, non una valutazione editoriale. Se vuoi un parere professionale o una stima, rispondi a questa email oppure <a href="${esc(appOrigin())}/preventivo?parole=${stats.parole}">calcola il preventivo</a>.</p>${preferencesFooter(lead!.id)}`
+            : `<p>Ciao ${esc(name)}, abbiamo registrato ${consulenza ? `la tua richiesta di ${esc(CONSULTATION_LABELS[consulenza].toLowerCase())}. Ti scriviamo per concordare giorno e modalità` : "il tuo messaggio. Il team ti risponderà appena possibile"}.</p>${preferencesFooter(lead!.id)}`,
         ),
       },
       {
         eventKey: `contact:${lead!.id}:team`,
         recipient: destinatarioInterno(assistenza ? "operativo" : "commerciale"),
         replyTo: body.email,
-        subject: "Nuovo contatto · Proemios",
+        subject: consulenza ? `Richiesta di consulenza (${CONSULTATION_LABELS[consulenza]}) · Proemios` : stats ? "Report analisi gratuita · Proemios" : "Nuovo contatto · Proemios",
         html: impaginaEmail(
-          "Nuovo contatto",
-          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
+          consulenza ? "Richiesta di consulenza" : stats ? "Report dell'analisi gratuita" : "Nuovo contatto",
+          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
         ),
       },
     ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
@@ -328,6 +334,20 @@ export async function publicContact(request: Request, agency = false) {
     return saved;
   });
   return json(result, 201);
+}
+
+/** Le statistiche del report: solo numeri, nessuna parola del testo. */
+function statsTable(s: { parole: number; frasi: number; parolePerFrase: number; gulpease: number; varietaLessicale: number; avverbiMentePerMille: number; quotaDialogo: number; quotaFrasiLunghe: number }) {
+  const n = (v: number) => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(v);
+  const rows: [string, string][] = [
+    ["Lunghezza", `${n(s.parole)} parole`],
+    ["Frasi", `${n(s.frasi)} · ${n(s.parolePerFrase)} parole in media · ${n(s.quotaFrasiLunghe)}% oltre 35 parole`],
+    ["Indice Gulpease", `${n(s.gulpease)} su 100`],
+    ["Varietà lessicale", `${n(s.varietaLessicale)} parole diverse su 100`],
+    ["Avverbi in -mente", `${n(s.avverbiMentePerMille)} ogni mille parole`],
+    ["Righe di dialogo", `${n(s.quotaDialogo)}%`],
+  ];
+  return `<table>${rows.map(([k, v]) => `<tr><td><strong>${esc(k)}</strong></td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 }
 
 /** An interest request is not a subscription or a general marketing consent. */

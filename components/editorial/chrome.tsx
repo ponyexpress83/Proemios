@@ -8,12 +8,14 @@ import { services, paths } from "@/lib/editorial-content";
 const nav: [string, string][] = [
   ["Servizi", "/servizi"],
   ["Percorsi", "/percorsi"],
+  ["Analisi gratuita", "/analisi-manoscritto"],
+  ["Consulenze", "/contatti?motivo=consulenza"],
   ["Come funziona", "/come-funziona"],
-  ["Per professionisti", "/percorsi/libro-professionale"],
   ["Per agenzie", "/per-agenzie"],
   ["Guide", "/blog"],
 ];
-export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
+/** `analysisReady` riguarda solo la lettura AI: le statistiche gratuite nel browser sono sempre disponibili, quindi il link resta. */
+export function Header(_props: { analysisReady?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -50,12 +52,11 @@ export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
             ))}
           </nav>
           <div className="nav-actions">
-            {analysisReady ? <Link href="/analisi-manoscritto" className="login-link">Analisi gratuita</Link> : null}
             <Link href="/accedi" className="login-link">
               Area autori
             </Link>
-            <Link className="button small" href="/preventivo">
-              Richiedi preventivo <ArrowRight size={15} />
+            <Link className="button small header-cta" href="/preventivo">
+              Calcola il preventivo <ArrowRight size={15} aria-hidden />
             </Link>
             <button
               ref={menuButton}
@@ -77,11 +78,11 @@ export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
                 <ArrowRight size={18} />
               </Link>
             ))}
-            {analysisReady ? <Link href="/analisi-manoscritto" onClick={() => setOpen(false)}>
-              Analisi del testo →
-            </Link> : null}
             <Link href="/preventivo" className="button" onClick={() => setOpen(false)}>
-              Richiedi preventivo <ArrowRight size={18} />
+              Calcola il preventivo <ArrowRight size={18} aria-hidden />
+            </Link>
+            <Link href="/analisi-manoscritto" className="button secondary" onClick={() => setOpen(false)}>
+              Analizza il tuo testo
             </Link>
             <Link href="/accedi" onClick={() => setOpen(false)}>
               Area autori

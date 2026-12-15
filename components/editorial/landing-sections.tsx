@@ -3,16 +3,14 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, PenLine, Wrench } from "lucide-react";
 import Link from "./link";
 import { Eyebrow } from "./elements";
-import { computeQuote } from "@/lib/pricing";
 import { DEPOSIT_RATE, RUSH_SURCHARGE } from "@/config/pricing";
-import { euro } from "@/lib/format";
 
 /** Tre ingressi: la domanda giusta per chi ha un manoscritto, un'idea o un bisogno preciso. */
 export function EntryPoints() {
   const entries = [
     { icon: BookOpen, title: "Ho un manoscritto", text: "Editing o correzione, poi copertina, impaginazione e pubblicazione.", href: "/preventivo?stato=finito-da-revisionare", cta: "Parti dal testo" },
     { icon: PenLine, title: "Voglio scrivere un libro", text: "Da appunti, diari o un’idea: lo costruiamo insieme, per fasi.", href: "/preventivo?stato=solo-materiali&tipo=memoir", cta: "Parti dall’idea" },
-    { icon: Wrench, title: "Mi serve un servizio preciso", text: "Una sola lavorazione, prezzo di listino, senza pacchetti aggiunti.", href: "/preventivo?singolo=1", cta: "Scegli il servizio" },
+    { icon: Wrench, title: "Mi serve un servizio preciso", text: "Una sola lavorazione, senza pacchetti aggiunti.", href: "/preventivo?singolo=1", cta: "Scegli il servizio" },
   ] as const;
   return (
     <section className="section entry-section" aria-labelledby="entry-title">
@@ -34,44 +32,6 @@ export function EntryPoints() {
             </Link>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
-/**
- * Prezzi di partenza ricavati dal listino con il motore condiviso, con le
- * ipotesi scritte accanto. Nessuna cifra scritta a mano: cambia il listino,
- * cambiano questi numeri.
- */
-export function PricingGuide() {
-  const rows = [
-    { label: "Correzione bozze", hypothesis: "testo finito, 50.000 parole", total: computeQuote({ projectType: "romanzo", textState: "finito-revisionato", wordCount: 50_000, singleService: "proofreading" }).packages[0].total },
-    { label: "Editing", hypothesis: "testo da revisionare, 50.000 parole", total: computeQuote({ projectType: "romanzo", textState: "finito-da-revisionare", wordCount: 50_000, singleService: "editing" }).packages[0].total },
-    { label: "Impaginazione cartacea", hypothesis: "circa 170 pagine (50.000 parole)", total: computeQuote({ projectType: "romanzo", textState: "finito-revisionato", wordCount: 50_000, singleService: "layout" }).packages[0].total },
-    { label: "Copertina originale", hypothesis: "fronte, retro e dorso", total: computeQuote({ projectType: "romanzo", textState: "finito-revisionato", wordCount: 50_000, singleService: "cover" }).packages[0].total },
-    { label: "Conversione EPUB", hypothesis: "ebook validato", total: computeQuote({ projectType: "romanzo", textState: "finito-revisionato", wordCount: 50_000, singleService: "epub" }).packages[0].total },
-    { label: "Percorso completo, pacchetto Consigliato", hypothesis: "romanzo da revisionare, 50.000 parole", total: computeQuote({ projectType: "romanzo", textState: "finito-da-revisionare", wordCount: 50_000 }).packages.find((p) => p.recommended)!.total },
-  ];
-  return (
-    <section className="section pricing-section" aria-labelledby="pricing-title">
-      <div className="container">
-        <div className="section-heading">
-          <div>
-            <Eyebrow>QUANTO COSTA</Eyebrow>
-            <h2 id="pricing-title">Prezzi di partenza,<br />con le ipotesi <em>scritte accanto.</em></h2>
-          </div>
-          <p>Calcolati dal listino in vigore. Il tuo preventivo dipende da lunghezza e stato del testo: lo vedi in due minuti, senza lasciare dati.</p>
-        </div>
-        <ul className="pricing-list">
-          {rows.map((r) => (
-            <li key={r.label}>
-              <div><strong>{r.label}</strong><small>{r.hypothesis}</small></div>
-              <span><em>da</em> {euro(r.total)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="pricing-note">Importi IVA esclusa. Acconto del {Math.round(DEPOSIT_RATE * 100)}% alla conferma, saldo alla consegna. Tempi prioritari con maggiorazione del {Math.round(RUSH_SURCHARGE * 100)}%. I servizi a parola hanno sconti oltre certe soglie di lunghezza; i progetti di scrittura (memoir, ghostwriting) si definiscono con il team dopo aver visto i materiali.</p>
-        <Link href="/preventivo" className="button">Calcola il tuo preventivo <ArrowRight size={18} /></Link>
       </div>
     </section>
   );

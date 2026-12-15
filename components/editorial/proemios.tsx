@@ -1,12 +1,8 @@
 "use client";
-import { useState, useEffect, useRef, type ReactNode, type MouseEvent } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import Image from "next/image";
-import dynamic from "next/dynamic";
 import { Eyebrow, Dashboard } from "./elements";
 export { Eyebrow, Dashboard } from "./elements";
-import { Book } from "./book";
-import { BookPath } from "./book-path";
-const QuoteAssistant = dynamic(() => import("./quote-assistant"), { ssr: false });
 import Link from "@/components/editorial/link";
 import {
   ArrowRight,
@@ -19,7 +15,6 @@ import {
   Package,
   ShieldCheck,
   Layers,
-  MousePointer2,
 } from "lucide-react";
 import {
   Accordion,
@@ -27,8 +22,6 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from "@/components/editorial/accordion";
-import { BeforeAfter } from "./before-after";
-import { EntryPoints, PricingGuide, Faq, MobileCta } from "./landing-sections";
 export { BeforeAfter } from "./before-after";
 import { services, paths, workflow } from "@/lib/editorial-content";
 export function Shell({ children }: { children: ReactNode }) {
@@ -82,63 +75,6 @@ export function CTA() {
         </div>
       </div>
     </section>
-  );
-}
-function HeroScene({
-  assistantOpen,
-  onOpen,
-}: {
-  assistantOpen: boolean;
-  onOpen: (e: MouseEvent<HTMLButtonElement>) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [sceneHovered, setSceneHovered] = useState(false);
-  const [sceneFocused, setSceneFocused] = useState(false);
-  const [stage, setStage] = useState(0);
-  function move(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
-    const b = e.currentTarget.getBoundingClientRect();
-    ref.current?.style.setProperty("--rx", ((e.clientX - b.left) / b.width - 0.5) * 9 + "deg");
-    ref.current?.style.setProperty("--ry", ((e.clientY - b.top) / b.height - 0.5) * -7 + "deg");
-  }
-  return (
-    <div
-      ref={ref}
-      className="hero-scene hero-scene-studio"
-      onPointerMove={move}
-      onPointerEnter={() => setSceneHovered(true)}
-      onFocusCapture={() => setSceneFocused(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setSceneFocused(false);
-      }}
-      onPointerLeave={() => {
-        setSceneHovered(false);
-        ref.current?.style.setProperty("--rx", "0deg");
-        ref.current?.style.setProperty("--ry", "0deg");
-      }}
-    >
-      <div className="studio-stage-surface" aria-hidden="true" />
-      <div className="hero-scene-inner">
-        <BookPath
-          hovered={sceneHovered || sceneFocused || assistantOpen}
-          onStageChange={setStage}
-        />
-        <button
-          type="button"
-          className="hero-book-trigger"
-          aria-label="Apri l’assistente per il preventivo del tuo libro"
-          onClick={onOpen}
-        >
-          <Book phase={stage} />
-          <span className="studio-book-cue">
-            <MousePointer2 size={18} />
-            <span className="cue-desktop">Clicca sul libro per il preventivo</span>
-            <span className="cue-touch">Tocca il libro per il preventivo</span>
-          </span>
-        </button>
-      </div>
-    </div>
   );
 }
 export function PathCards() {
@@ -380,70 +316,6 @@ export function Team() {
 export function Testimonials() {
   return null;
 }
-function TrustDetails() {
-  return (
-    <section className="trust-section section">
-      <div className="container">
-        <div className="section-heading">
-          <div>
-            <Eyebrow>PRIMA DI INIZIARE</Eyebrow>
-            <h2>
-              La tua storia.
-              <br />
-              <em>Scelte sicure.</em>
-            </h2>
-          </div>
-          <p>
-            Le cose importanti si chiariscono prima:
-            <br />
-            cosa facciamo, quanto costa e chi decide.
-          </p>
-        </div>
-        <div className="trust-detail-grid">
-          <article>
-            <ShieldCheck />
-            <h3>Diritti e riservatezza spiegati</h3>
-            <p>
-              Condividere il testo non trasferisce a Proemios i tuoi diritti. Nei lavori di
-              scrittura, attribuzione e diritti sono concordati nel contratto.
-            </p>
-            <Link href="/termini" className="text-link">
-              Leggi le condizioni <ArrowRight size={16} />
-            </Link>
-            <Link href="/privacy" className="text-link">
-              Come trattiamo i dati →
-            </Link>
-          </article>
-          <article>
-            <CreditCard />
-            <h3>Costi chiari prima di iniziare</h3>
-            <p>
-              La prima stima è indicativa. Servizi inclusi, revisioni, costi esterni e maggiorazioni
-              sono esplicitati; il perimetro definitivo si concorda con il team.
-            </p>
-            <Link href="/preventivo" className="text-link">
-              Esplora il preventivo <ArrowRight size={16} />
-            </Link>
-            <Link href="/termini" className="text-link">
-              Inclusioni, revisioni e costi esterni →
-            </Link>
-          </article>
-          <article>
-            <CheckCircle2 />
-            <h3>Ogni fase passa dalla tua approvazione</h3>
-            <p>
-              Revisioni, copertina e file finali passano dal tuo confronto con il team. Trovi scelte
-              e consegne nel tuo spazio autore.
-            </p>
-            <Link href="/accedi" className="text-link">
-              Accedi all’area autore <ArrowRight size={16} />
-            </Link>
-          </article>
-        </div>
-      </div>
-    </section>
-  );
-}
 export function Orbit() {
   const [active, setActive] = useState(0);
   const stages = [
@@ -540,141 +412,5 @@ export function Agency() {
         </div>
       </div>
     </section>
-  );
-}
-export function HomePage() {
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [assistantMounted, setAssistantMounted] = useState(false);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  function openAssistant(e: MouseEvent<HTMLButtonElement>) {
-    opener.current = e.currentTarget;
-    setAssistantMounted(true);
-    setAssistantOpen(true);
-  }
-  return (
-    <Shell>
-      <section className="hero">
-        <div className="hero-grid container">
-          <div className="hero-copy">
-            <Eyebrow>DALL’IDEA AL LIBRO PUBBLICATO</Eyebrow>
-            <h1>
-              Dai forma
-              <br />
-              alla tua <em>storia.</em>
-            </h1>
-            <p>
-              Proemios riunisce editing, scrittura, produzione e pubblicazione in un unico percorso.
-              Un team editoriale, una piattaforma, tutto il tuo progetto sotto controllo.
-            </p>
-            <div className="hero-actions">
-              <button type="button" className="button" onClick={openAssistant}>
-                Calcola il preventivo <ArrowRight size={20} />
-              </button>
-              <Link href="/contatti?motivo=editor" className="button secondary">
-                Parla con un editor
-              </Link>
-            </div>
-            <ul className="trust">
-              <li>
-                <ShieldCheck />I diritti restano tuoi
-              </li>
-              <li>
-                <Check />
-                Costi e fasi chiari
-              </li>
-              <li>
-                <CreditCard />
-                Stima senza dati personali
-              </li>
-            </ul>
-          </div>
-          <HeroScene assistantOpen={assistantOpen} onOpen={openAssistant} />
-        </div>
-      </section>
-      {assistantMounted && (
-        <QuoteAssistant
-          open={assistantOpen}
-          onOpenChange={setAssistantOpen}
-          returnFocusRef={opener}
-        />
-      )}
-      <noscript>
-        <a href="/preventivo">Calcola il preventivo completo</a>
-      </noscript>
-      <EntryPoints />
-      <BeforeAfter />
-      <PricingGuide />
-      <section className="section workflow-section">
-        <div className="container">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>COME FUNZIONA</Eyebrow>
-              <h2>
-                Dall’idea al libro.
-                <br />
-                Un percorso <em>chiaro.</em>
-              </h2>
-            </div>
-            <Link href="/come-funziona" className="text-link">
-              Tutte le fasi, senza sorprese <ArrowRight size={18} />
-            </Link>
-          </div>
-          <Timeline />
-        </div>
-      </section>
-      <Team />
-      <TrustDetails />
-      <Platform />
-      <section className="section">
-        <div className="container">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>IL LAVORO EDITORIALE</Eyebrow>
-              <h2>
-                Tutto ciò che serve
-                <br />a un libro <em>fatto bene.</em>
-              </h2>
-            </div>
-            <Link href="/servizi" className="text-link">
-              Esplora tutti i servizi <ArrowRight size={18} />
-            </Link>
-          </div>
-          <ServicesGrid />
-        </div>
-      </section>
-      <section className="section paths-section" id="da-dove-parti">
-        <div className="container">
-          <div className="section-heading">
-            <div>
-              <Eyebrow>APPROFONDIMENTI</Eyebrow>
-              <h2>
-                Ogni libro parte
-                <br />
-                da un punto <em>diverso.</em>
-              </h2>
-            </div>
-            <p>
-              Cinque percorsi raccontati per esteso.
-              <br />
-              Partiamo da dove sei, insieme.
-            </p>
-          </div>
-          <PathCards />
-        </div>
-      </section>
-      <section className="partner-strip container">
-        <div>
-          <Eyebrow>PER AGENZIE E PUBLISHER</Eyebrow>
-          <h2>Il tuo brand. La nostra cura editoriale.</h2>
-          <p>Un percorso white-label per accompagnare i progetti dei tuoi clienti.</p>
-        </div>
-        <Link href="/per-agenzie" className="button secondary">
-          Parliamo di collaborazione <ArrowRight size={18} />
-        </Link>
-      </section>
-      <Faq />
-      <CTA />
-      <MobileCta hidden={assistantOpen} />
-    </Shell>
   );
 }

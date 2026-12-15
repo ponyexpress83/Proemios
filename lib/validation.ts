@@ -145,8 +145,27 @@ export const contattoSchema = z.object({
     .string()
     .min(10, "Scrivi qualche riga in più: bastano due frasi sul progetto.")
     .max(4000),
-  /** «assistenza»: cliente con un progetto in corso, va all'area operativa. */
-  motivo: z.enum(["assistenza"]).optional(),
+  /**
+   * «assistenza»: cliente con un progetto in corso, va all'area operativa.
+   * «consulenza»: richiesta di un incontro (tipo in `consulenza`), va al commerciale.
+   * «report-analisi»: chi ha usato l'analisi gratuita chiede il report via email.
+   */
+  motivo: z.enum(["assistenza", "consulenza", "report-analisi"]).optional(),
+  consulenza: z.enum(["conoscitivo", "editoriale", "manoscritto"]).optional(),
+  /** Solo numeri calcolati nel browser: il testo dell'estratto non viene mai inviato. */
+  statistiche: z
+    .object({
+      parole: z.number().int().min(0).max(10_000_000),
+      frasi: z.number().int().min(0).max(10_000_000),
+      parolePerFrase: z.number().min(0).max(10_000),
+      gulpease: z.number().min(0).max(100),
+      varietaLessicale: z.number().min(0).max(100),
+      avverbiMentePerMille: z.number().min(0).max(1000),
+      quotaDialogo: z.number().min(0).max(100),
+      quotaFrasiLunghe: z.number().min(0).max(100),
+    })
+    .strict()
+    .optional(),
   consensoPrivacy: consensoSchema,
   consensoMarketing: z.boolean().default(false),
   marketingWhatsapp: z.boolean().default(false),

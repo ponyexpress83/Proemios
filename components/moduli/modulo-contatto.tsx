@@ -7,6 +7,7 @@ import { Campo, Input, AreaTesto } from "@/components/ui/campi";
 import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "./scelte-contatto";
 import { Filetto } from "@/components/ui/primitivi";
 import { UI } from "@/config/copy";
+import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
 
 type Stato = "compilazione" | "invio" | "inviato" | "errore";
 
@@ -14,11 +15,20 @@ export function ModuloContatto({
   motivo,
   quote,
   demoMode = false,
+  consulenze,
+  tipoConsulenza,
 }: {
   motivo?: string;
   quote?: string;
   demoMode?: boolean;
+  /** Con motivo «consulenza»: le voci attive del catalogo approvato (o della proposta predefinita). */
+  consulenze?: ConsultationCatalog;
+  tipoConsulenza?: ConsultationKind;
 }) {
+  const voci = consulenze?.items.filter((i) => i.active) ?? [];
+  const [tipo, setTipo] = useState<ConsultationKind | undefined>(
+    motivo === "consulenza" ? (voci.find((v) => v.key === tipoConsulenza)?.key ?? voci[0]?.key) : undefined,
+  );
   const [stato, setStato] = useState<Stato>("compilazione");
   const [errore, setErrore] = useState("");
   const [demoResponse, setDemoResponse] = useState(demoMode);
@@ -42,6 +52,7 @@ export function ModuloContatto({
           email: String(fd.get("email") ?? ""),
           telefono: String(fd.get("telefono") ?? ""),
           ...(motivo === "assistenza" ? { motivo: "assistenza" } : {}),
+          ...(motivo === "consulenza" && tipo ? { motivo: "consulenza", consulenza: tipo } : {}),
           messaggio: `${motivo === "editor" ? "Richiesta: confronto con un editor.\n" : motivo === "assistenza" ? "Richiesta di assistenza su un progetto in corso.\n" : ""}${quote ? `Riferimento preventivo: ${quote}.\n` : ""}${String(fd.get("messaggio") ?? "")}`,
           ...scelteDaInviare(scelte, telefono.trim().length > 0),
           sito: String(fd.get("sito") ?? ""),
@@ -89,6 +100,21 @@ export function ModuloContatto({
         </Campo>
       </div>
 
+      {motivo === "consulenza" && voci.length > 0 && (
+        <fieldset className="consult-choice">
+          <legend className="font-ui text-inchiostro text-sm font-medium">Che incontro ti serve?</legend>
+          {voci.map((v) => (
+            <label key={v.key} className={"consult-option" + (tipo === v.key ? " is-selected" : "")}>
+              <input type="radio" name="consulenza" value={v.key} checked={tipo === v.key} onChange={() => setTipo(v.key)} />
+              <span>
+                <strong>{v.title}</strong>
+                <small>{v.who}{v.duration ? ` · ${v.duration}` : ""} · {consultationPriceLabel(v, consulenze!)}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
       <Campo id="ct-tel" label="Telefono" hint="Facoltativo">
         {(p) => <Input {...p} name="telefono" type="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />}
       </Campo>
@@ -107,7 +133,7 @@ export function ModuloContatto({
             minLength={10}
             rows={5}
             defaultValue={
-              motivo === "editor" ? "Vorrei parlare con un editor del mio progetto." : ""
+              motivo === "editor" ? "Vorrei parlare con un editor del mio progetto." : motivo === "consulenza" ? "Vorrei un incontro per parlare del mio libro." : ""
             }
           />
         )}
@@ -129,7 +155,7 @@ export function ModuloContatto({
       )}
 
       <Bottone type="submit" misura="grande" disabled={stato === "invio"}>
-        {stato === "invio" ? UI.caricamento : "Invia il messaggio"}
+        {stato === "invio" ? UI.caricamento : motivo === "consulenza" ? "Richiedi la consulenza" : "Invia il messaggio"}
       </Bottone>
     </form>
   );
