@@ -1,6 +1,6 @@
 # Redesign della homepage (dicembre 2026)
 
-Stato: **scritto nel codice · verificato in test e in un browser locale**. La pubblicazione sull'anteprima Vercel e il controllo L sono registrati in fondo; la produzione non è stata toccata.
+Stato: **scritto nel codice · verificato in test · verificato sull'anteprima Vercel del branch** (15/12/2026). La produzione non è stata toccata.
 
 ## Cosa cambia
 
@@ -65,7 +65,7 @@ Numero confermato dal titolare il 15/12/2026 (+39 320 536 1486), salvato in `con
 | I preventivatore salva con i prezzi del motore | `tests/home-leads.integration.test.ts` | superato |
 | J richiesta salvata con evento `lead.created` | idem (HubSpot simulato: l'evento è quello che la sincronizzazione legge) | superato in test; HubSpot reale non verificato |
 | K consensi e preferenze rispettati (revoca → invio promozionale bloccato) | idem | superato |
-| L il deployment pubblicato contiene le modifiche | `node scripts/verify-deploy.mjs <url> --preview` | vedi sotto |
+| L il deployment pubblicato contiene le modifiche | `VERCEL_SHARE_TOKEN=… node scripts/verify-deploy.mjs <url> --preview` + browser | superato il 15/12/2026 su `dpl_2JAouoN67j46rjjLofaoz1sg3pb3` (commit `e304c96`), alias del branch: 14/14 controlli, 13/13 prove dei pulsanti, nessun overflow a 390/768/1440 |
 
 ## Problemi trovati e non risolti qui
 
