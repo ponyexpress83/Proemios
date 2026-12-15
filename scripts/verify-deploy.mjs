@@ -7,6 +7,8 @@
  * lo serve Vercel (nessun JavaScript eseguito) e controlla i criteri A–H.
  * Con --preview controlla anche che l'anteprima non sia indicizzabile.
  * Non invia moduli e non crea contatti.
+ * Anteprima protetta: passare il token di un link di condivisione Vercel in
+ * VERCEL_SHARE_TOKEN (mai nel repository); lo script ottiene il cookie e lo riusa.
  */
 const [base, ...flags] = process.argv.slice(2);
 if (!base) {
@@ -14,8 +16,15 @@ if (!base) {
   process.exit(2);
 }
 const preview = flags.includes("--preview");
+let cookie = "";
+if (process.env.VERCEL_SHARE_TOKEN) {
+  const share = new URL("/", base);
+  share.searchParams.set("_vercel_share", process.env.VERCEL_SHARE_TOKEN);
+  const res = await fetch(share, { redirect: "manual" });
+  cookie = (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+}
 const get = async (path) => {
-  const res = await fetch(new URL(path, base), { redirect: "follow", headers: { "user-agent": "proemios-verify-deploy" } });
+  const res = await fetch(new URL(path, base), { redirect: "follow", headers: { "user-agent": "proemios-verify-deploy", ...(cookie ? { cookie } : {}) } });
   return { status: res.status, html: await res.text(), robots: res.headers.get("x-robots-tag") };
 };
 const home = await get("/");
@@ -32,6 +41,9 @@ const checks = [
   ["G · sezione Calamo", home.html.includes('id="analisi-gratuita"')],
   ["H · sezione consulenze", home.html.includes('id="consulenze"') && home.html.includes("motivo=consulenza")],
   ["H · pagina di richiesta consulenza", consult.status === 200 && consult.html.includes("Che incontro ti serve?")],
+  ["canonical su proemios.io", /<link rel="canonical" href="https:\/\/proemios\.io"/.test(home.html)],
+  ["WhatsApp con il numero confermato", home.html.includes("https://wa.me/393205361486")],
+  ["WhatsApp assente sul modulo di contatto", !consult.html.includes("wa.me/")],
 ];
 if (preview) checks.push(["anteprima non indicizzabile", /<meta name="robots" content="noindex/.test(home.html) || /noindex/.test(home.robots ?? "")]);
 let failed = 0;
