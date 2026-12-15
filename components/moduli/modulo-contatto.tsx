@@ -2,10 +2,9 @@
 import { readSessionAttribution } from "@/lib/attribution-client";
 
 import { useState } from "react";
-import Link from "next/link";
-import type { Route } from "next";
 import { Bottone } from "@/components/ui/bottone";
-import { Campo, Input, AreaTesto, Consenso } from "@/components/ui/campi";
+import { Campo, Input, AreaTesto } from "@/components/ui/campi";
+import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "./scelte-contatto";
 import { Filetto } from "@/components/ui/primitivi";
 import { UI } from "@/config/copy";
 
@@ -22,16 +21,12 @@ export function ModuloContatto({
 }) {
   const [stato, setStato] = useState<Stato>("compilazione");
   const [errore, setErrore] = useState("");
-  const [consenso, setConsenso] = useState(false);
   const [demoResponse, setDemoResponse] = useState(demoMode);
-  const [marketing, setMarketing] = useState(false);
+  const [scelte, setScelte] = useState<SceltaContatto>(sceltaIniziale);
+  const [telefono, setTelefono] = useState("");
 
   async function invia(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!consenso) {
-      setErrore(UI.consensoRichiesto);
-      return;
-    }
     setStato("invio");
     setErrore("");
 
@@ -48,8 +43,7 @@ export function ModuloContatto({
           telefono: String(fd.get("telefono") ?? ""),
           ...(motivo === "assistenza" ? { motivo: "assistenza" } : {}),
           messaggio: `${motivo === "editor" ? "Richiesta: confronto con un editor.\n" : motivo === "assistenza" ? "Richiesta di assistenza su un progetto in corso.\n" : ""}${quote ? `Riferimento preventivo: ${quote}.\n` : ""}${String(fd.get("messaggio") ?? "")}`,
-          consensoPrivacy: consenso,
-          consensoMarketing: marketing,
+          ...scelteDaInviare(scelte, telefono.trim().length > 0),
           sito: String(fd.get("sito") ?? ""),
         }),
       });
@@ -58,6 +52,8 @@ export function ModuloContatto({
       setDemoResponse(dati.demo === true);
       setStato("inviato");
       form.reset();
+      setScelte(sceltaIniziale);
+      setTelefono("");
     } catch (err) {
       setStato("errore");
       setErrore(err instanceof Error ? err.message : UI.erroreGenerico);
@@ -94,7 +90,7 @@ export function ModuloContatto({
       </div>
 
       <Campo id="ct-tel" label="Telefono" hint="Facoltativo">
-        {(p) => <Input {...p} name="telefono" type="tel" autoComplete="tel" />}
+        {(p) => <Input {...p} name="telefono" type="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />}
       </Campo>
 
       <Campo
@@ -124,23 +120,7 @@ export function ModuloContatto({
 
       <Filetto />
 
-      <div className="space-y-3">
-        <Consenso id="ct-privacy" name="consensoPrivacy" checked={consenso} onChange={setConsenso}>
-          Ho letto la{" "}
-          <Link href={"/privacy" as Route} className="hover:text-alloro underline">
-            privacy policy
-          </Link>{" "}
-          e acconsento al trattamento dei dati per essere ricontattato. *
-        </Consenso>
-        <Consenso
-          id="ct-marketing"
-          name="consensoMarketing"
-          checked={marketing}
-          onChange={setMarketing}
-        >
-          Mandatemi anche le guide sull&rsquo;autopubblicazione. Facoltativo.
-        </Consenso>
-      </div>
+      <ScelteContatto id="ct" valore={scelte} onChange={setScelte} haTelefono={telefono.trim().length > 0} />
 
       {errore && (
         <p className="text-esito-critico text-sm" role="alert">

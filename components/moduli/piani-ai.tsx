@@ -4,7 +4,7 @@ import type { Route } from "next";
 import { useState } from "react";
 import Link from "next/link";
 import { Bottone } from "@/components/ui/bottone";
-import { Campo, Input, Consenso } from "@/components/ui/campi";
+import { Campo, Input } from "@/components/ui/campi";
 import { Filetto, Scheda, Etichetta, cx } from "@/components/ui/primitivi";
 import {
   AI_PLANS,
@@ -30,14 +30,9 @@ export function PianiAi() {
   const [pianoScelto, setPianoScelto] = useState<string | null>(null);
   const [stato, setStato] = useState<Stato>("idle");
   const [errore, setErrore] = useState("");
-  const [consenso, setConsenso] = useState(false);
 
   async function iscrivi(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!consenso) {
-      setErrore(UI.consensoRichiesto);
-      return;
-    }
     setStato("invio");
     setErrore("");
     const fd = new FormData(e.currentTarget);
@@ -49,7 +44,6 @@ export function PianiAi() {
           email: String(fd.get("email") ?? ""),
           piano: pianoScelto ?? "pro",
           periodo,
-          consensoPrivacy: consenso,
           sito: String(fd.get("sito") ?? ""),
         }),
       });
@@ -195,19 +189,10 @@ export function PianiAi() {
                 <input id="wl-sito" name="sito" tabIndex={-1} autoComplete="off" />
               </div>
 
-              <Consenso
-                id="wl-consenso"
-                name="consensoPrivacy"
-                checked={consenso}
-                onChange={setConsenso}
-                tono="notte"
-              >
-                Acconsento al trattamento dei dati per essere avvisato all&rsquo;apertura (
-                <Link href={"/privacy" as Route} className="hover:text-ottone underline">
-                  privacy
-                </Link>
-                ).
-              </Consenso>
+              <p className="text-sm leading-relaxed text-carta/75">
+        {"Usiamo l’email solo per avvisarti dell’apertura di questo servizio: niente newsletter, niente abbonamento."}{" "}
+        <Link href={"/privacy" as Route} className="underline">Informativa privacy</Link>.
+      </p>
 
               {errore && (
                 <p className="text-ottone text-sm" role="alert">

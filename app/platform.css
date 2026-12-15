@@ -739,3 +739,10 @@
 .seller-indicator { font: inherit; text-align: left; cursor: pointer; color: inherit; }
 .seller-indicator:hover, .seller-indicator-on { border-color: var(--studio-night); background: #f3f1ea; }
 .seller-indicator:focus-visible { outline: 3px solid #8fb79c; outline-offset: 2px; }
+
+/* Permessi di contatto nella home del venditore: colore e testo, mai solo colore. */
+.consent-badge { display: inline-block; margin-right: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid currentColor; }
+.consent-ok { color: #1f6b3a; }
+.consent-request { color: #3b4a6b; }
+.consent-revoked { color: #8a5a00; }
+.consent-stop { color: #a32020; }

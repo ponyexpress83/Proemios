@@ -5,6 +5,7 @@
  * dominio o servizio è scritto nel codice del nucleo: tutto passa da qui.
  */
 import { and, desc, eq, sql } from "drizzle-orm";
+import { defaultRetentionRules, retentionRulesSchema } from "@/lib/retention-rules";
 import { defaultLeadScoreRules, leadScoreRulesSchema } from "@/lib/crm-core/lead-score";
 import { defaultServiceCatalog, serviceCatalogSchema } from "@/lib/service-catalog";
 import { z } from "zod";
@@ -52,6 +53,7 @@ const SCHEMAS = {
   "seller-rules": sellerRulesSchema,
   "lead-score-rules": leadScoreRulesSchema,
   "service-catalog": serviceCatalogSchema,
+  "retention-rules": retentionRulesSchema,
 } as const;
 type Key = keyof typeof SCHEMAS;
 const DEFAULTS: Record<Key, unknown> = {
@@ -68,6 +70,7 @@ const DEFAULTS: Record<Key, unknown> = {
   "seller-rules": defaultSellerRules,
   "lead-score-rules": defaultLeadScoreRules,
   "service-catalog": defaultServiceCatalog,
+  "retention-rules": defaultRetentionRules,
 };
 
 /** Differenze leggibili tra due valori (percorso → prima/dopo), senza i campi di approvazione. */
@@ -105,6 +108,7 @@ const EFFECTS: Record<Key, string> = {
   "revision-rules": "Vale per le richieste di revisione inviate da ora in poi; i cicli già registrati mantengono il loro tipo.",
   "seller-rules": "Cambia solo come vengono raggruppate le trattative nella home dei venditori: nessun record viene modificato.",
   "lead-score-rules": "Vale per le richieste nuove e per i ricalcoli da ora in poi (preventivo accettato, pagamento avviato). I punteggi già salvati restano com'erano, con la regola che li ha prodotti.",
+  "retention-rules": "Dal prossimo lavoro giornaliero le richieste non convertite oltre il periodo indicato vengono anonimizzate in modo definitivo. Contratti, pagamenti e prove di revoca restano. Con «enabled» falso non si cancella nulla.",
   "service-catalog": "Vale per i preventivi calcolati da ora in poi. Quelli già salvati conservano i servizi e i prezzi del momento in cui sono stati richiesti; proposte, contratti e pagamenti non cambiano.",
 };
 /** Controlli che impediscono di togliere ciò che i record esistenti usano: si archivia, non si elimina. */

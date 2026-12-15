@@ -77,7 +77,12 @@ export const quoteDetailsSchema = z.object({
   processing: z.enum(["no_preference", "human_only", "ai_assisted"]).default("no_preference"),
   editingLevel: z.enum(["standard", "approfondito"]).optional(),
   lengthUnit: z.enum(["parole", "cartelle", "battute", "pagine"]).default("parole"),
+  /** Facoltativi, indicati dalla persona: orientano la proposta, non cambiano il prezzo calcolato. */
+  budget: z.enum(["fino-500", "500-1500", "1500-3000", "oltre-3000", "da-definire"]).optional(),
+  timing: z.enum(["subito", "entro-3-mesi", "entro-6-mesi", "senza-fretta"]).optional(),
 }).strict();
+export const BUDGET_LABELS = { "fino-500": "fino a 500 €", "500-1500": "500–1.500 €", "1500-3000": "1.500–3.000 €", "oltre-3000": "oltre 3.000 €", "da-definire": "da definire" } as const;
+export const TIMING_LABELS = { subito: "il prima possibile", "entro-3-mesi": "entro 3 mesi", "entro-6-mesi": "entro 6 mesi", "senza-fretta": "senza fretta" } as const;
 export type QuoteDetails = z.infer<typeof quoteDetailsSchema>;
 
 /** Converte in parole la lunghezza indicata in un'altra unità: una cartella vale 300 parole, come una pagina. */

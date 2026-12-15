@@ -3,13 +3,12 @@ import { readSessionAttribution, sessionVisitorKey } from "@/lib/attribution-cli
 import { trackEvent, type ConversionEvent } from "@/lib/analytics";
 
 import { contattoPreventivoSchema } from "@/lib/validation";
-import type { Route } from "next";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { Bottone } from "@/components/ui/bottone";
-import { Campo, Input, AreaTesto, Consenso } from "@/components/ui/campi";
+import { Campo, Input, AreaTesto } from "@/components/ui/campi";
 import { Filetto, cx } from "@/components/ui/primitivi";
 import { RisultatoPreventivo } from "./risultato";
+import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "@/components/moduli/scelte-contatto";
 import { Costi } from "./costi";
 import { VoiceBrief } from "./voice-brief";
 import { TIPI_PROGETTO, STATI_TESTO, QUANTITA_MATERIALE, PRESET_PAROLE, SERVIZI, TEMPI } from "./opzioni";
@@ -24,7 +23,7 @@ import { describeLength, estimateFromWords, measureText, type TextLength } from 
 import type { MaterialAmount } from "@/config/pricing";
 import { UI } from "@/config/copy";
 import { euro, numero } from "@/lib/format";
-import { buildRequestDetails, defaultServiceCatalog, euroCents, vatLabel, withVat, wordsFrom, wordsTo, EDITING_LEVELS, EXTRA_CATEGORIES, GENRES, LENGTH_UNITS, PROCESSING, type ExtraCategory, type ExtraItem, type LengthUnit, type QuoteDetails, type QuoteRequestDetails, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
+import { buildRequestDetails, defaultServiceCatalog, euroCents, vatLabel, withVat, wordsFrom, wordsTo, EDITING_LEVELS, EXTRA_CATEGORIES, GENRES, BUDGET_LABELS, TIMING_LABELS, LENGTH_UNITS, PROCESSING, type ExtraCategory, type ExtraItem, type LengthUnit, type QuoteDetails, type QuoteRequestDetails, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
 
 interface Stato {
   tipo: ProjectType | null;
@@ -42,10 +41,10 @@ interface Stato {
   nome: string;
   email: string;
   telefono: string;
-  ricontatto: boolean;
   note: string;
-  consensoPrivacy: boolean;
-  consensoMarketing: boolean;
+  budget: "" | NonNullable<QuoteDetails["budget"]>;
+  tempiProgetto: "" | NonNullable<QuoteDetails["timing"]>;
+  contatti: SceltaContatto;
 }
 type Question = "tipo" | "testo" | "dimensione" | "servizi" | "tempi" | "extra";
 const QUESTIONS: Question[] = ["tipo", "testo", "dimensione", "servizi", "tempi", "extra"];
@@ -130,10 +129,10 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
     nome: "",
     email: "",
     telefono: "",
-    ricontatto: false,
     note: precompilato?.contesto ?? "",
-    consensoPrivacy: false,
-    consensoMarketing: false,
+    budget: "",
+    tempiProgetto: "",
+    contatti: sceltaIniziale,
   });
   function agg<K extends keyof Stato>(k: K, v: Stato[K]) {
     setS((prec) => ({ ...prec, [k]: v }));
@@ -158,7 +157,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
   }, [pricingInput]);
   const pathKind = pricingInput ? purchasePath(pricingInput) : null;
   const editingAsked = s.servizi.includes("editing") || (!s.soloServizio && manuscript && s.statoTesto !== "finito-revisionato");
-  const scelte: QuoteDetails = useMemo(() => ({ extras: s.extras, processing: s.lavorazione, lengthUnit: s.unita, ...(s.genere ? { genre: s.genere } : {}), ...(s.livelloEditing && editingAsked ? { editingLevel: s.livelloEditing } : {}) }), [s.extras, s.lavorazione, s.unita, s.genere, s.livelloEditing, editingAsked]);
+  const scelte: QuoteDetails = useMemo(() => ({ extras: s.extras, processing: s.lavorazione, lengthUnit: s.unita, ...(s.genere ? { genre: s.genere } : {}), ...(s.livelloEditing && editingAsked ? { editingLevel: s.livelloEditing } : {}), ...(s.budget ? { budget: s.budget } : {}), ...(s.tempiProgetto ? { timing: s.tempiProgetto } : {}) }), [s.extras, s.lavorazione, s.unita, s.genere, s.livelloEditing, editingAsked, s.budget, s.tempiProgetto]);
   // Riepilogo dei costi: stessa funzione pura che usa il server quando salva il preventivo.
   const dettagli: QuoteRequestDetails | null = useMemo(() => {
     const consigliato = anteprima?.packages.find((p) => p.recommended);
@@ -235,9 +234,9 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
       const errors: Record<string, string> = {};
       for (const issue of validation.error.issues) errors[String(issue.path[0])] = issue.message;
       setFieldErrors(errors);
-      setErrore("Controlla i campi evidenziati: nome, email e consenso privacy sono necessari.");
+      setErrore("Controlla i campi evidenziati: servono nome ed email.");
       const first = validation.error.issues[0]?.path[0];
-      document.getElementById(first === "nome" ? "pv-nome" : first === "email" ? "pv-email" : "pv-privacy")?.focus();
+      document.getElementById(first === "nome" ? "pv-nome" : first === "email" ? "pv-email" : "pv-tel")?.focus();
       return;
     }
     setFieldErrors({});
@@ -254,7 +253,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
           ...(ref && /^[a-z0-9]{16}$/.test(ref) ? { ref } : {}),
           input: pricingInput,
           dettagli: scelte,
-          contatto: { nome: s.nome, email: s.email, telefono: s.telefono, note: s.note, consensoPrivacy: s.consensoPrivacy, consensoMarketing: s.consensoMarketing, ricontatto: s.ricontatto && Boolean(s.telefono.trim()) },
+          contatto: { nome: s.nome, email: s.email, telefono: s.telefono, note: s.note, ...scelteDaInviare(s.contatti, Boolean(s.telefono.trim())) },
           ...(readSessionAttribution() ? { attribution: readSessionAttribution() } : {}),
         }),
       });
@@ -347,20 +346,21 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
           )}
           <Filetto className="my-8" tono="carta" />
           <h3 className="font-display text-inchiostro text-xl">Salva la proposta e continua</h3>
-          <p className="glossa text-stampa mt-1 mb-5">Ti scriviamo per ritrovarla quando vuoi. Il telefono è facoltativo: ti chiamiamo solo se lo chiedi.</p>
+          <p className="glossa text-stampa mt-1 mb-5">Ti scriviamo per ritrovarla quando vuoi. Il telefono è facoltativo: ti chiamiamo o scriviamo su WhatsApp solo se lo scegli tu.</p>
           <div className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <Campo id="pv-nome" label="Nome" obbligatorio errore={fieldErrors.nome}>{(p) => <Input {...p} tono="carta" value={s.nome} onChange={(e) => agg("nome", e.target.value)} autoComplete="name" />}</Campo>
               <Campo id="pv-email" label="Email" obbligatorio errore={fieldErrors.email}>{(p) => <Input {...p} tono="carta" type="email" value={s.email} onChange={(e) => agg("email", e.target.value)} autoComplete="email" />}</Campo>
             </div>
             <Campo id="pv-tel" label="Telefono" hint="Facoltativo" errore={fieldErrors.telefono}>{(p) => <Input {...p} tono="carta" type="tel" value={s.telefono} onChange={(e) => agg("telefono", e.target.value)} autoComplete="tel" />}</Campo>
-            <Consenso id="pv-ricontatto" name="ricontatto" checked={s.ricontatto} onChange={(v) => agg("ricontatto", v)} tono="carta">Vorrei essere ricontattato al telefono dal team.</Consenso>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Campo id="pv-budget" label="Budget indicativo" hint="Facoltativo: non cambia il prezzo calcolato">{(p) => <select {...p} className="campo-select w-full rounded-md border border-filetto-forte bg-transparent px-3 py-2.5" value={s.budget} onChange={(e) => agg("budget", e.target.value as Stato["budget"])}><option value="">Preferisco non dirlo</option>{Object.entries(BUDGET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Campo>
+              <Campo id="pv-tempi-progetto" label="Quando vorresti partire" hint="Facoltativo">{(p) => <select {...p} className="campo-select w-full rounded-md border border-filetto-forte bg-transparent px-3 py-2.5" value={s.tempiProgetto} onChange={(e) => agg("tempiProgetto", e.target.value as Stato["tempiProgetto"])}><option value="">Non so ancora</option>{Object.entries(TIMING_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Campo>
+            </div>
             <Campo id="pv-note" label="Qualcosa che dovremmo sapere" hint="Facoltativo">{(p) => <AreaTesto {...p} tono="carta" rows={3} value={s.note} onChange={(e) => agg("note", e.target.value)} />}</Campo>
             <div className="hidden" aria-hidden="true"><label htmlFor="pv-sito">Non compilare</label><input id="pv-sito" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} /></div>
             <Filetto tono="carta" />
-            <Consenso id="pv-privacy" name="consensoPrivacy" checked={s.consensoPrivacy} onChange={(v) => agg("consensoPrivacy", v)} tono="carta">Ho letto la <Link href={"/privacy" as Route} className="hover:text-ottone underline">privacy policy</Link> e acconsento al trattamento dei dati per ricevere il preventivo. *</Consenso>
-            {fieldErrors.consensoPrivacy && <p className="field-error" role="alert">{fieldErrors.consensoPrivacy}</p>}
-            <Consenso id="pv-marketing" name="consensoMarketing" checked={s.consensoMarketing} onChange={(v) => agg("consensoMarketing", v)} tono="carta">Voglio ricevere anche le guide sull&rsquo;autopubblicazione. Facoltativo, niente spam.</Consenso>
+            <ScelteContatto id="pv" valore={s.contatti} onChange={(v) => agg("contatti", v)} haTelefono={Boolean(s.telefono.trim())} />
             {errore && <p className="text-ottone text-sm" role="alert">{errore}</p>}
           </div>
           <div className="border-filetto mt-10 flex items-center justify-between border-t pt-6">

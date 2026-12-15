@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { CONSENT_TEXTS } from "@/config/consent-texts";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowRight, Check, Clock3, CreditCard, FileText, ShieldCheck, UserRound } from "lucide-react";
@@ -165,7 +166,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
           <label className="author-terms"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} required /> Ho letto e accetto le <Link href="/termini" target="_blank" rel="noopener">condizioni generali di contratto e di pagamento</Link> (versione {detail.terms.version}).</label>
           <label className="author-terms"><input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} required /> Ho verificato la scheda d’ordine: servizio, quantità, importi, tempi e condizioni di avvio sono corretti.</label>
           <label className="author-terms"><input type="checkbox" checked={earlyStart} onChange={(e) => setEarlyStart(e.target.checked)} /> Facoltativo: chiedo che la lavorazione inizi subito, anche durante i 14 giorni di recesso. So che in caso di recesso pagherò il lavoro già svolto e che, a servizio completato, il recesso non sarà più esercitabile.</label>
-          <label className="author-terms"><input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /> Facoltativo: voglio ricevere guide e comunicazioni informative di Proemios. Posso revocare quando voglio; non incide sul contratto.</label>
+          <label className="author-terms"><input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /> {CONSENT_TEXTS.marketingEmail} Non incide sul contratto.</label>
           <div className="author-approval">
             <button className="author-cta" disabled={busy || !terms || !sheet}>{payments.checkoutAvailable ? `Ordine con obbligo di pagare: ${cents(pkg.depositMoney.grossCents)} ora` : "Ordine con obbligo di pagare"} <ArrowRight size={16} /></button>
             <small>{payments.checkoutAvailable ? "Pagamento sulla pagina sicura di Stripe con i metodi disponibili. La conferma arriva da Stripe, non dal ritorno a questa pagina." : "Il pagamento online non è ancora attivo: dopo l’accettazione il team ti indica come procedere."}</small>

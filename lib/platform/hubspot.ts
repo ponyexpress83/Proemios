@@ -66,6 +66,15 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
     { name: "proemios_utm_campaign", label: "Proemios: campagna (utm_campaign)" },
     { name: "proemios_landing", label: "Proemios: pagina di arrivo" },
     { name: "proemios_consenso_marketing", label: "Proemios: consenso alle comunicazioni facoltative" },
+    // Stato dei permessi calcolato da Proemios (fonte di verità): HubSpot non lo usa per iscrivere nessuno.
+    { name: "proemios_stato_consensi", label: "Proemios: stato dei permessi di contatto" },
+    { name: "proemios_marketing_email", label: "Proemios: promozioni via email" },
+    { name: "proemios_marketing_whatsapp", label: "Proemios: promozioni su WhatsApp" },
+    { name: "proemios_ricontatto_telefono", label: "Proemios: ricontatto telefonico sulla richiesta" },
+    { name: "proemios_opposizione", label: "Proemios: opposizione alle promozioni" },
+    { name: "proemios_non_contattare", label: "Proemios: non contattare" },
+    { name: "proemios_canale_preferito", label: "Proemios: canale preferito per la risposta" },
+    { name: "proemios_consensi_aggiornati", label: "Proemios: ultimo cambio dei permessi" },
   ],
   deals: [
     { name: "proemios_deal_id", label: "Proemios: trattativa (id)" },
@@ -90,6 +99,9 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
     { name: "proemios_genere", label: "Proemios: genere del libro" },
     { name: "proemios_lavorazione", label: "Proemios: lavorazione richiesta (con o senza AI)" },
     { name: "proemios_percorso", label: "Proemios: percorso commerciale" },
+    { name: "proemios_budget", label: "Proemios: budget indicato dal cliente" },
+    { name: "proemios_tempi_partenza", label: "Proemios: quando vorrebbe partire" },
+    { name: "proemios_motivo_mancato_acquisto", label: "Proemios: motivo indicato dal cliente" },
   ],
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MotivoFeedback } from "./motivo-feedback";
 import Link from "next/link";
 import type { Route } from "next";
 import { BottoneLink } from "@/components/ui/bottone";
@@ -70,6 +71,8 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
       </div>
 
       {dettagli && consigliato && <Costi dettagli={dettagli} consigliato={consigliato} />}
+
+      <MotivoFeedback quoteId={quoteId} demo={demo} />
 
       <p className="prosa mt-6">
         Abbiamo registrato la richiesta e ti abbiamo scritto. Crea l’account con lo stesso indirizzo email: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}

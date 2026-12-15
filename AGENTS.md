@@ -25,6 +25,9 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | Brevo (predisposto) | `lib/platform/brevo.ts`, `app/api/webhooks/brevo/route.ts` |
 | Lunghezza del testo: parole, battute, cartelle editoriali da 1.800 battute, pagine | `lib/length.ts`, `lib/word-count.ts` |
 | Servizi aggiuntivi del preventivo: catalogo versionato `service-catalog`, calcolo puro di extra, IVA e percorso (con o senza videocall), dettagli salvati sul preventivo | `lib/service-catalog.ts`, `lib/platform/public-forms.ts` (`publicQuote`, `publicQuoteSettings`), `components/preventivo/*`, migrazione `drizzle/0016_quote_request_details.sql`, `docs/MVP_COMMERCIALE.md` |
+| Consensi e preferenze di contatto: registro per finalità e canale, stato per persona, blocco delle promozioni, pagina preferenze, testi versionati | `lib/platform/consent.ts`, `lib/platform/preferences.ts`, `config/consent-texts.ts`, `components/moduli/scelte-contatto.tsx`, `app/preferenze`, migrazione `drizzle/0017_consent_records.sql`, `docs/CONSENT_MANAGEMENT.md` |
+| Conservazione e cancellazione dei dati dei contatti (regola `retention-rules`, spenta finché non approvata) | `lib/platform/retention.ts`, `lib/retention-rules.ts`, `docs/DATA_RETENTION_POLICY.md` |
+| Motivo del mancato acquisto indicato dal cliente | `publicQuoteFeedback` in `lib/platform/public-forms.ts`, `components/preventivo/motivo-feedback.tsx`, `docs/SALES_RECOVERY_WORKFLOW.md` |
 | Statistiche gratuite dell'estratto, calcolate nel browser | `lib/local-stats.ts`, `components/analisi/statistiche-locali.tsx` |
 | Punteggio dei contatti: motore puro, regola versionata `lead-score-rules`, salvataggio con i motivi e ricalcolo | `lib/crm-core/lead-score.ts`, `lib/platform/lead-scoring.ts`, migrazione `drizzle/0015_lead_score_detail.sql` |
 | Analisi del manoscritto: estratto, output strutturato, report | `lib/ai.ts` (chiama `lib/platform/ai-client.ts`), `lib/metrics.ts`, `lib/platform/analysis.ts`, `components/analisi/report.tsx` |
@@ -84,6 +87,7 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 - Strumenti MCP: solo lettura, stesso motore dei prezzi del sito, nessun dato salvato e nessun manoscritto ricevuto. Gli strumenti che scrivono o leggono dati personali richiedono autenticazione e conferma.
 - Servizi aggiuntivi: i prezzi vengono solo dal catalogo approvato (`service-catalog`); una voce senza prezzo resta «su preventivo» e non si inventano importi. Il browser non invia prezzi. Con servizi aggiuntivi o colloquio previsto il preventivo resta una stima. «Solo lavorazione umana» blocca le lavorazioni AI del progetto: non aggirare `humanOnlyProject`.
 - Statistiche locali: il testo non lascia il browser; non presentarle come valutazione editoriale né come verifica dell'uso di AI.
+- Consensi: nessun consenso privacy generico obbligatorio per rispondere a una richiesta; scelte promozionali separate per canale e mai preselezionate; ogni invio o contatto promozionale (automatico o manuale) passa da `promotionalAllowed` sul registro riletto subito prima; una revoca vale per la persona e non si sovrascrive con dati più vecchi; HubSpot riceve lo stato calcolato dal registro, mai dall'evento.
 - Punteggio dei contatti: ordina il lavoro, non esclude nessuno e non usa dati personali irrilevanti; pesi e soglie solo dalla regola versionata.
 - Nei test i servizi esterni restano simulati (`setAiTransport`, `setGoogleFetch`): non dichiararli verificati finché non sono provati con il servizio reale.
 
