@@ -325,34 +325,47 @@
   background: var(--ds-white);
 }
 
-/* WhatsApp: solo con numero confermato; sul telefono sta sopra la barra del preventivo. */
-.whatsapp-fab {
+/* WhatsApp: solo con numero confermato. Tondo e piccolo per non coprire testi e CTA;
+   sul telefono sta sopra la barra del preventivo. Il colore del testo dei link non deve vincere. */
+a.whatsapp-fab,
+a.whatsapp-fab:visited {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 16px;
-  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
   background: #1f7a4d;
   color: #fff;
-  font: 700 0.85rem/1 var(--ds-sans);
   box-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.45);
 }
-.whatsapp-fab:hover {
+a.whatsapp-fab:hover {
   background: #17603c;
+  color: #fff;
 }
-body.has-mobile-cta .whatsapp-fab {
-  bottom: 96px;
+a.whatsapp-fab:focus-visible {
+  outline: 3px solid var(--ds-coral);
+  outline-offset: 3px;
 }
-@media (min-width: 900px) {
-  .whatsapp-fab span {
-    display: none;
-  }
-  .whatsapp-fab {
-    padding: 0 14px;
-  }
+a.whatsapp-fab span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
+a.whatsapp-fab[data-shown="false"] {
+  visibility: hidden;
+  opacity: 0;
+}
+a.whatsapp-fab {
+  transition: opacity 0.2s ease, visibility 0.2s;
+}
+body.has-mobile-cta a.whatsapp-fab {
+  bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
