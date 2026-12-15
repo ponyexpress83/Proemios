@@ -179,7 +179,10 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
   useEffect(() => {
     const key = `${moment}:${current ?? "proposta"}`;
     if (previousKey.current === key) return;
+    const firstRender = previousKey.current === "";
     previousKey.current = key;
+    // All'apertura la pagina resta in cima: fuoco e scorrimento solo al cambio di passo.
+    if (firstRender) return;
     question.current?.focus({ preventScroll: true });
     question.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [moment, current]);

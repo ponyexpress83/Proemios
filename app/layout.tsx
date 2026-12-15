@@ -18,6 +18,7 @@ import "./experience.css";
 import "./refinements.css";
 import "./platform.css";
 import "./author-real.css";
+import "./modern.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),
