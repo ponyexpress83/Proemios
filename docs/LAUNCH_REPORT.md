@@ -80,7 +80,7 @@ File `tests/consent.integration.test.ts` (14 casi che coprono i 20 punti) e `tes
 
 1. Testi delle scelte e informativa: validazione professionale (`config/consent-texts.ts`, `app/privacy/page.tsx`). Il codice non dichiara la conformità.
 2. Periodo di conservazione: informativa 24 mesi, proposta 6 mesi. La regola parte spenta.
-3. Indirizzi email nel codice su `proemios.it`, caselle su `proemios.io`.
+3. Dominio allineato il 15/12/2026: sito ed email su `proemios.io`; resta da collegare il dominio a Vercel.
 4. Cancellazione in HubSpot e Brevo: manuale.
 5. WhatsApp Business, landing, guide, download: non presenti.
 6. Report avanzati per il titolare: non fatti.

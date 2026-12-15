@@ -90,6 +90,15 @@ describe("redesign della homepage", () => {
     const b = computeQuote({ projectType: "romanzo", textState: "finito-revisionato", wordCount: 50_000, singleService: "proofreading" });
     expect(a).toEqual(b);
   });
+  it("WhatsApp · numero confermato, messaggio legato alla pagina, spegnibile", async () => {
+    const { configuredWhatsapp, whatsappHref } = await import("@/lib/whatsapp");
+    const { BRAND } = await import("@/config/brand");
+    expect(configuredWhatsapp(undefined, BRAND.whatsapp)).toBe("393205361486");
+    expect(configuredWhatsapp("off", BRAND.whatsapp)).toBeNull();
+    expect(configuredWhatsapp("+39 333 1234567", BRAND.whatsapp)).toBe("393331234567");
+    expect(configuredWhatsapp("non-un-numero", "")).toBeNull();
+    expect(whatsappHref("393205361486", "/servizi/editing")).toBe(`https://wa.me/393205361486?text=${encodeURIComponent("Ciao Proemios, vorrei informazioni sul servizio di editing.")}`);
+  });
   it("niente inclinazioni nel nuovo stile della homepage", async () => {
     const { readFile } = await import("node:fs/promises");
     const css = await readFile("app/home.css", "utf8");

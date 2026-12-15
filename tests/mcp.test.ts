@@ -10,7 +10,7 @@ vi.mock("@/db", () => ({ getDb: () => { writes.n++; throw new Error("database no
 import { POST, GET } from "@/app/api/mcp/route";
 import { computeQuote } from "@/lib/pricing";
 
-const url = "https://proemios.it/api/mcp";
+const url = "https://proemios.io/api/mcp";
 const rpc = (method: string, params?: unknown, id: number | null = 1) =>
   POST(new Request(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", ...(id === null ? {} : { id }), method, ...(params === undefined ? {} : { params }) }) }));
 const call = async (name: string, args: Record<string, unknown> = {}) => (await (await rpc("tools/call", { name, arguments: args })).json()).result;
@@ -48,7 +48,7 @@ describe("MCP endpoint: read-only editorial tools on the same pricing engine", (
     const { services, priceNote } = result.structuredContent;
     expect(priceNote).toContain("IVA esclusa");
     const evaluation = services.find((s: { slug: string }) => s.slug === "valutazione-editoriale");
-    expect(evaluation).toMatchObject({ priceFrom: 149, priceTo: 349, url: "https://proemios.it/servizi/valutazione-editoriale" });
+    expect(evaluation).toMatchObject({ priceFrom: 149, priceTo: 349, url: "https://proemios.io/servizi/valutazione-editoriale" });
     expect(services.find((s: { slug: string }) => s.slug === "editing").priceFrom).toBeNull();
     // Il listino riservato alle agenzie non esce.
     expect(services.some((s: { slug: string }) => s.slug === "partner-white-label")).toBe(false);
@@ -62,7 +62,7 @@ describe("MCP endpoint: read-only editorial tools on the same pricing engine", (
     const out = result.structuredContent;
     expect(out.packages.map((p: { total: number }) => p.total)).toEqual(expected.packages.map((p) => p.total));
     expect(out.packages.map((p: { deposit: number }) => p.deposit)).toEqual(expected.packages.map((p) => p.deposit));
-    expect(out).toMatchObject({ binding: false, quoteUrl: "https://proemios.it/preventivo" });
+    expect(out).toMatchObject({ binding: false, quoteUrl: "https://proemios.io/preventivo" });
     expect(out.length).toBe("52.000 parole · circa 312.000 battute · circa 173,4 cartelle · circa 174 pagine");
     const single = (await call("estimate_editorial_quote", { projectType: "romanzo", textState: "finito-revisionato", wordCount: 30_000, singleService: "cover" })).structuredContent;
     expect(single.packages[0].total).toBe(computeQuote({ projectType: "romanzo", textState: "finito-revisionato", wordCount: 30_000, singleService: "cover", requestedServices: ["cover"] }).packages[0].total);
@@ -85,7 +85,7 @@ describe("MCP endpoint: read-only editorial tools on the same pricing engine", (
     const { guides, matched } = result.structuredContent;
     expect(matched).toBe(true);
     expect(guides.length).toBeGreaterThan(0);
-    for (const g of guides) expect(g.url.startsWith("https://proemios.it/blog/")).toBe(true);
+    for (const g of guides) expect(g.url.startsWith("https://proemios.io/blog/")).toBe(true);
     expect((await call("get_publishing_guidance", {})).structuredContent.guides.length).toBeGreaterThan(0);
     // Un argomento senza guide pubblicate restituisce l'elenco e lo dice.
     expect((await call("get_publishing_guidance", { topic: "astrofisica" })).structuredContent.matched).toBe(false);

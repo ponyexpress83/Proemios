@@ -1,19 +1,20 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { publicEnv } from "@/lib/env";
-import { whatsappHref, whatsappNumber } from "@/lib/whatsapp";
+import { BRAND } from "@/config/brand";
+import { configuredWhatsapp, whatsappHref } from "@/lib/whatsapp";
 
 /** Pagine con moduli o aree riservate: il pulsante fisso non deve coprire campi e CTA. */
 const HIDDEN = ["/preventivo", "/contatti", "/analisi-manoscritto", "/area-", "/spazio", "/admin", "/accedi", "/registrati", "/proposta", "/preferenze"];
 
 /**
  * Pulsante WhatsApp Business, soprattutto per il telefono. Compare solo con un
- * numero confermato (NEXT_PUBLIC_WHATSAPP_NUMBER); il clic apre WhatsApp e
+ * numero confermato (BRAND.whatsapp o NEXT_PUBLIC_WHATSAPP_NUMBER); il clic apre WhatsApp e
  * basta: non è una conversazione ricevuta e non crea un contatto.
  */
 export function WhatsappButton() {
   const pathname = usePathname() ?? "/";
-  const number = whatsappNumber(publicEnv.NEXT_PUBLIC_WHATSAPP_NUMBER);
+  const number = configuredWhatsapp(publicEnv.NEXT_PUBLIC_WHATSAPP_NUMBER, BRAND.whatsapp);
   if (!number || HIDDEN.some((p) => pathname.startsWith(p))) return null;
   return (
     <a className="whatsapp-fab" href={whatsappHref(number, pathname)} target="_blank" rel="noopener noreferrer" aria-label="Scrivici su WhatsApp (si apre WhatsApp)">

@@ -1,7 +1,7 @@
 /**
- * WhatsApp Business: il pulsante compare solo con un numero confermato in
- * NEXT_PUBLIC_WHATSAPP_NUMBER (formato internazionale, solo cifre, es.
- * 393331234567). Senza numero non c'è nessun pulsante.
+ * WhatsApp Business: il pulsante compare solo con un numero confermato
+ * (BRAND.whatsapp, confermato dal titolare; NEXT_PUBLIC_WHATSAPP_NUMBER lo
+ * sostituisce, "off" lo spegne). Formato internazionale, solo cifre.
  *
  * Il link apre WhatsApp con un messaggio già scritto, pertinente alla pagina.
  * Il clic non è una conversazione ricevuta: non crea contatti, non registra
@@ -10,6 +10,13 @@
 export function whatsappNumber(raw: string | undefined): string | null {
   const digits = (raw ?? "").replace(/[\s+()-]/g, "");
   return /^[1-9]\d{8,14}$/.test(digits) ? digits : null;
+}
+
+/** Numero da usare: la variabile d'ambiente se presente, altrimenti quello confermato nel marchio. */
+export function configuredWhatsapp(envValue: string | undefined, brandValue: string): string | null {
+  const env = envValue?.trim();
+  if (env?.toLowerCase() === "off") return null;
+  return whatsappNumber(env || brandValue);
 }
 
 export function whatsappMessage(pathname: string): string {

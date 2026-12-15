@@ -48,7 +48,7 @@ Carta `#f8f5ef`, inchiostro `#202331`, corallo `#f16650` (testo su chiaro `#b23e
 
 ## WhatsApp Business
 
-Il pulsante compare solo se `NEXT_PUBLIC_WHATSAPP_NUMBER` contiene un numero valido. Oggi la variabile è vuota: **il pulsante non compare**. Quando compare: messaggio legato alla pagina, nascosto su preventivatore, contatti, analisi e aree riservate per non coprire i moduli. Il clic non è registrato come conversazione né come contatto.
+Numero confermato dal titolare il 15/12/2026 (+39 320 536 1486), salvato in `config/brand.ts`; `NEXT_PUBLIC_WHATSAPP_NUMBER` lo sostituisce e `off` spegne il pulsante. Il pulsante: messaggio legato alla pagina, nascosto su preventivatore, contatti, analisi e aree riservate per non coprire i moduli. Il clic non è registrato come conversazione né come contatto.
 
 ## Test (A–L)
 
@@ -71,5 +71,4 @@ Il pulsante compare solo se `NEXT_PUBLIC_WHATSAPP_NUMBER` contiene un numero val
 
 - **/accedi «area autore in attivazione» sulle anteprime**: `authConfigured()` richiede `DATABASE_URL`, `BETTER_AUTH_SECRET` e `APP_URL`; su Vercel sono impostate solo per Production. Serve aggiungerle all'ambiente Preview (decisione del proprietario: l'anteprima userebbe lo stesso database).
 - **Regione**: `vercel.json` non indica `regions`, quindi le funzioni girano a `iad1` (USA) mentre Neon è a Francoforte. Proposta: `"regions": ["fra1"]`. Non modificato.
-- **Dominio**: `lib/seo.tsx` usa `proemios.it` per canonical e sitemap, le email pubbliche sono `@proemios.io`. Serve decidere il dominio del sito.
-- **WhatsApp**: manca il numero confermato.
+- **Dominio**: deciso il 15/12/2026, `proemios.io` per sito ed email (`config/brand.ts`). Il dominio non è ancora collegato al progetto Vercel: richiede i record DNS, da approvare.

@@ -37,8 +37,8 @@ Nell'ordine, ciascuno con il tuo sì:
 
 1. **Database.** Database o progetto Neon separato, in UE. Ramo di backup.
 2. **Migrazioni.** Mai in automatico. Due strade: a mano con `npm run db:migrate` e il `DATABASE_URL` di produzione, oppure durante una build di produzione dentro una finestra dichiarata dal titolare: `PRODUCTION_MIGRATION_UNTIL` con data e ora ISO, al massimo due ore avanti. Scaduta la finestra le build non migrano più, anche se la variabile resta. Se il database contiene già dati la build si ferma finché `PRODUCTION_MIGRATION_BACKUP` non indica la copia di sicurezza verificata. Mai `db:push`. Mai `RUN_MIGRATIONS_ON_PREVIEW` in produzione: blocca la build.
-3. **Variabili *Production*.** Chiavi live, segreti nuovi, `APP_URL=https://proemios.it`, `EDITORIAL_AI_ENABLED=0`, `FIC_SEND_TO_SDI=0`.
-4. **Dominio.** `proemios.it` e `www` nel progetto Vercel; record DNS mostrati e approvati prima di salvarli.
+3. **Variabili *Production*.** Chiavi live, segreti nuovi, `APP_URL=https://proemios.io`, `EDITORIAL_AI_ENABLED=0`, `FIC_SEND_TO_SDI=0`.
+4. **Dominio.** `proemios.io` e `www` nel progetto Vercel; record DNS mostrati e approvati prima di salvarli.
 5. **Unione della PR #28**, dopo aver controllato che contenga il commit collaudato sulla beta.
 6. **Controlli dopo la pubblicazione:**
    - sito raggiungibile in HTTPS da una finestra anonima;

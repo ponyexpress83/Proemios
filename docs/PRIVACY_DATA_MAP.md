@@ -47,6 +47,6 @@ Pubblicità (Google Ads, Meta Pixel/CAPI, OpenAI Ads): **non presenti nel codice
 ## Problemi aperti
 
 - La privacy page (`app/privacy/page.tsx`) non elenca HubSpot, Brevo, Google, Fatture in Cloud, Vercel Blob: aggiornamento da preparare come bozza e far approvare.
-- Gli indirizzi nel codice (`BRAND.email`) sono su `proemios.it`, le caselle reali su `proemios.io`: allineare prima del lancio (testi legali → bozza).
+- Sito e indirizzi email sono su `proemios.io` (dominio confermato dal titolare il 15/12/2026).
 - Il periodo di conservazione delle richieste non convertite nella privacy page è 24 mesi; la regola proposta qui è 6 mesi (vedi `DATA_RETENTION_POLICY.md`): scegliere e allineare.
 - Valutare una DPIA per il trattamento dei manoscritti con AI e per il punteggio dei contatti.

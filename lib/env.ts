@@ -28,7 +28,7 @@ const serverSchema = z.object({
 });
 
 const clientSchema = z.object({
-  NEXT_PUBLIC_SITE_URL: z.string().url().default("https://proemios.it"),
+  NEXT_PUBLIC_SITE_URL: z.string().url().default("https://proemios.io"),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   NEXT_PUBLIC_CALENDAR_URL: z.string().url().optional(),
   /** Numero WhatsApp Business confermato, solo cifre con prefisso (es. 393331234567). Vuoto: nessun pulsante. */

@@ -52,7 +52,7 @@ Chi: **T** = titolare; **C** = Cowork guidato dal titolare (`PROMPT_COWORK_LANCI
 - [ ] Database di produzione separato, con backup (T, C)
 - [ ] Migrazioni applicate a mano (T)
 - [ ] Variabili *Production* con chiavi live e segreti nuovi (T, C)
-- [ ] `proemios.it` collegato, HTTPS, sito raggiungibile da una finestra anonima (T, C)
+- [ ] `proemios.io` collegato, HTTPS, sito raggiungibile da una finestra anonima (T, C)
 - [ ] PR #28 unita (T dà il sì)
 - [ ] Diagnostica di produzione senza errori (C)
 - [ ] Regole approvate in produzione: acquisto, IVA, provvigioni, assegnazione, punteggio (T)
