@@ -14,7 +14,7 @@ import {
   Agency,
   BeforeAfter,
 } from "./proemios";
-import { services, paths, articles, serviceFaq } from "@/lib/editorial-content";
+import { services, paths, articles, serviceFaq, sharedFAQ } from "@/lib/editorial-content";
 
 export const routeTitles: Record<string, string> = {
   servizi: "Servizi editoriali",
@@ -94,20 +94,6 @@ function FAQ({ items }: { items: [string, string][] }) {
     </div>
   );
 }
-export const sharedFAQ: [string, string][] = [
-  [
-    "Quanto costa il servizio?",
-    "Il preventivo dipende da lunghezza, stato del testo, tipo di intervento e consegne. Il configuratore usa i nostri listini reali e propone percorsi secondo i servizi selezionati. Possiamo verificarli insieme.",
-  ],
-  [
-    "Posso richiedere solo una fase?",
-    "Sì. Il percorso può iniziare da un singolo intervento, come editing o copertina. Valutiamo insieme le dipendenze tra le fasi per evitare di rifare il lavoro.",
-  ],
-  [
-    "Come vengono gestite le revisioni?",
-    "Il numero di passaggi, le modalità di feedback e le approvazioni vengono stabiliti nel preventivo. Ogni fase ha una consegna riconoscibile.",
-  ],
-];
 function ServicePage({ slug }: { slug: string }) {
   const s = services.find((x) => x.slug === slug)!;
   return (

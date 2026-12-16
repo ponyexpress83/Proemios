@@ -271,3 +271,19 @@ export const serviceFaq: Record<string, [string, string][]> = {
     ["Chi firma il libro?", "Attribuzione, riservatezza e diritti d’utilizzo sono definiti per iscritto nel contratto prima di iniziare."],
   ],
 };
+
+/** Domande comuni a tutte le pagine servizio (in pagina e in FAQPage). */
+export const sharedFAQ: [string, string][] = [
+  [
+    "Quanto costa il servizio?",
+    "Il preventivo dipende da lunghezza, stato del testo, tipo di intervento e consegne. Il configuratore usa i nostri listini reali e propone percorsi secondo i servizi selezionati. Possiamo verificarli insieme.",
+  ],
+  [
+    "Posso richiedere solo una fase?",
+    "Sì. Il percorso può iniziare da un singolo intervento, come editing o copertina. Valutiamo insieme le dipendenze tra le fasi per evitare di rifare il lavoro.",
+  ],
+  [
+    "Come vengono gestite le revisioni?",
+    "Il numero di passaggi, le modalità di feedback e le approvazioni vengono stabiliti nel preventivo. Ogni fase ha una consegna riconoscibile.",
+  ],
+];

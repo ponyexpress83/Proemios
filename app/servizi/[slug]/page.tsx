@@ -1,5 +1,5 @@
-import { InternalPage, sharedFAQ } from '@/components/editorial/internal-pages';
-import { services as editorialServices, serviceSeoTitles, serviceFaq } from '@/lib/editorial-content';
+import { InternalPage } from '@/components/editorial/internal-pages';
+import { services as editorialServices, serviceSeoTitles, serviceFaq, sharedFAQ } from '@/lib/editorial-content';
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
