@@ -1,6 +1,8 @@
 # Redesign della homepage (dicembre 2026)
 
-Stato: **scritto nel codice · verificato in test · verificato sull'anteprima Vercel del branch** (15/12/2026). La produzione non è stata toccata.
+Stato: **scritto nel codice · verificato in test · verificato sull'anteprima Vercel del branch** (15/12/2026, aggiornato il 16/12/2026). La produzione non è stata toccata.
+
+Immagini: `editor-desk.webp` ed `editorial-hero.webp` sono nel repository dal 05/10/2026 (commit 3a2f643) senza nota di provenienza. Prima del lancio pubblico il titolare conferma che sono di proprietà o con licenza d'uso commerciale.
 
 ## Cosa cambia
 
@@ -17,9 +19,9 @@ I prezzi nel database, nel motore (`lib/pricing.ts`) e nel listino (`config/pric
 
 ## Struttura (componenti in `components/home/home-page.tsx`)
 
-1. **Hero** (fondo inchiostro): titolo «Dai forma alla tua storia.», due pulsanti, tre fogli dimostrativi (bozza corretta, pagina impaginata, copertina) dichiarati come dimostrativi.
+1. **Hero** (fondo carta chiaro, dal 16/12/2026): titolo «Dai forma alla tua storia.», sottotitolo «Scrittura, editing e pubblicazione. Il tuo prossimo libro comincia qui.», due pulsanti (preventivo, analisi), foto reale del tavolo di lavoro (`public/images/editor-desk.webp`). I fogli HTML dimostrativi sono stati tolti.
 2. **Percorsi**: libro finito, materiali da trasformare, singolo servizio → preventivatore con lo stato già scelto.
-3. **Dimostrazione**: lo stesso paragrafo con correzione di bozze e con editing.
+3. **Dimostrazione**: lo stesso paragrafo con correzione di bozze (solo errori oggettivi: accenti, concordanze, refusi) e con editing (anche lo stile). Legenda «barrato = tolto · sottolineato = aggiunto»; per i lettori di schermo le modifiche sono annunciate come «tolto/aggiunto». Nota «Testo dimostrativo».
 4. **Servizi**: indice numerato dai contenuti esistenti.
 5. **Calamo** (`#analisi-gratuita`): analisi gratuita nel browser, poi report via email solo se lo chiede l'autore.
 6. **Preventivo senza prezzi** (`.hp-quote`).

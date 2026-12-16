@@ -1,4 +1,88 @@
-# Rapporto di lancio · lead, recuperi, CRM e privacy
+# Rapporto di lancio
+
+## Rilascio finale · 16/12/2026
+
+Legenda degli esiti: **PASS** provato davvero · **FAIL** provato e non funziona · **BLOCKED** non provabile senza un accesso o una decisione · **NOT TESTED** non ancora provato · **DEFERRED** rimandato dopo il lancio. Un servizio esterno provato solo con un simulatore non è mai PASS.
+
+**Esito: NO-GO per la produzione oggi.** Il codice del sito commerciale è pronto e collaudato sull'anteprima, ma `proemios.io` non è collegato, la produzione esegue ancora la versione del 06/10/2026 (con il listino pubblico), l'email non parte (dominio Resend non verificato) e HubSpot non è stato provato con il portale di Proemios. Pubblicare adesso perderebbe richieste commerciali o le registrerebbe senza avvisare nessuno.
+
+| Voce | Dato |
+|---|---|
+| Ramo / PR | `claude/proemios-complete-v1-w78xtx`, PR #35 (bozza) verso `release/team-demo-2026-10-14`; produzione da `claude/kalamos-studio-phase-1-6z6xyw` tramite PR #28 |
+| Commit | `0ec3be2` (questo rilascio) |
+| Anteprima | deployment `dpl_8F9qiHKm41wpxyPz36NoveCLxQDa`, regione `fra1`, protetta da Vercel Authentication |
+| Produzione | `proemios.vercel.app`, versione del 06/10/2026, **non toccata** |
+
+### Livello A · sito commerciale essenziale
+
+| Controllo | Esito | Prova |
+|---|---|---|
+| Homepage senza prezzi nell'HTML (test A) | PASS | `tests/home-acceptance.test.ts`, `scripts/verify-deploy.mjs` sull'anteprima |
+| Hero, CTA, navigazione, menu mobile, un solo skip link | PASS | screenshot 360–1920 px, nessun overflow orizzontale, nessun errore in console |
+| Esempio correzione/editing leggibile e accessibile | PASS | screenshot; testo per lettori di schermo «tolto/aggiunto» |
+| Preventivatore: 10 scenari, importi uguali al motore del server | PASS | collaudo Playwright + `computeQuote` |
+| Riepilogo costi che torna con urgenza/sconto/minimo | PASS (dopo correzione) | `tests/quote-summary.test.ts`; prova nel browser: voci + maggiorazione = imponibile |
+| Ricarica e Indietro/Avanti del browser nel preventivatore | PASS (dopo correzione) | prova Playwright in locale; nessun dato personale salvato nel browser |
+| Servizio singolo non forzato nei pacchetti | PASS con nota | «Solo un servizio» dà una sola proposta; nel «Percorso completo» con un solo servizio compare l'avviso con il passaggio al servizio singolo. Il motore dei pacchetti non è stato cambiato |
+| Dettatura facoltativa, senza messaggi tecnici | PASS | pulsante solo se il browser la supporta; chiusura dopo 12 s di silenzio |
+| Calamo: 29/30/100/1.000/8.000/9.500 parole, TXT, DOCX, file non valido | PASS | nessuna parola del testo nelle richieste di rete né nella memoria del browser |
+| Calamo: modulo del report manda solo numeri e contatti | PASS | corpo della richiesta controllato |
+| Salvataggio di una richiesta (preventivo, contatto, report) sull'anteprima | BLOCKED | l'anteprima non ha database: risponde 503 con messaggio chiaro, nessun falso «inviato» |
+| Notifica della richiesta a Edgar | BLOCKED | Resend: dominio `proemios.io` non verificato; chiave e `EMAIL_*` non impostate su Vercel |
+| HubSpot (contatto, trattativa, proprietario, UTM, consensi, doppioni) | BLOCKED | il connettore disponibile è collegato a un altro portale; nessun test scritto lì. Verificato solo con il simulatore |
+| Consulenze: tipo mantenuto, titolo adattato, nessun importo | PASS | `/contatti?motivo=consulenza&tipo=…` |
+| WhatsApp: pulsante flottante fuori dai moduli, link discreto su preventivo/contatti/analisi | PASS | il clic non è una conversazione |
+| Consenso analytics condiviso, revoca immediata | PASS | `tests/consent.integration.test.ts` e componenti |
+| Privacy, termini, cookie | NOT TESTED (legale) | testi in bozza da far validare |
+| SEO tecnico: canonical su `proemios.io`, sitemap senza date inventate, nessuna pagina privata, descrizioni ≤ 160 | PASS | crawl di 52 URL, tutte 200, zero 404/5xx |
+| Dati strutturati: Organization, WebSite, Service (senza prezzi), BreadcrumbList, FAQPage, Article | PASS | pagine servizio aggiornate |
+| Guide «in redazione» e presentazione interna non pubbliche | PASS | 404 in produzione |
+| Indicizzazione | DEFERRED | resta bloccata finché `PROEMIOS_PRODUCTION_READY=1` non viene autorizzato |
+| Dominio `proemios.io` su Vercel, HTTPS, www → apex | BLOCKED | il token Vercel salvato non ha accesso al team |
+
+### Livello B · piattaforma completa
+
+| Controllo | Esito | Motivo |
+|---|---|---|
+| Registrazione, verifica email, recupero password | BLOCKED | servono Resend e le variabili di autenticazione su Vercel |
+| Area autore e cruscotti di Edgar e Alberto | BLOCKED | dipendono dagli account; il link «Area autori» resta nascosto finché accessi ed email non sono configurati |
+| Pagamenti Stripe (sandbox), webhook, acconto, progetto | NOT TESTED | nessuna chiave di test disponibile in questa sessione |
+| PayPal | NOT TESTED | non dichiarato operativo |
+| Contratto, ordine, commessa, documenti, consegne | NOT TESTED su anteprima | verificati in test automatici (PGlite) |
+| Automazioni e sequenze di recupero | DEFERRED | spente finché non provate |
+
+### Lighthouse (anteprima del 15/12, commit 12346d3)
+
+| Pagina | Mobile perf / a11y | Desktop perf / a11y | LCP mobile |
+|---|---|---|---|
+| `/` | 86 / 96 | 100 / 96 | 2,9 s |
+| `/servizi/editing` | 85 / 94 | 100 / 94 | 2,9 s |
+| `/preventivo` | 88 / 100 | 93 / 100 | 3,2 s |
+| `/analisi-manoscritto` | 84 / 100 | 100 / 100 | 2,8 s |
+
+Best Practices 93 per lo script della barra di Vercel bloccato dalla CSP (solo anteprima). SEO basso sull'anteprima per scelta (`noindex`). Contrasti e ordine dei titoli segnalati sono stati corretti in `0ec3be2`; i punteggi vanno rimisurati sull'anteprima nuova.
+
+### DNS di `proemios.io` (nessun record modificato)
+
+| Tipo | Nome | Valore | Finalità | Stato | Conflitto |
+|---|---|---|---|---|---|
+| MX | `@` | quelli attuali di Google Workspace | posta | da lasciare invariati | nessuno: Resend usa il sottodominio `send` |
+| A | `@` | valore indicato da Vercel nel pannello Domini (di solito `76.76.21.21`) | sito | BLOCKED | da controllare se esiste già un A su `@` |
+| CNAME | `www` | valore indicato da Vercel (di solito `cname.vercel-dns.com`) | sito | BLOCKED | da controllare |
+| TXT | `resend._domainkey` | chiave DKIM fornita da Resend (`p=MIGfMA0GCSq…`) | firma email | da inserire | nessuno |
+| MX | `send` | `feedback-smtp.eu-west-1.amazonses.com`, priorità 10 | ritorni di Resend | da inserire | nessuno con gli MX di `@` |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | SPF di Resend | da inserire | nessuno: l'SPF di Google su `@` resta com'è |
+| TXT | `_dmarc` | da decidere (proposta: `v=DMARC1; p=none; rua=mailto:info@proemios.io`) | DMARC | da decidere | se esiste già, non duplicarlo |
+
+### Tre azioni per Valerio
+
+1. **Vercel**: salvare un token con accesso al team (Impostazioni dell'ambiente → segreti), così collego `proemios.io` e imposto le variabili; inserire tu `RESEND_API_KEY` ed `EMAIL_FROM` su Vercel.
+2. **DNS**: aggiungere i tre record Resend e i due di Vercel della tabella sopra, senza toccare gli MX di Google Workspace.
+3. **HubSpot e decisioni commerciali**: darmi accesso al portale HubSpot di Proemios (con Edgar invitato come venditore, non amministratore) e confermare per iscritto lo sconto del 10% per bonifico anticipato e la maggiorazione urgenza del 30% (oggi il listino applica +30% per la consegna prioritaria; lo sconto bonifico non esiste nel codice e non è stato aggiunto).
+
+Quando questi tre punti sono fatti: unione PR #35 → rilascio → PR #28 (con il tuo sì), migrazioni dentro la finestra `PRODUCTION_MIGRATION_UNTIL`, prova reale di una richiesta fino a Edgar e HubSpot, poi `PROEMIOS_PRODUCTION_READY=1`.
+
+## Storico · 15/12/2026: lead, recuperi, CRM e privacy
 
 Aggiornato il 15/12/2026. Legenda: **scritto** nel codice · **verificato** in test (PGlite, dati fittizi, nessun invio reale) · **attivo** in produzione.
 
