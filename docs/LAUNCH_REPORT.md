@@ -9,8 +9,8 @@ Legenda degli esiti: **PASS** provato davvero · **FAIL** provato e non funziona
 | Voce | Dato |
 |---|---|
 | Ramo / PR | `claude/proemios-complete-v1-w78xtx`, PR #35 (bozza) verso `release/team-demo-2026-10-14`; produzione da `claude/kalamos-studio-phase-1-6z6xyw` tramite PR #28 |
-| Commit | `0ec3be2` (questo rilascio) |
-| Anteprima | deployment `dpl_8F9qiHKm41wpxyPz36NoveCLxQDa`, regione `fra1`, protetta da Vercel Authentication |
+| Commit | `0ec3be2` (codice) e `ce7cf83` (documenti); i commit successivi toccano solo il controllo `verify-deploy` e i documenti |
+| Anteprima | deployment `dpl_DHpCTePo4VwAsPdXerVvRTX69df7` (commit `ce7cf83`), regione `fra1`, protetta da Vercel Authentication; `verify-deploy` 15/15 superati, preventivatore riprovato online |
 | Produzione | `proemios.vercel.app`, versione del 06/10/2026, **non toccata** |
 
 ### Livello A · sito commerciale essenziale

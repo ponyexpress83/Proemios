@@ -43,7 +43,9 @@ const checks = [
   ["H · pagina di richiesta consulenza", consult.status === 200 && consult.html.includes("Che incontro ti serve?")],
   ["canonical su proemios.io", /<link rel="canonical" href="https:\/\/proemios\.io"/.test(home.html)],
   ["WhatsApp con il numero confermato", home.html.includes("https://wa.me/393205361486")],
-  ["WhatsApp assente sul modulo di contatto", !consult.html.includes("wa.me/")],
+  // Sui moduli niente pulsante flottante; è ammesso il link discreto `.whatsapp-inline`.
+  ["WhatsApp flottante assente sul modulo di contatto", !consult.html.includes("whatsapp-fab")],
+  ["WhatsApp discreto sul modulo di contatto", consult.html.includes("whatsapp-inline")],
 ];
 if (preview) checks.push(["anteprima non indicizzabile", /<meta name="robots" content="noindex/.test(home.html) || /noindex/.test(home.robots ?? "")]);
 let failed = 0;
