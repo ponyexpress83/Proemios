@@ -1,11 +1,11 @@
 import Link from "./link";
 import { BRAND_MARK } from "@/lib/brand-mark";
+/** Monogramma: aste nel colore del testo, occhiello nel rosso della matita. */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 52 52" fill="none" aria-hidden="true">
-      <path d={BRAND_MARK.body} fill="currentColor" />
-      <path d={BRAND_MARK.counter} fill="#FAF8F5" />
-      <path d={BRAND_MARK.fold} fill="#F16650" />
+    <svg className={"pm-mark" + (className ? " " + className : "")} viewBox={BRAND_MARK.viewBox} fill="none" aria-hidden="true">
+      <path d={BRAND_MARK.stems} fill="currentColor" />
+      <path d={BRAND_MARK.bowl} fill="var(--pm-rosso, #C4492D)" />
     </svg>
   );
 }

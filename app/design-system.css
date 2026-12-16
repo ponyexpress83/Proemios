@@ -1,63 +1,90 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Proemios — design system (dicembre 2026)
+   Proemios — sistema d'identità (fase 2, dicembre 2026)
 
-   Unica fonte dei token del sito pubblico. Si carica dopo gli strati storici
-   (editorial, experience, refinements, modern) e ne sostituisce i valori:
-   chi usa le variabili storiche (--ink, --coral, --background…) eredita la
-   nuova palette senza toccare i componenti.
+   Unica fonte dei token del sito pubblico e dell'area autore. Si carica dopo
+   gli strati storici e ne sostituisce i valori: chi usa le variabili storiche
+   (--ink, --coral, --background…) eredita la nuova identità.
 
-   Palette
-     primario   Inchiostro  #202331   testi, CTA scure, sezioni di apertura
-     accento    Corallo     #F16650   CTA su fondo scuro, segni editoriali
-                Corallo testo #B23E2A accento su fondo chiaro (contrasto AA)
-     neutri     Carta #F8F5EF · Bianco #FFFFFF · Sabbia #E5D6C1
-     sezioni    Bordeaux #692F40 (analisi gratuita) · Salvia #B9C9BA (consulenze)
+   L'idea: la matita rosso-blu dell'editor. Il blu notte è l'inchiostro e la
+   voce autorevole; il rosso segna la correzione e l'azione; il blu editoriale
+   segna l'editing; l'avorio è la carta.
 
-   Breakpoint (usati nelle media query): 640px telefono · 900px tablet · 1200px desktop
+     Notte          #0E1A30   fondi d'apertura, testi forti, intestazione
+     Inchiostro     #1B2233   testo corrente
+     Avorio         #F4EFE6   fondo delle pagine
+     Carta          #FBF8F2   superfici, moduli
+     Rosso matita   #C4492D   azione principale (testo bianco 4.8:1)
+     Rosso testo    #B13F25   rosso su avorio (5.1:1)
+     Rosso su notte #E8876B   accento sul blu notte (6.7:1)
+     Blu matita     #2547A6   editing, link (7.3:1 su avorio)
+     Grigio notte   #4A5266   testo secondario su avorio (6.8:1)
+     Nebbia         #A9B3C6   testo secondario su notte (8.2:1)
+
+   Tipografia: Editorial = Bodoni Moda (titoli, citazioni), Interface =
+   Schibsted Grotesk (interfaccia, testo corrente).
+   Breakpoint: 640px telefono · 900px tablet · 1200px desktop
    ───────────────────────────────────────────────────────────────────────── */
 
 :root {
-  --ds-paper: #f8f5ef;
-  --ds-white: #ffffff;
-  --ds-ink: #202331;
-  --ds-ink-80: #3b3e4d;
-  --ds-ink-60: #5d6070;
-  --ds-coral: #f16650;
-  --ds-coral-text: #b23e2a;
-  --ds-coral-wash: #fdebe6;
-  --ds-bordeaux: #692f40;
-  --ds-bordeaux-deep: #521f31;
-  --ds-sage: #b9c9ba;
-  --ds-sage-wash: #e3ebe3;
-  --ds-sand: #e5d6c1;
+  --pm-notte: #0e1a30;
+  --pm-notte-2: #16243f;
+  --pm-notte-3: #22324f;
+  --pm-inchiostro: #1b2233;
+  --pm-avorio: #f4efe6;
+  --pm-avorio-2: #ebe4d6;
+  --pm-carta: #fbf8f2;
+  --pm-rosso: #c4492d;
+  --pm-rosso-hover: #a93b22;
+  --pm-rosso-testo: #b13f25;
+  --pm-rosso-chiaro: #e8876b;
+  --pm-blu: #2547a6;
+  --pm-blu-chiaro: #9db2ee;
+  --pm-grigio: #4a5266;
+  --pm-nebbia: #a9b3c6;
+  --pm-filetto: rgb(14 26 48 / 0.14);
+  --pm-filetto-forte: rgb(14 26 48 / 0.32);
+  --pm-filetto-notte: rgb(244 239 230 / 0.16);
+  --pm-ease: cubic-bezier(0.23, 1, 0.32, 1);
 
-  /* Ruoli */
+  /* Nomi del sistema precedente, ora sulla nuova identità */
+  --ds-paper: var(--pm-avorio);
+  --ds-white: var(--pm-carta);
+  --ds-ink: var(--pm-notte);
+  --ds-ink-80: var(--pm-inchiostro);
+  --ds-ink-60: var(--pm-grigio);
+  --ds-coral: var(--pm-rosso);
+  --ds-coral-text: var(--pm-rosso-testo);
+  --ds-coral-wash: #f6e3dc;
+  --ds-bordeaux: var(--pm-notte-2);
+  --ds-bordeaux-deep: var(--pm-notte);
+  --ds-sage: var(--pm-avorio-2);
+  --ds-sage-wash: var(--pm-avorio-2);
+  --ds-sand: var(--pm-avorio-2);
+
   --ds-bg: var(--ds-paper);
   --ds-surface: var(--ds-white);
-  --ds-heading: var(--ds-ink);
-  --ds-text: var(--ds-ink-80);
-  --ds-text-muted: var(--ds-ink-60);
-  --ds-link: var(--ds-ink);
-  --ds-link-hover: var(--ds-coral-text);
-  --ds-cta-bg: var(--ds-ink);
-  --ds-cta-text: var(--ds-white);
-  --ds-cta-bg-hover: #2f3346;
-  --ds-border: rgb(32 35 49 / 0.14);
-  --ds-border-strong: rgb(32 35 49 / 0.32);
-  --ds-focus: var(--ds-coral);
+  --ds-heading: var(--pm-notte);
+  --ds-text: var(--pm-inchiostro);
+  --ds-text-muted: var(--pm-grigio);
+  --ds-link: var(--pm-blu);
+  --ds-link-hover: var(--pm-rosso-testo);
+  --ds-cta-bg: var(--pm-rosso);
+  --ds-cta-text: #ffffff;
+  --ds-cta-bg-hover: var(--pm-rosso-hover);
+  --ds-border: var(--pm-filetto);
+  --ds-border-strong: var(--pm-filetto-forte);
+  --ds-focus: var(--pm-blu);
 
-  /* Tipografia */
-  --ds-serif: Editorial, "Iowan Old Style", Georgia, serif;
+  --ds-serif: Editorial, "Bodoni 72", Didot, Georgia, serif;
   --ds-sans: Interface, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --ds-text-xs: 0.78rem;
-  --ds-text-sm: 0.9rem;
-  --ds-text-md: 1.05rem;
-  --ds-text-lg: 1.2rem;
-  --ds-display-xl: clamp(2.75rem, 5.6vw, 5.5rem);
-  --ds-display-lg: clamp(2.4rem, 5vw, 4.6rem);
-  --ds-title: clamp(1.9rem, 3vw, 2.85rem);
+  --ds-text-xs: 0.8rem;
+  --ds-text-sm: 0.92rem;
+  --ds-text-md: 1.06rem;
+  --ds-text-lg: 1.22rem;
+  --ds-display-xl: clamp(3rem, 7.4vw, 6.4rem);
+  --ds-display-lg: clamp(2.5rem, 5.4vw, 4.6rem);
+  --ds-title: clamp(2rem, 3.6vw, 3.2rem);
 
-  /* Spaziature (scala 4/8) */
   --ds-s1: 4px;
   --ds-s2: 8px;
   --ds-s3: 12px;
@@ -67,46 +94,54 @@
   --ds-s7: 48px;
   --ds-s8: 72px;
   --ds-s9: 112px;
-  --ds-section: clamp(64px, 8vw, 112px);
+  --ds-section: clamp(72px, 9vw, 128px);
 
-  /* Griglia */
-  --ds-max: 1240px;
-  --ds-gutter: clamp(16px, 4vw, 40px);
-  --ds-radius: 6px;
-  --ds-radius-lg: 14px;
+  --ds-max: 1280px;
+  --ds-gutter: clamp(16px, 4vw, 48px);
+  --ds-radius: 4px;
+  --ds-radius-lg: 10px;
+}
+
+::selection {
+  background: var(--pm-notte);
+  color: var(--pm-avorio);
 }
 
 /* ── Strati storici: stessi nomi, nuovi valori ─────────────────────────── */
 .proemios-public {
-  --background: var(--ds-paper);
-  --foreground: var(--ds-ink);
-  --muted-foreground: var(--ds-ink-60);
-  --border: var(--ds-border);
-  --ink: var(--ds-ink);
-  --ink-soft: #2f3346;
-  --coral: var(--ds-coral);
-  --coral-deep: var(--ds-coral-text);
+  --background: var(--pm-avorio);
+  --foreground: var(--pm-inchiostro);
+  --muted-foreground: var(--pm-grigio);
+  --border: var(--pm-filetto);
+  --ink: var(--pm-notte);
+  --ink-soft: var(--pm-notte-2);
+  --coral: var(--pm-rosso);
+  --coral-deep: var(--pm-rosso-testo);
   --coral-wash: var(--ds-coral-wash);
-  --color-carta: var(--ds-paper);
-  --color-inchiostro: var(--ds-ink);
+  --color-carta: var(--pm-avorio);
+  --color-inchiostro: var(--pm-notte);
   --radius-lg: var(--ds-radius-lg);
-  --radius-md: 10px;
-  --radius-scheda: 10px;
-  background: var(--ds-paper);
-  color: var(--ds-text);
+  --radius-md: 6px;
+  --radius-scheda: 6px;
+  background: var(--pm-avorio);
+  color: var(--pm-inchiostro);
+  font-family: var(--ds-sans);
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
 }
 
-/* Titoli: serif editoriale, accento in corsivo a tinta piena (niente sfumature). */
+/* Titoli: Bodoni a corpo grande, nessuna parola evidenziata a colore. */
 .proemios-public h1,
 .proemios-public h2 {
   font-family: var(--ds-serif);
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.015em;
   color: var(--ds-heading);
+  text-wrap: balance;
 }
 .proemios-public h3 {
   font-family: var(--ds-sans);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: -0.01em;
 }
 .proemios-public h1 em,
@@ -114,113 +149,171 @@
 .proemios-public h3 em {
   font-family: var(--ds-serif);
   font-style: italic;
-  color: var(--ds-coral-text);
+  color: inherit;
   background: none;
   -webkit-text-fill-color: currentColor;
 }
 
-/* Etichette: testo maiuscoletto con un filetto, non pillole. */
+/* Etichette sopra i titoli: tolte dall'identità. Restano nel DOM solo dove
+   portano informazione; qui diventano testo corrente senza maiuscoletto. */
 .proemios-public .eyebrow {
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
-  color: var(--ds-coral-text);
+  color: var(--pm-grigio);
   font-family: var(--ds-sans);
-  letter-spacing: 0.14em;
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .proemios-public .eyebrow > span {
-  width: 22px;
-  height: 1px;
-  border-radius: 0;
-  background: currentColor;
+  display: none;
 }
 
-/* Pulsanti: rettangoli netti, un solo raggio. */
+/* Pulsanti: rosso matita per l'azione, blu notte per la seconda scelta. */
 .proemios-public .button {
   border-radius: var(--ds-radius);
   background: var(--ds-cta-bg);
   color: var(--ds-cta-text);
   box-shadow: none;
   font-family: var(--ds-sans);
-  font-weight: 700;
+  font-weight: 650;
+  letter-spacing: 0;
+  transition: background-color 160ms var(--pm-ease), transform 160ms var(--pm-ease);
 }
 .proemios-public .button:hover {
   background: var(--ds-cta-bg-hover);
   box-shadow: none;
   transform: none;
 }
+.proemios-public .button:active {
+  transform: scale(0.98);
+}
 .proemios-public .button.secondary {
   background: transparent;
-  color: var(--ds-ink);
-  border: 1px solid var(--ds-border-strong);
+  color: var(--pm-notte);
+  border: 1px solid var(--pm-filetto-forte);
 }
 .proemios-public .button.secondary:hover {
-  background: var(--ds-white);
-  border-color: var(--ds-ink);
+  background: var(--pm-carta);
+  border-color: var(--pm-notte);
 }
 .proemios-public :focus-visible {
-  outline: 3px solid var(--ds-focus);
+  outline: 2px solid var(--ds-focus);
   outline-offset: 3px;
 }
+.proemios-public a {
+  text-underline-offset: 0.2em;
+}
 
-/* ── Intestazione ──────────────────────────────────────────────────────── */
+/* ── Intestazione: la testata in blu notte, su ogni pagina ─────────────── */
 .proemios-public .header {
-  background: rgb(248 245 239 / 0.92);
-  border-bottom: 1px solid var(--ds-border);
+  background: var(--pm-notte);
+  border-bottom: 1px solid var(--pm-filetto-notte);
   box-shadow: none;
-  backdrop-filter: saturate(1.2) blur(10px);
+  backdrop-filter: none;
+  color: var(--pm-avorio);
 }
 .proemios-public .header.scrolled {
-  background: rgb(248 245 239 / 0.97);
-  box-shadow: none;
+  background: var(--pm-notte);
+  box-shadow: 0 10px 30px -20px rgb(14 26 48 / 0.6);
+}
+.proemios-public .header .logo,
+.proemios-public .header .logo * {
+  color: var(--pm-avorio);
 }
 .proemios-public .header .desktop-nav a {
-  color: var(--ds-ink-80);
+  color: rgb(244 239 230 / 0.82);
   font-weight: 500;
 }
-.proemios-public .header .desktop-nav a:hover {
-  color: var(--ds-coral-text);
+.proemios-public .header .desktop-nav a:hover,
+.proemios-public .header .desktop-nav a[aria-current="page"] {
+  color: #ffffff;
+}
+.proemios-public .header .login-link {
+  color: rgb(244 239 230 / 0.82);
 }
 .proemios-public .header .header-cta {
-  background: var(--ds-ink);
-  color: var(--ds-white);
+  background: var(--pm-rosso);
+  color: #ffffff;
+}
+.proemios-public .header .header-cta:hover {
+  background: var(--pm-rosso-hover);
 }
 .proemios-public .header .header-cta svg {
-  color: var(--ds-coral);
+  color: #ffffff;
+}
+.proemios-public .header .menu-toggle {
+  color: var(--pm-avorio);
+  background: transparent;
+  border-color: var(--pm-filetto-notte);
 }
 .proemios-public .mobile-nav {
-  background: var(--ds-paper);
-  border-top: 1px solid var(--ds-border);
+  background: var(--pm-notte);
+  border-top: 1px solid var(--pm-filetto-notte);
+}
+.proemios-public .mobile-nav > a {
+  color: var(--pm-avorio);
+  border-color: var(--pm-filetto-notte);
 }
 .proemios-public .mobile-nav .button {
   justify-content: center;
   margin-top: var(--ds-s2);
 }
 .proemios-public .mobile-nav .button.secondary {
-  border: 1px solid var(--ds-border-strong);
+  color: var(--pm-avorio);
+  border: 1px solid rgb(244 239 230 / 0.4);
+}
+.proemios-public .mobile-nav .mobile-nav__secondary a {
+  color: var(--pm-nebbia);
 }
 
-/* ── Piè di pagina: inchiostro, come l'apertura ────────────────────────── */
+/* Logo: monogramma (P costruita come segno di paragrafo) e nome in Bodoni. */
+.proemios-public .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.proemios-public .logo .pm-mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.proemios-public .logo > span {
+  font-family: var(--ds-serif);
+  font-size: 1.55rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+/* ── Piè di pagina: blu notte, come la testata ─────────────────────────── */
 .proemios-public .footer {
-  background: var(--ds-ink);
-  color: rgb(248 245 239 / 0.78);
+  background: var(--pm-notte);
+  color: var(--pm-nebbia);
 }
 .proemios-public .footer h2 {
   font-family: var(--ds-sans);
-  color: var(--ds-coral);
+  font-size: var(--ds-text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pm-avorio);
 }
 .proemios-public .footer a,
 .proemios-public .footer p,
 .proemios-public .footer span {
-  color: rgb(248 245 239 / 0.82);
+  color: var(--pm-nebbia);
 }
 .proemios-public .footer a:hover {
-  color: var(--ds-white);
+  color: #ffffff;
 }
 .proemios-public .footer .logo,
 .proemios-public .footer .logo * {
-  color: var(--ds-paper);
+  color: var(--pm-avorio);
 }
 
 /* ── Niente inclinazioni decorative ────────────────────────────────────────
@@ -298,7 +391,7 @@
 }
 .consult-option.is-selected {
   border-color: var(--ds-ink);
-  box-shadow: inset 3px 0 0 var(--ds-coral);
+  background: var(--pm-avorio-2);
 }
 .consult-option input {
   margin-top: 4px;
@@ -320,7 +413,6 @@
   margin-top: var(--ds-s5);
   padding: var(--ds-s5);
   border: 1px solid var(--ds-border);
-  border-left: 3px solid var(--ds-bordeaux);
   border-radius: var(--ds-radius);
   background: var(--ds-white);
 }
@@ -427,4 +519,38 @@ body.has-mobile-cta a.whatsapp-fab {
   margin-top: 14px;
   font-size: 0.95rem;
   color: var(--ds-ink-60);
+}
+
+/* ── Guide: griglia che non esce mai dallo schermo (audit P0-3) ─────────── */
+.proemios-public .article-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+.proemios-public .article-card {
+  min-width: 0;
+  margin: 0;
+  min-height: 0;
+  background: var(--pm-carta);
+  border: 1px solid var(--pm-filetto);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: none;
+  transition: border-color 160ms var(--pm-ease);
+}
+.proemios-public .article-card:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--pm-notte);
+}
+.proemios-public .article-card > span {
+  color: var(--pm-grigio);
+}
+.proemios-public .article-card h3 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  color: var(--pm-notte);
 }

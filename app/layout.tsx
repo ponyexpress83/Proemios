@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import { BRAND } from "@/config/brand";
 import { UI } from "@/config/copy";
@@ -22,6 +22,7 @@ import "./author-real.css";
 import "./modern.css";
 import "./design-system.css";
 import "./home.css";
+import "./area-autore.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),
@@ -52,6 +53,8 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
+export const viewport: Viewport = { themeColor: "#0E1A30" };
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 
 
@@ -60,7 +63,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link
           rel="preload"
-          href="/fonts/editorial.woff2"
+          href="/fonts/brand/bodoni-moda-latin-standard-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/brand/schibsted-grotesk-latin-wght-normal.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

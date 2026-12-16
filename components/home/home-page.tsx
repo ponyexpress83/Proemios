@@ -1,26 +1,43 @@
 /**
- * Homepage Proemios (redesign dicembre 2026).
+ * Homepage Proemios — identità della fase 2 (dicembre 2026).
  *
- * Componente server: niente JavaScript per la composizione, solo i pochi
- * pezzi interattivi esistenti (barra mobile). Stile in app/home.css, sotto
- * `.hp`, con i token di app/design-system.css: le regole storiche delle
- * altre pagine non la toccano.
+ * L'idea di marca: la matita rosso-blu dell'editor. Il rosso segna la
+ * correzione e l'azione, il blu l'editing, il blu notte è la voce
+ * autorevole, l'avorio la carta. Il monogramma (la P costruita come segno
+ * di paragrafo) è la grande forma della testata.
+ *
+ * Componente server: JavaScript solo per il confronto rosso/blu, la barra
+ * del telefono e l'assistente del preventivo. Stile in app/home.css sotto
+ * `.hp`, token in app/design-system.css.
  *
  * Nessun prezzo pubblico: la sezione preventivo spiega da cosa dipende il
  * costo e porta al preventivatore, che calcola dal listino lato server.
+ * Nessuna immagine stock, nessun libro inventato: si mostra il lavoro sulla
+ * pagina e le misure reali di un paragrafo dimostrativo.
  */
-import Image from "next/image";
-import { ArrowRight, ArrowUpRight, BookOpen, PenLine, Wrench, ShieldCheck, Lock, CheckCircle2, Users } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/editorial/link";
 import { MobileCta } from "@/components/editorial/landing-sections";
 import { services, workflow } from "@/lib/editorial-content";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { defaultConsultationCatalog, consultationPriceLabel } from "@/lib/consultations";
+import { localStats } from "@/lib/local-stats";
+import { BRAND_MARK } from "@/lib/brand-mark";
 import { JsonLd, faqJsonLd } from "@/lib/seo";
 import { AssistantLauncher } from "./assistant-launcher";
+import { RossoBlu } from "./rosso-blu";
 
-function Kicker({ children, tone }: { children: React.ReactNode; tone?: "light" }) {
-  return <p className={"hp-kicker" + (tone ? " hp-kicker--light" : "")}>{children}</p>;
+const DEMO_TEXT =
+  "Quando torno al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case era sempre li, e la piazza era sempre quella piazza che conosceva cosi bene, perchè ci aveva giocato da bambino.";
+
+/** Il monogramma in grande: aste nel blu della testata, occhiello rosso. */
+function Monogram({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox={BRAND_MARK.viewBox} aria-hidden="true" focusable="false">
+      <path className="hp-mono__stems" d={BRAND_MARK.stems} />
+      <path className="hp-mono__bowl" d={BRAND_MARK.bowl} />
+    </svg>
+  );
 }
 
 function Hero() {
@@ -28,18 +45,17 @@ function Hero() {
     <section className="hp-hero" aria-labelledby="hp-hero-title">
       <div className="hp-wrap hp-hero__grid">
         <div className="hp-hero__copy">
-          <Kicker>Studio editoriale · dall’idea al libro</Kicker>
           <h1 id="hp-hero-title" className="hp-display">
-            Dai forma alla tua <em>storia.</em>
+            La cura di una casa editrice, per il tuo libro.
           </h1>
           <p className="hp-hero__lead">
-            Scrittura, editing e pubblicazione. Il tuo prossimo libro comincia qui.
+            Correzione, editing, scrittura e pubblicazione con editor professionisti. Ogni intervento è una proposta: la decisione resta tua.
           </p>
           <div className="hp-hero__actions" data-testid="hero-actions">
             <Link href="/preventivo" className="hp-btn hp-btn--primary">
-              Calcola il tuo preventivo <ArrowRight size={18} aria-hidden />
+              Calcola il tuo preventivo
             </Link>
-            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--outline">
+            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--ghost">
               Analizza il tuo testo
             </Link>
           </div>
@@ -49,106 +65,114 @@ function Hero() {
             <li>Ogni fase la approvi tu</li>
           </ul>
         </div>
-        <HeroVisual />
+        <div className="hp-hero__art">
+          <Monogram className="hp-mono" />
+          <figure className="hp-slip" aria-label="Esempio di bozza corretta">
+            <p>
+              Quando <del className="r">torno</del> <ins className="r">tornò</ins> al paese<ins className="b">,</ins> <del className="b">si accorse che tutto era cambiato</del> <ins className="b">tutto gli sembrò diverso e, insieme, identico</ins>.
+            </p>
+            <figcaption>
+              <span className="is-rosso">rosso: correzione</span>
+              <span className="is-blu">blu: editing</span>
+            </figcaption>
+          </figure>
+        </div>
       </div>
     </section>
   );
 }
 
-/** Una sola immagine forte: il manoscritto sul tavolo dell’editor, con le note a margine. */
-function HeroVisual() {
+function Pencils() {
   return (
-    <figure className="hp-hero__visual">
-      <div className="hp-hero__photo">
-        <Image
-          src="/images/editor-desk.webp"
-          alt="Un manoscritto con le note a margine dell’editor, una matita, un libro rilegato e una tazza di caffè su un tavolo chiaro"
-          fill
-          priority
-          sizes="(max-width: 1199px) 100vw, 58vw"
-        />
+    <section className="hp-section hp-pencils" aria-labelledby="hp-pencils-title">
+      <div className="hp-wrap hp-pencils__grid">
+        <header className="hp-head">
+          <h2 id="hp-pencils-title" className="hp-title">Correggere non è editare.</h2>
+          <p>
+            Il rosso sistema la forma: refusi, accenti, concordanze. Il blu lavora su ritmo, chiarezza e struttura. Prova lo stesso paragrafo con l’una e con l’altra matita.
+          </p>
+          <div className="hp-pencils__links">
+            <Link href="/servizi/correzione-bozze" className="hp-link hp-link--rosso">La correzione bozze</Link>
+            <Link href="/servizi/editing" className="hp-link hp-link--blu">L’editing</Link>
+          </div>
+        </header>
+        <div>
+          <RossoBlu />
+          <p className="hp-note">Testo dimostrativo, scritto per questo confronto.</p>
+        </div>
       </div>
-      <figcaption>
-        <span>Dal manoscritto al libro</span> Ogni nota dell’editor è una proposta: la decisione resta tua.
-      </figcaption>
-    </figure>
+    </section>
   );
 }
 
 function Paths() {
   const entries = [
-    { icon: BookOpen, n: "01", title: "Ho già scritto un libro", text: "Editing o correzione, poi copertina, impaginazione e pubblicazione: scegli tu fin dove arrivare.", href: "/preventivo?stato=finito-da-revisionare", cta: "Parti dal manoscritto" },
-    { icon: PenLine, n: "02", title: "Voglio scrivere un libro", text: "Da appunti, ricordi o un’idea: lo costruiamo insieme, per fasi, con la tua voce.", href: "/preventivo?stato=solo-materiali", cta: "Parti dall’idea" },
-    { icon: Wrench, n: "03", title: "Mi serve un servizio editoriale", text: "Una sola lavorazione — correzione, editing, copertina, impaginazione o ebook — senza pacchetti aggiunti.", href: "/preventivo?singolo=1", cta: "Scegli il servizio" },
+    { title: "Ho già scritto un libro", text: "Editing o correzione, poi copertina, impaginazione e pubblicazione: scegli tu fin dove arrivare.", href: "/preventivo?stato=finito-da-revisionare" },
+    { title: "Voglio scrivere un libro", text: "Da appunti, ricordi o un’idea: lo costruiamo insieme, per fasi, con la tua voce.", href: "/preventivo?stato=solo-materiali" },
+    { title: "Mi serve un solo servizio", text: "Una lavorazione — correzione, editing, copertina, impaginazione o ebook — senza pacchetti aggiunti.", href: "/preventivo?singolo=1" },
   ] as const;
   return (
     <section className="hp-section hp-paths" aria-labelledby="hp-paths-title">
-      <div className="hp-wrap">
-        <header className="hp-head">
-          <Kicker>Da dove parti</Kicker>
-          <h2 id="hp-paths-title" className="hp-title">Tre ingressi, <em>un percorso</em> su misura.</h2>
-        </header>
-        <div className="hp-paths__grid">
-          {entries.map(({ icon: Icon, n, title, text, href, cta }) => (
-            <Link key={href} href={href} className="hp-path">
-              <span className="hp-path__n">{n}</span>
-              <Icon size={28} aria-hidden className="hp-path__icon" />
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <span className="hp-path__cta">{cta} <ArrowRight size={16} aria-hidden /></span>
-            </Link>
+      <div className="hp-wrap hp-paths__grid">
+        <h2 id="hp-paths-title" className="hp-title">Da dove parti?</h2>
+        <ul className="hp-rows">
+          {entries.map(({ title, text, href }) => (
+            <li key={href}>
+              <Link href={href} className="hp-row">
+                <strong>{title}</strong>
+                <span>{text}</span>
+                <ArrowUpRight size={22} aria-hidden className="hp-row__arrow" />
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );
 }
 
-function Demonstration() {
+function Calamo() {
+  const result = localStats(DEMO_TEXT);
+  const s = result.ok ? result.stats : null;
+  const fmt = (n: number, d = 0) => n.toLocaleString("it-IT", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const rows: [string, string][] = s
+    ? [
+        ["Parole", fmt(s.length.words)],
+        ["Battute, spazi inclusi", fmt(s.length.chars)],
+        ["Frasi", fmt(s.metriche.frasi)],
+        ["Parole per frase, in media", fmt(s.metriche.parolePerFrase, 1)],
+        ["Frase più lunga", `${fmt(s.fraseMassima)} parole`],
+        ["Leggibilità (indice Gulpease)", `${fmt(s.metriche.gulpease)} su 100`],
+        ...(s.ripetute[0] ? ([["Parola più ripetuta", `«${s.ripetute[0].parola}», ${s.ripetute[0].volte} volte`]] as [string, string][]) : []),
+      ]
+    : [];
   return (
-    <section className="hp-section hp-demo" aria-labelledby="hp-demo-title">
-      <div className="hp-wrap">
-        <header className="hp-head hp-head--split">
-          <div>
-            <Kicker>Il lavoro sulla pagina</Kicker>
-            <h2 id="hp-demo-title" className="hp-title">Correzione o editing? <em>La differenza</em> si vede.</h2>
-          </div>
-          <p>Lo stesso paragrafo, due interventi diversi. La correzione bozze sistema la forma; l’editing lavora su ritmo, chiarezza e struttura. In entrambi i casi la decisione finale resta tua.</p>
-        </header>
-        <div className="hp-demo__original">
-          <span className="hp-demo__label">Originale</span>
-          <p>Quando torno al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case era sempre li, e la piazza era sempre quella piazza che conosceva cosi bene, perchè ci aveva giocato da bambino.</p>
+    <section className="hp-section hp-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
+      <div className="hp-wrap hp-calamo__grid">
+        <div className="hp-calamo__copy">
+          <h2 id="hp-calamo-title" className="hp-title hp-title--light">Il tuo manoscritto è pronto per il prossimo passo?</h2>
+          <p><strong className="hp-calamo__name">Calamo</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
+          <ol className="hp-steps">
+            <li><span><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</span></li>
+            <li><span><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</span></li>
+            <li><span><strong>Decidi tu il seguito.</strong> Report via email, parere di un editor o preventivo.</span></li>
+          </ol>
+          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo testo</Link>
+          <p className="hp-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
         </div>
-        <p className="hp-demo__legend">
-          <del>barrato</del> = tolto · <ins>sottolineato</ins> = aggiunto
-        </p>
-        <div className="hp-demo__grid">
-          <article className="hp-demo__card">
-            <span className="hp-demo__label">Correzione bozze</span>
-            <p>
-              Quando <del>torno</del> <ins>tornò</ins> al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case <del>era</del> <ins>erano</ins> sempre <del>li</del> <ins>lì</ins>, e la piazza era sempre quella piazza che conosceva <del>cosi</del> <ins>così</ins> bene, <del>perchè</del> <ins>perché</ins> ci aveva giocato da bambino.
-            </p>
-            <ul>
-              <li>Accenti e refusi</li>
-              <li>Concordanze grammaticali</li>
-              <li>Ripetizioni e ritmo restano come li hai scritti</li>
-            </ul>
-            <Link href="/servizi/correzione-bozze" className="hp-link">La correzione bozze <ArrowRight size={16} aria-hidden /></Link>
-          </article>
-          <article className="hp-demo__card hp-demo__card--accent">
-            <span className="hp-demo__label">Editing</span>
-            <p>
-              Quando tornò al paese<ins>,</ins> <del>si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale</del> <ins>tutto gli sembrò diverso e, insieme, identico</ins>. Le case erano <del>sempre</del> <ins>ancora</ins> lì<del>, e la piazza era sempre quella piazza che conosceva così bene, perché ci aveva giocato da bambino</del><ins>; la piazza era quella dei suoi giochi di bambino</ins>.
-            </p>
-            <ul>
-              <li>Ripetizioni tolte, frasi più asciutte</li>
-              <li>Ritmo e chiarezza</li>
-              <li>Ogni proposta discussa con l’autore</li>
-            </ul>
-            <Link href="/servizi/editing" className="hp-link">L’editing <ArrowRight size={16} aria-hidden /></Link>
-          </article>
-        </div>
-        <p className="hp-note">Testo dimostrativo, creato per questo confronto.</p>
+        {s && (
+          <figure className="hp-specimen">
+            <figcaption>Le misure del paragrafo qui sopra, calcolate da Calamo</figcaption>
+            <dl>
+              {rows.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </figure>
+        )}
       </div>
     </section>
   );
@@ -166,71 +190,22 @@ function Services() {
   };
   return (
     <section className="hp-section hp-services" aria-labelledby="hp-services-title">
-      <div className="hp-wrap hp-services__grid">
-        <header className="hp-head hp-services__head">
-          <Kicker>Servizi</Kicker>
-          <h2 id="hp-services-title" className="hp-title">Tutto ciò che serve a un libro <em>fatto bene.</em></h2>
-          <p>Scegli un singolo servizio o l’intero percorso. Ogni lavorazione ha un responsabile e passa dalla tua approvazione.</p>
-          <Link href="/servizi" className="hp-link">Tutti i servizi <ArrowRight size={16} aria-hidden /></Link>
+      <div className="hp-wrap">
+        <header className="hp-head hp-head--wide">
+          <h2 id="hp-services-title" className="hp-title">Sette mestieri del libro, un solo referente.</h2>
+          <p>Scegli un servizio o l’intero percorso. Ogni lavorazione ha un responsabile e passa dalla tua approvazione.</p>
         </header>
-        <ol className="hp-index">
-          {services.map((s, i) => (
+        <ul className="hp-catalog">
+          {services.map((s) => (
             <li key={s.slug}>
               <Link href={`/servizi/${s.slug}`}>
-                <span className="hp-index__n">{String(i + 1).padStart(2, "0")}</span>
-                <span className="hp-index__body">
-                  <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
-                  <span>{blurb[s.slug] ?? s.lead}</span>
-                </span>
-                <ArrowUpRight size={20} aria-hidden className="hp-index__arrow" />
+                <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
+                <span>{blurb[s.slug] ?? s.lead}</span>
               </Link>
             </li>
           ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-function Calamo() {
-  const metrics = [
-    ["Lunghezza", "Parole, battute e cartelle editoriali"],
-    ["Ritmo", "Lunghezza media delle frasi e frasi molto lunghe"],
-    ["Leggibilità", "Indice Gulpease, spiegato per il tuo genere"],
-    ["Lessico", "Varietà delle parole e ripetizioni più frequenti"],
-    ["Stile", "Avverbi in -mente e quota di dialogo"],
-  ];
-  return (
-    <section className="hp-section hp-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
-      <div className="hp-wrap hp-calamo__grid">
-        <div className="hp-calamo__copy">
-          <Kicker tone="light">Calamo · analisi gratuita del testo</Kicker>
-          <h2 id="hp-calamo-title" className="hp-title hp-title--light">Il tuo manoscritto è pronto per il <em>prossimo passo?</em></h2>
-          <p>Incolla un capitolo o carica un file: in pochi secondi vedi le misure che un editor guarda per prime. Gratis, senza registrazione.</p>
-          <ol className="hp-steps">
-            <li><span><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</span></li>
-            <li><span><strong>Leggi le statistiche.</strong> Subito, con una spiegazione per ogni numero.</span></li>
-            <li><span><strong>Decidi tu il seguito.</strong> Report via email, parere di un editor o preventivo.</span></li>
-          </ol>
-          <div className="hp-calamo__actions">
-            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo testo <ArrowRight size={18} aria-hidden /></Link>
-          </div>
-          <p className="hp-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
-        </div>
-        <div className="hp-calamo__panel" aria-label="Cosa misura l’analisi gratuita">
-          <div className="hp-calamo__panel-head">
-            <span>Cosa misura</span>
-            <span className="hp-calamo__pill"><Lock size={13} aria-hidden /> Nel tuo browser</span>
-          </div>
-          <dl>
-            {metrics.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        </ul>
+        <Link href="/servizi" className="hp-link">Tutti i servizi</Link>
       </div>
     </section>
   );
@@ -241,32 +216,29 @@ function QuoteSection() {
     ["Lunghezza del testo", "Parole o cartelle: il preventivatore le conta per te."],
     ["Profondità dell’intervento", "Correzione, editing leggero o strutturale."],
     ["Modalità di lavorazione", "Solo lavoro umano o con strumenti di supporto."],
-    ["Tempistiche", "Tempi standard o prioritari."],
+    ["Tempi", "Standard o prioritari."],
     ["Servizi richiesti", "Copertina, impaginazione, ebook, pubblicazione."],
   ];
   return (
     <section className="hp-section hp-quote" aria-labelledby="hp-quote-title">
+      <Monogram className="hp-quote__mono" />
       <div className="hp-wrap hp-quote__grid">
         <header className="hp-head">
-          <Kicker>Preventivo personalizzato</Kicker>
-          <h2 id="hp-quote-title" className="hp-title">Ogni libro è diverso. <em>Anche il suo preventivo.</em></h2>
-          <p>Il prezzo dipende da come è fatto il tuo progetto. Configuralo in pochi minuti: ottieni una stima subito, senza lasciare dati, e se vuoi un preventivo personalizzato verificato dal team.</p>
+          <h2 id="hp-quote-title" className="hp-title hp-title--light">Ogni libro è diverso. Anche il suo preventivo.</h2>
+          <p>Il prezzo dipende da come è fatto il tuo progetto. Configuralo in pochi minuti: ottieni una stima subito, senza lasciare dati, e se vuoi un preventivo verificato dal team.</p>
           <div className="hp-quote__actions">
-            <Link href="/preventivo" className="hp-btn hp-btn--dark">Scopri quanto costa il tuo progetto <ArrowRight size={18} aria-hidden /></Link>
+            <Link href="/preventivo" className="hp-btn hp-btn--notte">Scopri quanto costa il tuo progetto</Link>
             <AssistantLauncher />
           </div>
         </header>
-        <ol className="hp-factors">
-          {factors.map(([k, v], i) => (
-            <li key={k}>
-              <span className="hp-factors__n">{i + 1}</span>
-              <div>
-                <strong>{k}</strong>
-                <span>{v}</span>
-              </div>
-            </li>
+        <dl className="hp-factors">
+          {factors.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
           ))}
-        </ol>
+        </dl>
       </div>
     </section>
   );
@@ -274,49 +246,38 @@ function QuoteSection() {
 
 function Method() {
   const trust = [
-    { icon: Lock, title: "Riservatezza", text: "Il testo lo leggono solo le persone che lavorano al tuo libro." },
-    { icon: ShieldCheck, title: "Diritti tuoi", text: "Condividere il manoscritto non trasferisce i diritti; nel ghostwriting li fissa il contratto." },
-    { icon: CheckCircle2, title: "Approvazioni", text: "Ogni consegna passa da te: approvi o chiedi una revisione." },
-    { icon: Users, title: "Competenze", text: "Editor, grafici e specialisti di pubblicazione, coordinati da un unico referente." },
+    { title: "Riservatezza", text: "Il testo lo leggono solo le persone che lavorano al tuo libro." },
+    { title: "Diritti tuoi", text: "Condividere il manoscritto non trasferisce i diritti; nel ghostwriting li fissa il contratto." },
+    { title: "Approvazioni", text: "Ogni consegna passa da te: approvi o chiedi una revisione." },
+    { title: "Un referente", text: "Editor, grafici e specialisti di pubblicazione, coordinati da una persona." },
   ];
   return (
     <section className="hp-section hp-method" aria-labelledby="hp-method-title">
       <div className="hp-wrap">
-        <header className="hp-head hp-head--split">
-          <div>
-            <Kicker>Metodo e fiducia</Kicker>
-            <h2 id="hp-method-title" className="hp-title">Persone vere, <em>fasi chiare.</em></h2>
-          </div>
-          <p>Un processo scritto prima di iniziare, una persona di riferimento e uno spazio dove vedi a che punto è il tuo libro.</p>
+        <header className="hp-head hp-head--wide">
+          <h2 id="hp-method-title" className="hp-title">Come lavoriamo.</h2>
+          <p>Un processo scritto prima di iniziare, una persona di riferimento e uno spazio online dove vedi a che punto è il tuo libro.</p>
         </header>
-        <div className="hp-method__grid">
-          <div className="hp-method__photo">
-            <Image src="/images/editorial-hero.webp" alt="Un libro rilegato in tela corallo accanto a una pila di fogli scritti a mano" fill sizes="(max-width: 900px) 100vw, 45vw" />
-          </div>
-          <ol className="hp-timeline">
-            {workflow.map(([t, d], i) => (
-              <li key={t}>
-                <span>{String(i + 1).padStart(2, "0")}</span>
-                <div>
-                  <strong>{t}</strong>
-                  <p>{d}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <ul className="hp-trust">
-          {trust.map(({ icon: Icon, title, text }) => (
-            <li key={title}>
-              <Icon size={22} aria-hidden />
-              <strong>{title}</strong>
-              <span>{text}</span>
+        <ol className="hp-timeline">
+          {workflow.map(([t, d], i) => (
+            <li key={t}>
+              <span className="hp-timeline__n" aria-hidden>{i + 1}</span>
+              <strong>{t}</strong>
+              <p>{d}</p>
             </li>
           ))}
-        </ul>
+        </ol>
+        <dl className="hp-trust">
+          {trust.map(({ title, text }) => (
+            <div key={title}>
+              <dt>{title}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="hp-method__links">
-          <Link href="/come-funziona" className="hp-link">Come funziona, fase per fase <ArrowRight size={16} aria-hidden /></Link>
-          <Link href="/chi-siamo" className="hp-link">Chi siamo <ArrowRight size={16} aria-hidden /></Link>
+          <Link href="/come-funziona" className="hp-link">Come funziona, fase per fase</Link>
+          <Link href="/chi-siamo" className="hp-link">Chi siamo</Link>
         </div>
       </div>
     </section>
@@ -328,22 +289,19 @@ function Consultations() {
   return (
     <section className="hp-section hp-consult" id="consulenze" aria-labelledby="hp-consult-title">
       <div className="hp-wrap">
-        <header className="hp-head hp-head--split">
-          <div>
-            <Kicker>Consulenze</Kicker>
-            <h2 id="hp-consult-title" className="hp-title">Un professionista <em>al tuo fianco.</em></h2>
-          </div>
-          <p>Prima di decidere puoi parlarne con noi. Il colloquio conoscitivo è gratuito; per un parere professionale sul testo c’è la consulenza con un editor.</p>
+        <header className="hp-head hp-head--wide">
+          <h2 id="hp-consult-title" className="hp-title">Un professionista al tuo fianco, prima di decidere.</h2>
+          <p>Il colloquio conoscitivo è gratuito; per un parere professionale sul testo c’è la consulenza con un editor.</p>
         </header>
         <div className="hp-consult__grid">
           {catalog.items.filter((c) => c.active).map((c) => (
-            <article key={c.key} className={"hp-consult__card" + (c.free ? " is-free" : "")}>
-              <span className="hp-consult__price">{consultationPriceLabel(c, catalog)}</span>
+            <article key={c.key} className={"hp-consult__item" + (c.free ? " is-free" : "")}>
+              <p className="hp-consult__price">{consultationPriceLabel(c, catalog)}</p>
               <h3>{c.title}</h3>
               <p className="hp-consult__who">{c.who}</p>
               <p>{c.description}</p>
               <Link href={`/contatti?motivo=consulenza&tipo=${c.key}`} className="hp-link">
-                {c.free ? "Richiedi il colloquio" : "Richiedi la consulenza"} <ArrowRight size={16} aria-hidden />
+                {c.free ? "Richiedi il colloquio" : "Richiedi la consulenza"}
               </Link>
             </article>
           ))}
@@ -358,8 +316,7 @@ function Faq() {
     <section className="hp-section hp-faq" aria-labelledby="hp-faq-title">
       <div className="hp-wrap hp-faq__grid">
         <header className="hp-head">
-          <Kicker>Domande frequenti</Kicker>
-          <h2 id="hp-faq-title" className="hp-title">Prima di <em>iniziare.</em></h2>
+          <h2 id="hp-faq-title" className="hp-title">Prima di iniziare.</h2>
           <p>Non trovi la risposta? <Link href="/contatti" className="hp-link">Scrivici</Link></p>
         </header>
         <div className="hp-faq__list">
@@ -379,11 +336,11 @@ function FinalCta() {
   return (
     <section className="hp-final" aria-labelledby="hp-final-title">
       <div className="hp-wrap hp-final__inner">
-        <h2 id="hp-final-title" className="hp-display hp-display--md">Il prossimo capitolo <em>è il tuo.</em></h2>
+        <h2 id="hp-final-title" className="hp-display hp-display--md">Il prossimo capitolo è il tuo.</h2>
         <div className="hp-final__actions">
-          <Link href="/preventivo" className="hp-btn hp-btn--primary">Calcola il tuo preventivo <ArrowRight size={18} aria-hidden /></Link>
+          <Link href="/preventivo" className="hp-btn hp-btn--primary">Calcola il tuo preventivo</Link>
           <Link href="/analisi-manoscritto" className="hp-btn hp-btn--ghost">Analizza il tuo testo</Link>
-          <Link href="/contatti?motivo=consulenza&tipo=conoscitivo" className="hp-link hp-link--light">Richiedi un colloquio gratuito <ArrowRight size={16} aria-hidden /></Link>
+          <Link href="/contatti?motivo=consulenza&tipo=conoscitivo" className="hp-link hp-link--light">Richiedi un colloquio gratuito</Link>
         </div>
       </div>
     </section>
@@ -395,10 +352,10 @@ export function HomePage() {
     <div className="hp">
       <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <Hero />
+      <Pencils />
       <Paths />
-      <Demonstration />
-      <Services />
       <Calamo />
+      <Services />
       <QuoteSection />
       <Method />
       <Consultations />
