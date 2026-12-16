@@ -108,8 +108,8 @@ export function VoiceBrief({
         {voice.listening
           ? "Microfono attivo. Il testo apparirà qui: controllalo prima di confermare."
           : voice.supported
-            ? "Il browser gestisce la dettatura e può usare il suo servizio vocale. Il microfono si attiva solo su tua richiesta."
-            : "Puoi scrivere il progetto. La dettatura non è disponibile in questo browser."}
+            ? "Il microfono si attiva solo se lo chiedi. La dettatura passa dal servizio vocale del tuo browser."
+            : "Il testo resta modificabile finché non confermi."}
       </p>
     </section>
   );

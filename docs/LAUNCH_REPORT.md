@@ -40,6 +40,14 @@ Legenda degli esiti: **PASS** provato davvero · **FAIL** provato e non funziona
 | Indicizzazione | DEFERRED | resta bloccata finché `PROEMIOS_PRODUCTION_READY=1` non viene autorizzato |
 | Dominio `proemios.io` su Vercel, HTTPS, www → apex | BLOCKED | il token Vercel salvato non ha accesso al team |
 
+### Aggiornamento 16/12/2026, mattina
+
+- **Vendita assistita**: finché accessi ed email non sono attivi (`authConfigured()` e `mailConfigured()`), la pagina finale del preventivo non propone «Crea l'account» né il pagamento online. Registra il pacchetto scelto e dice che il consulente commerciale ricontatta il cliente. Test: `tests/assisted-sale.test.ts`. Anche il footer nasconde «Accedi all'area autori».
+- FAQ: tolta la promessa «i pagamenti passano da Stripe» (checkout non collaudato); aggiunte risposte dirette su editing/correzione bozze, ghostwriting, cartelle, pubblicazione, uso dell'AI e protezione dei manoscritti. Le pagine editing, correzione bozze e ghostwriting hanno FAQ specifiche, anche in FAQPage, e title più descrittivi.
+- Testi: «Preventivo basato sulle tariffe configurate» sostituito con un testo per il cliente; la nota sulla dettatura dice solo ciò che serve per la privacy.
+- Audit dei fogli di stile e piano di consolidamento: `CSS_AUDIT.md`.
+- Da confermare dal titolare prima di pubblicizzarli: acconto 40% (`DEPOSIT_RATE`), urgenza +30% (`RUSH_SURCHARGE`). PayPal non è integrato e non compare nel sito pubblico.
+
 ### Livello B · piattaforma completa
 
 | Controllo | Esito | Motivo |

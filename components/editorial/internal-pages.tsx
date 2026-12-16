@@ -14,7 +14,7 @@ import {
   Agency,
   BeforeAfter,
 } from "./proemios";
-import { services, paths, articles } from "@/lib/editorial-content";
+import { services, paths, articles, serviceFaq } from "@/lib/editorial-content";
 
 export const routeTitles: Record<string, string> = {
   servizi: "Servizi editoriali",
@@ -94,7 +94,7 @@ function FAQ({ items }: { items: [string, string][] }) {
     </div>
   );
 }
-const sharedFAQ: [string, string][] = [
+export const sharedFAQ: [string, string][] = [
   [
     "Quanto costa il servizio?",
     "Il preventivo dipende da lunghezza, stato del testo, tipo di intervento e consegne. Il configuratore usa i nostri listini reali e propone percorsi secondo i servizi selezionati. Possiamo verificarli insieme.",
@@ -137,7 +137,7 @@ function ServicePage({ slug }: { slug: string }) {
               Il perimetro si concorda prima. Le decisioni editoriali si condividono durante il
               percorso.
             </p>
-            <small>Preventivo basato sulle tariffe configurate</small>
+            <small>Prima di iniziare ricevi una proposta chiara, voce per voce.</small>
           </>
         }
       />
@@ -175,7 +175,7 @@ function ServicePage({ slug }: { slug: string }) {
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <h2>Prima di iniziare.</h2>
-          <FAQ items={sharedFAQ} />
+          <FAQ items={[...(serviceFaq[slug] ?? []), ...sharedFAQ]} />
           <div className="related-links">
             {services
               .filter((x) => x.slug !== slug && x.group === s.group)

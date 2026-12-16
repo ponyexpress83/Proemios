@@ -108,7 +108,7 @@ export function Header({ accountsReady = false }: { analysisReady?: boolean; acc
     </>
   );
 }
-export function Footer() {
+export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
   const cols = [
     ["Servizi", ...services.map((s) => [s.title, "/servizi/" + s.slug])],
     ["Percorsi", ...paths.map((p) => [p.title, "/percorsi/" + p.slug])],
@@ -138,9 +138,15 @@ export function Footer() {
               Costi chiari. Scelte condivise. La tua voce, sempre.
             </p>
           </div>
-          <Link href="/accedi" className="text-link">
-            Accedi all’area autori <ArrowRight size={18} />
-          </Link>
+          {accountsReady ? (
+            <Link href="/accedi" className="text-link">
+              Accedi all’area autori <ArrowRight size={18} />
+            </Link>
+          ) : (
+            <Link href="/preventivo" className="text-link">
+              Calcola il tuo preventivo <ArrowRight size={18} />
+            </Link>
+          )}
         </div>
         <div className="footer-columns">
           {cols.map((c) => (

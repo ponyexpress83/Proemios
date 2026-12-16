@@ -1,5 +1,5 @@
-import { InternalPage } from '@/components/editorial/internal-pages';
-import { services as editorialServices } from '@/lib/editorial-content';
+import { InternalPage, sharedFAQ } from '@/components/editorial/internal-pages';
+import { services as editorialServices, serviceSeoTitles, serviceFaq } from '@/lib/editorial-content';
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
@@ -32,7 +32,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const premium=editorialServices.find(s=>s.slug===slug);
-  if(premium)return metadatiPagina({titolo:premium.title,descrizione:premium.description,path:`/servizi/${slug}`});
+  if(premium)return metadatiPagina({titolo:serviceSeoTitles[slug] ?? premium.title,descrizione:premium.description,path:`/servizi/${slug}`});
   const servizio = getService(slug);
   if (!servizio) return {};
   return metadatiPagina({
@@ -52,6 +52,7 @@ export default async function ServizioPage({ params }: { params: Promise<{ slug:
         <JsonLd
           data={[
             serviceJsonLd({ nome: editoriale.title, descrizione: editoriale.description, slug }),
+            faqJsonLd([...(serviceFaq[slug] ?? []), ...sharedFAQ].map(([q, a]) => ({ q, a }))),
             breadcrumbJsonLd([
               { nome: "Home", path: "/" },
               { nome: "Servizi", path: "/servizi" },

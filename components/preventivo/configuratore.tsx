@@ -86,7 +86,7 @@ function track(name: string, quoteId?: string) {
  * modificabili e non si chiedono due volte. Importi e acquistabilità li
  * decide sempre il server.
  */
-export function Configuratore({ precompilato, demoMode = false, analysisReady = false, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
+export function Configuratore({ precompilato, demoMode = false, analysisReady = false, accountsReady = true, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; accountsReady?: boolean; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [analysisReport, setAnalysisReport] = useState<ReportCompleto | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
@@ -352,7 +352,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
       <div>
         {progress}
         <div className="mb-10">
-          <p className="apparato text-ottone">{risultato.commercialState === "offer" ? "Proposta acquistabile" : "Stima indicativa"}</p>
+          <p className="apparato text-ottone">{risultato.commercialState === "offer" && accountsReady ? "Proposta acquistabile" : "Stima indicativa"}</p>
           <h2 className="font-display text-inchiostro mt-3 text-3xl font-medium">
             {new Set(risultato.esito.packages.map((p) => p.tier)).size === 1 ? "La proposta per il tuo servizio" : "Tre modi di fare questo libro"}
           </h2>
@@ -360,11 +360,13 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             {risultato.demo
               ? "Questo è un preventivo dimostrativo: nessuna email è stata inviata e nessun pagamento viene addebitato."
               : risultato.commercialState === "offer"
-                ? "Prezzo e condizioni sono quelli di listino per questo servizio: puoi confermare e pagare l'acconto dopo aver creato l'account."
-                : "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto: lo chiedi con un clic dalla tua area, dopo aver creato l'account."}
+                ? accountsReady ? "Prezzo e condizioni sono quelli di listino per questo servizio: puoi confermare e pagare l'acconto dopo aver creato l'account." : "Prezzo e condizioni sono quelli di listino per questo servizio: il nostro consulente ti contatta per la conferma."
+                : accountsReady
+                  ? "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto: lo chiedi con un clic dalla tua area, dopo aver creato l'account."
+                  : "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto e ti ricontatta."}
           </p>
         </div>
-        <RisultatoPreventivo esito={risultato.esito} quoteId={risultato.quoteId} commercialState={risultato.commercialState} expiresAt={risultato.expiresAt} demo={risultato.demo} dettagli={risultato.dettagli} />
+        <RisultatoPreventivo esito={risultato.esito} quoteId={risultato.quoteId} commercialState={risultato.commercialState} expiresAt={risultato.expiresAt} demo={risultato.demo} dettagli={risultato.dettagli} accountsReady={accountsReady} />
       </div>
     );
   }

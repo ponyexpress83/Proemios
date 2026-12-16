@@ -43,7 +43,7 @@ export function SiteChrome({ children, analysisReady = false, accountsReady = fa
       <main id="contenuto">
         <div className={modern ? "editorial-content" : "legacy-content"}>{children}</div>
       </main>
-      <Footer />
+      <Footer accountsReady={accountsReady} />
       <WhatsappButton />
     </div>
   );

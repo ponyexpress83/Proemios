@@ -10,6 +10,7 @@ import { ModuloAgenzia } from "@/components/moduli/modulo-agenzia";
 import { publicEnv, env } from "@/lib/env";
 import type { ServiceCatalog, VatPolicy } from "@/lib/service-catalog";
 import { analysisConfigured } from "@/lib/platform/analysis";
+import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
 import { WhatsappInline } from "@/components/marketing/whatsapp-inline";
 export function QuotePage({ precompilato, catalog, vat }: { precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
@@ -34,6 +35,7 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
             precompilato={precompilato}
             demoMode={demoAttiva()}
             analysisReady={demoAttiva() || analysisConfigured()}
+            accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
             retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}

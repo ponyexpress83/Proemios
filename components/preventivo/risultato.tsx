@@ -17,9 +17,10 @@ import { Costi, vociPacchetto } from "./costi";
  * riproposto dopo registrazione o accesso; il percorso interno di ritorno
  * porta alla pagina di conferma con la scelta ancora presente.
  */
-export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null }) {
+export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean }) {
   const [chosen, setChosen] = useState<string | null>(esito.packages.find((p) => p.recommended)?.tier ?? null);
-  const offer = commercialState === "offer";
+  // Senza area autore attiva la vendita è assistita: niente account né pagamento online.
+  const offer = commercialState === "offer" && accountsReady;
   // Sotto la soglia e per i progetti standard non serve una videocall: basta la verifica di fattibilità.
   const direct = dettagli?.journey === "direct";
   const consigliato = esito.packages.find((p) => p.recommended);
@@ -65,7 +66,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
               <><p className="apparato text-stampa mt-5">{PREVENTIVO.escluso}</p><ul className="mt-3 flex-1 space-y-1.5">{p.excludes.map((v, i) => <li key={i} className="font-lettura text-stampa text-sm">{v}</li>)}</ul></>
             ) : <div className="flex-1" />}
             <button type="button" className={cx("garbo rounded-campo mt-6 border px-4 py-2 text-sm", chosen === p.tier ? "border-ottone bg-ottone/15 text-inchiostro" : "border-filetto text-stampa hover:border-ottone")} aria-pressed={chosen === p.tier} onClick={() => choose(p.tier)}>{chosen === p.tier ? "Pacchetto scelto" : "Scegli questo pacchetto"}</button>
-            <BottoneLink href={registration(p.tier)} className="mt-3 w-full" onClick={() => choose(p.tier)}>{offer ? "Crea l’account e conferma →" : "Crea l’account e chiedi la proposta →"}</BottoneLink>
+            {accountsReady && <BottoneLink href={registration(p.tier)} className="mt-3 w-full" onClick={() => choose(p.tier)}>{offer ? "Crea l’account e conferma →" : "Crea l’account e chiedi la proposta →"}</BottoneLink>}
           </div>
         ))}
       </div>
@@ -74,10 +75,16 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
 
       <MotivoFeedback quoteId={quoteId} demo={demo} />
 
-      <p className="prosa mt-6">
-        Abbiamo registrato la richiesta e ti abbiamo scritto. Crea l’account con lo stesso indirizzo email: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}
-        <Link href={chosen ? login(chosen) : ("/accedi" as Route)} className="hover:text-ottone underline">Hai già un account? Accedi.</Link>
-      </p>
+      {accountsReady ? (
+        <p className="prosa mt-6">
+          Abbiamo registrato la richiesta: la conferma arriva all’indirizzo email indicato. Crea l’account con lo stesso indirizzo: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}
+          <Link href={chosen ? login(chosen) : ("/accedi" as Route)} className="hover:text-ottone underline">Hai già un account? Accedi.</Link>
+        </p>
+      ) : (
+        <p className="prosa mt-6" data-testid="vendita-assistita">
+          Abbiamo registrato la richiesta e il pacchetto che hai scelto. Il nostro consulente commerciale ti contatta per verificare il progetto e mandarti la proposta da confermare, con le modalità di pagamento.
+        </p>
+      )}
 
       <Filetto className="mt-10" tono="carta" />
       <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr] sm:gap-10">
