@@ -65,6 +65,8 @@ const TITLES: Record<Question, string> = {
   tempi: "Hai una scadenza?",
   extra: "Vuoi aggiungere altro?",
 };
+const MEMORIA = "proemios:preventivo:v1";
+type Memoria = { v: 1; search: string; stato: Omit<Stato, "nome" | "email" | "telefono" | "note" | "contatti">; answered: string[]; atProposal: boolean; lenText: string | null };
 const MOMENTS = ["Il tuo progetto", "La tua proposta", "Conferma"] as const;
 function track(name: string, quoteId?: string) {
   try {
@@ -84,7 +86,7 @@ function track(name: string, quoteId?: string) {
  * modificabili e non si chiedono due volte. Importi e acquistabilità li
  * decide sempre il server.
  */
-export function Configuratore({ precompilato, demoMode = false, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
+export function Configuratore({ precompilato, demoMode = false, analysisReady = false, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [analysisReport, setAnalysisReport] = useState<ReportCompleto | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
@@ -171,10 +173,47 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
   useEffect(() => {
     if (!started.current) { started.current = true; track("quote_started"); }
   }, []);
+  // Le risposte (mai nome, email, telefono o note) restano nella scheda del browser:
+  // una ricarica o il tasto Indietro non fanno ripartire da capo. Solo se la pagina
+  // è stata aperta con gli stessi parametri, così un link nuovo vale sempre.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const n = (window.history.state as { proemiosPreventivo?: unknown } | null)?.proemiosPreventivo;
+    if (typeof n === "number") histN.current = n;
+    try {
+      const raw = sessionStorage.getItem(MEMORIA);
+      if (!raw) return;
+      const salvato = JSON.parse(raw) as Memoria;
+      if (salvato.v !== 1 || salvato.search !== window.location.search) return;
+      setS((prev) => ({ ...prev, ...salvato.stato }));
+      setAnswered(new Set(salvato.answered.filter((q): q is Question => (QUESTIONS as string[]).includes(q))));
+      setAtProposal(salvato.atProposal);
+      setLenText(salvato.lenText);
+    } catch {
+      /* memoria non disponibile: si riparte dal primo passo */
+    }
+  }, []);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (risultato) { sessionStorage.removeItem(MEMORIA); return; }
+      const { nome: _n, email: _e, telefono: _t, note: _no, contatti: _c, ...stato } = s;
+      const memoria: Memoria = { v: 1, search: window.location.search, stato, answered: [...answered], atProposal, lenText };
+      sessionStorage.setItem(MEMORIA, JSON.stringify(memoria));
+    } catch {
+      /* navigazione privata o spazio pieno: il preventivo funziona lo stesso */
+    }
+  }, [s, answered, atProposal, lenText, risultato]);
   useEffect(() => {
     if (moment === 2 && !risultato) track("estimate_viewed");
   }, [moment, risultato]);
   const previousKey = useRef<string>("");
+  const fromHistory = useRef(false);
+  const backRef = useRef<() => boolean>(() => false);
+  const forwardRef = useRef<() => boolean>(() => false);
+  const histN = useRef(0);
   useEffect(() => {
     const key = `${moment}:${current ?? "proposta"}`;
     if (previousKey.current === key) return;
@@ -182,9 +221,12 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
     previousKey.current = key;
     // All'apertura la pagina resta in cima: fuoco e scorrimento solo al cambio di passo.
     if (firstRender) return;
+    // Ogni passo entra nella cronologia: il tasto Indietro del browser torna al passo prima.
+    if (fromHistory.current) fromHistory.current = false;
+    else if (!risultato) { histN.current += 1; window.history.pushState({ proemiosPreventivo: histN.current }, ""); }
     question.current?.focus({ preventScroll: true });
     question.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }, [moment, current]);
+  }, [moment, current, risultato]);
   const valid = (q: Question): boolean => {
     switch (q) {
       case "tipo": return s.tipo !== null;
@@ -200,16 +242,31 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
     setEditing(null);
     setErrore("");
   }
-  function back() {
+  /** Torna al passo precedente; false se si è già al primo. */
+  function back(): boolean {
     if (current) {
       const index = QUESTIONS.indexOf(current);
-      if (index > 0) { const prev = QUESTIONS[index - 1]!; setAnswered((set) => { const next = new Set(set); next.delete(prev); return next; }); setEditing(null); }
-      return;
+      if (index > 0) { const prev = QUESTIONS[index - 1]!; setAnswered((set) => { const next = new Set(set); next.delete(prev); return next; }); setEditing(null); return true; }
+      return false;
     }
     // Dalla proposta si torna all'ultima domanda, senza perdere niente.
     setAtProposal(false);
     setEditing("extra");
+    return true;
   }
+  backRef.current = back;
+  forwardRef.current = () => (current && valid(current) ? (answer(current), true) : false);
+  useEffect(() => {
+    // Indietro del browser = passo precedente; Avanti = conferma il passo, se valido.
+    const onPop = (e: PopStateEvent) => {
+      const n = typeof (e.state as { proemiosPreventivo?: unknown } | null)?.proemiosPreventivo === "number" ? (e.state as { proemiosPreventivo: number }).proemiosPreventivo : 0;
+      const avanti = n > histN.current;
+      histN.current = n;
+      fromHistory.current = avanti ? forwardRef.current() : backRef.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const chips = QUESTIONS.filter((q) => answered.has(q) && q !== current).map((q) => ({
     q,
     label: q === "tipo" ? TIPI_PROGETTO.find((o) => o.valore === s.tipo)?.label : q === "testo" ? STATI_TESTO.find((o) => o.valore === s.statoTesto)?.label : q === "dimensione" ? `${numero(s.parole)} parole` : q === "servizi" ? (s.servizi.length ? `${s.soloServizio ? "Solo " : ""}${s.servizi.map((k) => SERVIZI.find((o) => o.valore === k)?.label).filter(Boolean).join(", ")}` : "Servizi dal percorso") : q === "tempi" ? TEMPI.find((o) => o.valore === s.tempi)?.label : [s.extras.length ? `${s.extras.length} ${s.extras.length === 1 ? "servizio aggiuntivo" : "servizi aggiuntivi"}` : "Nessun servizio aggiuntivo", s.lavorazione === "human_only" ? "senza AI" : s.lavorazione === "ai_assisted" ? "assistita dall'AI" : ""].filter(Boolean).join(" · "),
@@ -333,7 +390,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
                   <div key={p.tier} className={cx("rounded-scheda border p-5", p.recommended ? "border-ottone bg-carta-alta" : "border-filetto bg-carta-alta")}>
                     <p className="font-display text-inchiostro text-xl">{p.name}</p>
                     <p className="cifre text-inchiostro mt-2 text-2xl">{euro(p.total)}</p>
-                    <p className="apparato text-stampa mt-1">acconto {euro(p.deposit)}{vat.vatMode === "excluded" ? ` · con IVA ${euroCents(withVat(Math.round(p.total * 100), vat).grossCents)}` : vat.vatMode === "included" ? " · IVA inclusa" : ""}</p>
+                    <p className="apparato text-stampa mt-1">acconto {euro(p.deposit)}{vat.vatMode === "excluded" ? ` · totale con IVA ${euroCents(withVat(Math.round(p.total * 100), vat).grossCents)}` : vat.vatMode === "included" ? " · IVA inclusa" : ""}</p>
                     <ul className="mt-3 space-y-1">{p.lineItems.map((li) => <li key={li.key} className="font-lettura text-stampa text-sm">{li.label}</li>)}</ul>
                   </div>
                 ))}
@@ -368,7 +425,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
             <Bottone variante="primario" misura="grande" onClick={calcola} disabled={invio || !anteprima}>{invio ? UI.caricamento : "Salva la proposta e continua →"}</Bottone>
           </div>
         </div>
-        <Riepilogo anteprima={anteprima} demoMode={demoMode} manuscript={manuscript} statoTesto={s.statoTesto} dettagli={dettagli} />
+        <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} />
       </div>
     );
   }
@@ -421,7 +478,7 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
                   </div>
                 </details>
               )}
-              {manuscript && (
+              {manuscript && analysisReady && (
                 <div className="optional-analysis-step mt-8">
                   <p>Vuoi una prima valutazione del manoscritto? È facoltativa e distinta dal conteggio: metriche del testo e una prima indicazione automatica degli interventi. Richiede nome, email e presa visione della privacy.</p>
                   {!analysisOpen && !analysisReport && <Bottone variante="secondario" className="mt-3" onClick={() => setAnalysisOpen(true)}>Aggiungi la valutazione facoltativa</Bottone>}
@@ -452,6 +509,12 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
                 <button type="button" aria-pressed={!s.soloServizio} className={!s.soloServizio ? "rounded-xl border border-[#f16650] bg-[#fff0eb] px-4 py-3" : "rounded-xl border px-4 py-3"} onClick={() => setS((prev) => ({ ...prev, soloServizio: false }))}>Percorso completo</button>
               </div>
               <Griglia>{SERVIZI.map((o) => <Opzione key={o.valore} scelta={s.servizi.includes(o.valore)} label={o.label} nota={o.nota} casella onClick={() => agg("servizi", s.servizi.includes(o.valore) ? s.servizi.filter((x) => x !== o.valore) : s.soloServizio ? [o.valore] : [...s.servizi, o.valore])} />)}</Griglia>
+              {!s.soloServizio && !soloGrafica && s.servizi.length === 1 && (
+                <p className="glossa text-stampa mt-4" role="status">
+                  Hai scelto un solo servizio: nel percorso completo lo combiniamo con le altre fasi del libro.{" "}
+                  <button type="button" className="text-inchiostro underline underline-offset-2" onClick={() => setS((prev) => ({ ...prev, soloServizio: true }))}>Voglio solo questo servizio</button>
+                </p>
+              )}
             </div>
           )}
           {current === "tempi" && (
@@ -497,18 +560,18 @@ export function Configuratore({ precompilato, demoMode = false, retention = 30, 
           <Bottone variante="primario" misura="grande" onClick={() => answer(current)} disabled={!valid(current) || analysisBusy}>{editing && firstMissing === null ? "Salva la modifica →" : `${UI.avanti} →`}</Bottone>
         </div>
       </div>
-      <Riepilogo anteprima={anteprima} demoMode={demoMode} manuscript={manuscript} statoTesto={s.statoTesto} dettagli={dettagli} />
+      <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} />
     </div>
   );
 }
 
-function Riepilogo({ anteprima, demoMode, manuscript, statoTesto, dettagli }: { anteprima: QuoteResult | null; demoMode: boolean; manuscript: boolean; statoTesto: TextState | null; dettagli: QuoteRequestDetails | null }) {
+function Riepilogo({ anteprima, demoMode, statoTesto, dettagli }: { anteprima: QuoteResult | null; demoMode: boolean; statoTesto: TextState | null; dettagli: QuoteRequestDetails | null }) {
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
       <div className="rounded-scheda border-filetto bg-carta-alta border p-6">
         <p className="apparato text-ottone">La tua stima anonima</p>
         <p className="glossa text-stampa">Indicativa, senza upload né dati personali. Il prezzo definitivo si conferma con il team.</p>
-        {!manuscript && statoTesto && <p className="glossa text-stampa mt-3">Parti da materiali o da un’idea: non ti chiediamo un manoscritto.</p>}
+        {statoTesto === "solo-materiali" && <p className="glossa text-stampa mt-3">Parti da materiali o da un’idea: non ti chiediamo un manoscritto.</p>}
         {anteprima ? (
           <>
             <div className="mt-4 space-y-2">

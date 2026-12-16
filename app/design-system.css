@@ -53,9 +53,9 @@
   --ds-text-sm: 0.9rem;
   --ds-text-md: 1.05rem;
   --ds-text-lg: 1.2rem;
-  --ds-display-xl: clamp(3rem, 7.4vw, 7rem);
+  --ds-display-xl: clamp(2.75rem, 5.6vw, 5.5rem);
   --ds-display-lg: clamp(2.4rem, 5vw, 4.6rem);
-  --ds-title: clamp(2rem, 3.6vw, 3.25rem);
+  --ds-title: clamp(1.9rem, 3vw, 2.85rem);
 
   /* Spaziature (scala 4/8) */
   --ds-s1: 4px;
@@ -67,7 +67,7 @@
   --ds-s7: 48px;
   --ds-s8: 72px;
   --ds-s9: 112px;
-  --ds-section: clamp(72px, 10vw, 136px);
+  --ds-section: clamp(64px, 8vw, 112px);
 
   /* Griglia */
   --ds-max: 1240px;
@@ -281,7 +281,7 @@
   gap: var(--ds-s2);
   border: 0;
   padding: 0;
-  margin: 0;
+  margin: 0 0 var(--ds-s5, 24px);
 }
 .consult-choice legend {
   margin-bottom: var(--ds-s2);
@@ -369,3 +369,62 @@ body.has-mobile-cta a.whatsapp-fab {
   bottom: calc(92px + env(safe-area-inset-bottom));
 }
 
+
+/* Menu del telefono: voci secondarie più piccole, sotto i pulsanti. */
+.proemios-public .mobile-nav__secondary {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border);
+}
+.proemios-public .mobile-nav__secondary a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 0.95rem;
+  color: var(--ds-ink-80);
+}
+
+/* WhatsApp dentro le pagine con moduli: una riga discreta, mai sopra i campi. */
+.proemios-public .whatsapp-inline {
+  margin-top: 20px;
+  font-size: 0.95rem;
+  color: var(--ds-ink-60);
+}
+.proemios-public .whatsapp-inline a {
+  color: #17603c;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Contatti: la consulenza scelta, spiegata prima del modulo. */
+.proemios-public .consult-chosen dl {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--ds-border);
+}
+.proemios-public .consult-chosen dl > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 12px;
+}
+.proemios-public .consult-chosen dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ds-ink-60);
+}
+.proemios-public .consult-chosen dd {
+  margin: 0;
+  color: var(--ds-ink);
+}
+.proemios-public .consult-chosen__next {
+  margin-top: 14px;
+  font-size: 0.95rem;
+  color: var(--ds-ink-60);
+}

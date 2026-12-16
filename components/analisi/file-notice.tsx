@@ -13,7 +13,7 @@ export function FileNotice({ demo, retention }: { demo: boolean; retention: numb
       <p>
         Il testo integrale non viene archiviato nel database. Per il job si conserva un estratto
         in un archivio privato, insieme a metriche e report collegati al tuo account.
-        {retention > 0 ? ` La configurazione prevista conserva il report per ${retention} giorni; l’attivazione richiede la verifica del processo di cancellazione.` : " I tempi di conservazione devono essere confermati prima dell’attivazione del servizio."} Per chiedere la
+        {retention > 0 ? ` Il report si conserva per ${retention} giorni.` : " I tempi di conservazione sono indicati nell’informativa privacy."} Per chiedere la
         cancellazione scrivi a <a href={"mailto:" + BRAND.email.privacy}>{BRAND.email.privacy}</a>.
       </p>
       <p>

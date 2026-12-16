@@ -20,6 +20,14 @@ export function indicizzazioneBloccata(): boolean {
   return demoAttiva() || process.env.VERCEL_ENV !== "production" || process.env.PROEMIOS_PRODUCTION_READY !== "1";
 }
 
+/** Descrizione per i risultati di ricerca: al massimo 160 caratteri, tagliata a fine parola. */
+export function descrizioneBreve(testo: string, max = 160): string {
+  const t = testo.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const taglio = t.slice(0, max - 1);
+  return taglio.slice(0, taglio.lastIndexOf(" ")).replace(/[\s,;:.–-]+$/, "") + "…";
+}
+
 /** Metadata di pagina con canonical, Open Graph e Twitter coerenti. */
 export function metadatiPagina({
   titolo,
@@ -35,6 +43,7 @@ export function metadatiPagina({
   tipo?: "website" | "article";
 }): Metadata {
   const url = assoluto(path);
+  descrizione = descrizioneBreve(descrizione);
   const titoloCompleto =
     path === "/" ? `${BRAND.name} — ${BRAND.payoff}` : `${titolo} · ${BRAND.name}`;
   return {

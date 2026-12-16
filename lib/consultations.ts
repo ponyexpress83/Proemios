@@ -78,7 +78,7 @@ export const defaultConsultationCatalog: ConsultationCatalog = {
 export function consultationPriceLabel(item: Consultation, catalog: Pick<ConsultationCatalog, "published">): string {
   if (item.free) return "Gratuito";
   if (catalog.published && item.priceCents !== null)
-    return `${new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(item.priceCents / 100)} + IVA`;
+    return `${new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(item.priceCents / 100)} + IVA`;
   return "Costo e durata indicati prima di confermare";
 }
 

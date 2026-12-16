@@ -52,6 +52,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // Il preventivatore ricorda le risposte nella scheda: ogni test riparte pulito.
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -130,7 +132,7 @@ describe("preventivatore in tre momenti", () => {
   it("chiede solo i dati mancanti e arriva alla proposta senza upload né contatti inviati", () => {
     const network = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal("fetch", network);
-    render(createElement(Configuratore, { precompilato, demoMode: true }));
+    render(createElement(Configuratore, { precompilato, demoMode: true, analysisReady: true }));
     // Tipo, testo, parole e servizi arrivano dall'assistente: resta solo la scadenza.
     expect(screen.getByRole("heading", { name: "Hai una scadenza?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Romanzo.*modifica/ })).toBeTruthy();
@@ -164,7 +166,7 @@ describe("preventivatore in tre momenti", () => {
   it("conta le parole dal testo incollato senza inviarlo e offre la valutazione facoltativa", () => {
     const network = vi.fn();
     vi.stubGlobal("fetch", network);
-    render(createElement(Configuratore, { precompilato: { tipo: "romanzo", statoTesto: "finito-da-revisionare" }, demoMode: true }));
+    render(createElement(Configuratore, { precompilato: { tipo: "romanzo", statoTesto: "finito-da-revisionare" }, demoMode: true, analysisReady: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "Una frase di prova con sette parole qui." } });
     expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("8");
@@ -181,7 +183,7 @@ describe("preventivatore in tre momenti", () => {
   it("ritorna dal report mantenendo servizi, lunghezza e contesto", async () => {
     const report = reportDemo(calcolaMetriche("La barca tornò al molo. Il vento era caduto. ".repeat(25)));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ report, demo: true }) }));
-    render(createElement(Configuratore, { precompilato: { ...precompilato, parole: undefined }, demoMode: true }));
+    render(createElement(Configuratore, { precompilato: { ...precompilato, parole: undefined }, demoMode: true, analysisReady: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi la valutazione facoltativa" }));
     fireEvent.change(screen.getByLabelText("File del manoscritto"), { target: { files: [new File(["test sintetico"], "test.txt")] } });

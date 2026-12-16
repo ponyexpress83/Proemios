@@ -113,7 +113,7 @@ describe("redesign: raccolta dei contatti", () => {
     expect(mail.subject).toBe("Il report del tuo estratto · Proemios");
     const { revealMailHtml } = await import("@/lib/platform/mail");
     const html = await revealMailHtml(mail.html);
-    expect(html).toContain("2400 parole");
+    expect(html).toContain("2.400 parole");
     expect(html).toContain("52 su 100");
     expect(html).toContain("Il testo non ci è stato inviato");
     // Niente marketing scelto: nessuna promozione consentita, la risposta alla richiesta sì.

@@ -21,7 +21,7 @@ type Home = {
   commissions: { expected: { count: number; valueCents: number; note: string }; accrued: { count: number; cents: number }; held: Array<{ id: string; cents: number; reason: string; at: string }>; paid: { count: number; cents: number }; adjustments: { count: number; cents: number }; conflicts: Array<{ quoteId: string; detail: string }> };
   assistant: { enabled: boolean };
 };
-const eur = (c: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+const eur = (c: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(c / 100);
 const when = (v: string | null) => (v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "senza data");
 
 export function SellerHomeView() {

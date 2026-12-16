@@ -20,7 +20,7 @@ export const BRAND = {
   tagline:
     "Dall'idea al libro pubblicato. Servizi editoriali assistiti dalla tecnologia, verificati da professionisti.",
   description:
-    "Dall’idea al libro: scrittura, editing, impaginazione, copertina e pubblicazione. Un percorso editoriale con costi chiari, approvazioni condivise e preventivo personalizzato.",
+    "Dall’idea al libro: scrittura, editing, impaginazione, copertina e pubblicazione, con approvazioni condivise e un preventivo su misura.",
   email: {
     // Casella confermata dal titolare (dicembre 2026): le email sono su proemios.io.
     // Finché non esistono caselle dedicate, preventivi, agenzie e privacy usano info@.

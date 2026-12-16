@@ -9,13 +9,20 @@ const nav: [string, string][] = [
   ["Servizi", "/servizi"],
   ["Percorsi", "/percorsi"],
   ["Analisi gratuita", "/analisi-manoscritto"],
-  ["Consulenze", "/contatti?motivo=consulenza"],
-  ["Come funziona", "/come-funziona"],
-  ["Per agenzie", "/per-agenzie"],
-  ["Guide", "/blog"],
+  ["Il nostro metodo", "/come-funziona"],
+  ["Guide e risorse", "/blog"],
 ];
-/** `analysisReady` riguarda solo la lettura AI: le statistiche gratuite nel browser sono sempre disponibili, quindi il link resta. */
-export function Header(_props: { analysisReady?: boolean }) {
+/** Nel menu del telefono, sotto le voci principali: consulenze e servizi per aziende. */
+const secondary: [string, string][] = [
+  ["Consulenze", "/contatti?motivo=consulenza"],
+  ["Per agenzie e aziende", "/per-agenzie"],
+  ["Contatti", "/contatti"],
+];
+/**
+ * `analysisReady` riguarda solo la lettura AI: le statistiche gratuite nel browser sono sempre disponibili, quindi il link resta.
+ * `accountsReady`: l'area autori compare solo quando accesso ed email funzionano davvero.
+ */
+export function Header({ accountsReady = false }: { analysisReady?: boolean; accountsReady?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -38,9 +45,6 @@ export function Header(_props: { analysisReady?: boolean }) {
   }, []);
   return (
     <>
-      <a href="#contenuto" className="skip">
-        Salta al contenuto
-      </a>
       <header className={"header " + (scroll ? "scrolled" : "")}>
         <div className="nav-wrap">
           <Logo />
@@ -52,9 +56,11 @@ export function Header(_props: { analysisReady?: boolean }) {
             ))}
           </nav>
           <div className="nav-actions">
-            <Link href="/accedi" className="login-link">
-              Area autori
-            </Link>
+            {accountsReady && (
+              <Link href="/accedi" className="login-link">
+                Area autori
+              </Link>
+            )}
             <Link className="button small header-cta" href="/preventivo">
               Calcola il preventivo <ArrowRight size={15} aria-hidden />
             </Link>
@@ -84,9 +90,18 @@ export function Header(_props: { analysisReady?: boolean }) {
             <Link href="/analisi-manoscritto" className="button secondary" onClick={() => setOpen(false)}>
               Analizza il tuo testo
             </Link>
-            <Link href="/accedi" onClick={() => setOpen(false)}>
-              Area autori
-            </Link>
+            <div className="mobile-nav__secondary">
+              {secondary.map(([n, h]) => (
+                <Link key={h} href={h} onClick={() => setOpen(false)}>
+                  {n}
+                </Link>
+              ))}
+              {accountsReady && (
+                <Link href="/accedi" onClick={() => setOpen(false)}>
+                  Area autori
+                </Link>
+              )}
+            </div>
           </nav>
         )}
       </header>
@@ -100,14 +115,15 @@ export function Footer() {
     [
       "Azienda",
       ["Chi siamo", "/chi-siamo"],
+      ["Consulenze", "/contatti?motivo=consulenza"],
       ["Per agenzie", "/per-agenzie"],
       ["Contatti", "/contatti"],
     ],
     [
       "Risorse",
-      ["Come funziona", "/come-funziona"],
+      ["Il nostro metodo", "/come-funziona"],
       ["Guide editoriali", "/blog"],
-      ["Analisi manoscritto", "/analisi-manoscritto"],
+      ["Analisi gratuita del testo", "/analisi-manoscritto"],
     ],
     ["Legale", ["Privacy", "/privacy"], ["Termini", "/termini"], ["Cookie", "/cookie"]],
   ];

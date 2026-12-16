@@ -64,8 +64,8 @@ export function ReportEmail({ stats }: { stats: LocalStats }) {
   if (stato === "inviato")
     return (
       <div className="report-email is-sent" role="status">
-        <p className="font-ui text-inchiostro text-sm font-medium">Report in arrivo.</p>
-        <p className="glossa text-stampa mt-1">Ti abbiamo scritto con le statistiche. Il testo è rimasto sul tuo dispositivo.</p>
+        <p className="font-ui text-inchiostro text-sm font-medium">Richiesta ricevuta.</p>
+        <p className="glossa text-stampa mt-1">Abbiamo registrato la richiesta: riceverai il report con le statistiche all’indirizzo indicato. Il testo è rimasto sul tuo dispositivo.</p>
       </div>
     );
   if (stato === "chiuso")

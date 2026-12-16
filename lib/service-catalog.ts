@@ -159,4 +159,4 @@ export function buildRequestDetails(input: { details: QuoteDetails; catalog: Ser
     totals: { baseCents: input.baseCents, extrasCents: extrasSummary.pricedCents, ...money },
   };
 }
-export const euroCents = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
+export const euroCents = (cents: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(cents / 100);

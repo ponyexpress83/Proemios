@@ -24,11 +24,19 @@ export function useDictation(onTranscript: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
   const recognition = useRef<Recognition | null>(null);
+  // Se in pochi secondi non arriva niente (microfono muto o assente) si chiude
+  // la dettatura con un messaggio, invece di restare su «microfono attivo».
+  const silence = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearSilence = () => {
+    if (silence.current) clearTimeout(silence.current);
+    silence.current = null;
+  };
   const callback = useRef(onTranscript);
   useEffect(() => {
     callback.current = onTranscript;
   }, [onTranscript]);
   const stop = useCallback(() => {
+    clearSilence();
     const r = recognition.current;
     recognition.current = null;
     if (r) {
@@ -43,6 +51,7 @@ export function useDictation(onTranscript: (text: string) => void) {
     const w = window as SpeechWindow;
     setSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
     return () => {
+      clearSilence();
       const r = recognition.current;
       if (r) {
         r.onresult = null;
@@ -68,21 +77,25 @@ export function useDictation(onTranscript: (text: string) => void) {
     r.lang = "it-IT";
     r.continuous = false;
     r.interimResults = false;
-    r.onresult = (e) =>
+    r.onresult = (e) => {
+      clearSilence();
       callback.current(
         Array.from(e.results)
           .map((result) => result[0]?.transcript || "")
           .join(" "),
       );
+    };
     r.onerror = (e) => {
       setError(
         e.error === "not-allowed"
           ? "Il microfono non è autorizzato. Puoi continuare scrivendo."
           : "Non ho ricevuto una dettatura. Riprova o scrivi il testo.",
       );
+      clearSilence();
       setListening(false);
     };
     r.onend = () => {
+      clearSilence();
       recognition.current = null;
       setListening(false);
     };
@@ -91,6 +104,10 @@ export function useDictation(onTranscript: (text: string) => void) {
     try {
       r.start();
       setListening(true);
+      silence.current = setTimeout(() => {
+        stop();
+        setError("Non ho sentito niente. Controlla il microfono o scrivi il testo.");
+      }, 12_000);
     } catch {
       stop();
       setError("Il microfono non è disponibile. Puoi continuare scrivendo.");

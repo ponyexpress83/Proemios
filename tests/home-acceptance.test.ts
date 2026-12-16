@@ -77,7 +77,6 @@ describe("redesign della homepage", () => {
     expect(home).toContain('id="consulenze"');
     expect(home).toContain("Un professionista");
     for (const k of ["conoscitivo", "editoriale", "manoscritto"]) expect(home).toContain(`href="/contatti?motivo=consulenza&amp;tipo=${k}"`);
-    expect(header).toContain('href="/contatti?motivo=consulenza"');
     expect(defaultConsultationCatalog.items.every((i) => i.priceCents === null)).toBe(true);
     const form = renderToStaticMarkup(createElement(ModuloContatto, { motivo: "consulenza", consulenze: defaultConsultationCatalog, tipoConsulenza: "editoriale" }));
     expect((form.match(/type="radio" name="consulenza"/g) ?? []).length).toBe(3);

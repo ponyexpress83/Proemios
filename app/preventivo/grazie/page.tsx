@@ -16,7 +16,7 @@ export const metadata = metadatiPagina({
 });
 type Outcome = "simulated" | "paid" | "pending" | "unknown";
 const formatCents = (cents: number) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
+  new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(cents / 100);
 /**
  * Ritorno da Stripe. Lo stato vero lo scrive il webhook: qui si legge soltanto
  * l'ordine della persona che ha pagato (sessione richiesta, ordine suo) e si

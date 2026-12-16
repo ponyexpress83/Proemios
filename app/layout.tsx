@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { BRAND } from "@/config/brand";
 import { UI } from "@/config/copy";
 import { SiteChrome } from "@/components/editorial/site-chrome";
+import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { SessionAttribution } from "@/components/marketing/session-attribution";
 import { Analytics } from "@/components/marketing/analytics";
 import { publicEnv } from "@/lib/env";
@@ -76,7 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FasciaDemo />
         <SessionAttribution />
         <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
-        <SiteChrome analysisReady={analysisConfigured()}>{children}</SiteChrome>
+        <SiteChrome analysisReady={analysisConfigured()} accountsReady={authConfigured() && mailConfigured()}>{children}</SiteChrome>
       </body>
     </html>
   );

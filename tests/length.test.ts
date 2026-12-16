@@ -25,7 +25,7 @@ describe("text length: words, characters, editorial cartelle and pages", () => {
     const e = estimateFromWords(52_000);
     expect(e).toMatchObject({ words: 52_000, chars: 312_000, cartelle: 173.4, pages: 174, exact: false });
     expect(describeLength(e)).toBe("52.000 parole · circa 312.000 battute · circa 173,4 cartelle · circa 174 pagine");
-    expect(describeLength(measureText("Una frase breve."))).toBe("3 parole · 16 battute · 0,1 cartelle · circa 1 pagine");
+    expect(describeLength(measureText("Una frase breve."))).toBe("3 parole · 16 battute · 0,1 cartelle · circa 1 pagina");
     expect(estimateFromWords(-5)).toMatchObject({ words: 0, cartelle: 0, pages: 0 });
   });
 });

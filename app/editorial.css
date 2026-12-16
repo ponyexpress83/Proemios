@@ -909,7 +909,7 @@ body:has(.proemios-public),
   font-family: var(--sans);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
-  color: #777786;
+  color: #5c5d6c;
   display: block;
   text-align: right;
 }
@@ -995,7 +995,7 @@ body:has(.proemios-public),
   display: flex;
   justify-content: center;
   gap: 15px;
-  color: #747587 !important;
+  color: #575868 !important;
 }
 .proemios-public .quality-tags {
   display: flex;
@@ -1520,8 +1520,17 @@ body:has(.proemios-public),
   color: #b64230;
   margin-bottom: 25px;
 }
-.proemios-public .inner-aside h3 {
+.proemios-public .inner-aside h3,
+.proemios-public .inner-aside .inner-aside__title {
   font-size: 1.8rem;
+}
+/* Titolo del riquadro laterale: h2 per l'ordine dei titoli, aspetto di un h3. */
+.proemios-public .inner-aside .inner-aside__title {
+  font-family: var(--ds-sans);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: inherit;
 }
 .proemios-public .inner-aside p {
   font-size: 0.9rem;

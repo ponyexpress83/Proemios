@@ -2,6 +2,22 @@ import { euro, numero } from "@/lib/format";
 import type { QuoteResult } from "@/lib/pricing";
 import { euroCents, vatLabel, type QuoteRequestDetails } from "@/lib/service-catalog";
 
+type Pacchetto = QuoteResult["packages"][number];
+
+/**
+ * Voci del pacchetto con gli aggiustamenti del motore (sconto volume, urgenza,
+ * minimo di progetto) come righe proprie, così la somma torna con il totale.
+ * Solo presentazione: gli importi vengono tutti dal server.
+ */
+export function vociPacchetto(p: Pacchetto): { key: string; label: string; amount: number }[] {
+  const voci: { key: string; label: string; amount: number }[] = [...p.lineItems];
+  if (p.volumeDiscount > 0) voci.push({ key: "sconto-volume", label: "Sconto volume", amount: -p.volumeDiscount });
+  if (p.rushSurcharge > 0) voci.push({ key: "urgenza", label: "Maggiorazione per consegna prioritaria", amount: p.rushSurcharge });
+  const resto = Math.round(p.total - (p.subtotal - p.volumeDiscount + p.rushSurcharge));
+  if (resto > 0) voci.push({ key: "minimo", label: "Adeguamento al minimo di progetto", amount: resto });
+  return voci;
+}
+
 /** Riepilogo trasparente del percorso consigliato: voci, servizi aggiuntivi, imponibile, IVA, totale e come si procede. */
 export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails; consigliato: QuoteResult["packages"][number] }) {
   const t = dettagli.totals, righe = dettagli.extrasSummary.lines;
@@ -10,7 +26,7 @@ export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails
       <p className="apparato text-ottone">Riepilogo dei costi · percorso {consigliato.name}</p>
       <table className="mt-3 w-full text-sm">
         <tbody>
-          {consigliato.lineItems.map((li) => <tr key={li.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{li.label}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{euro(li.amount)}</td></tr>)}
+          {vociPacchetto(consigliato).map((li) => <tr key={li.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{li.label}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{euro(li.amount)}</td></tr>)}
           {righe.map((l) => <tr key={l.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{l.name}{l.unit === "per_cartella" && l.unitPriceCents !== null ? ` (${numero(l.quantity)} cartelle × ${euroCents(l.unitPriceCents)})` : ""}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}</td></tr>)}
         </tbody>
         <tfoot>

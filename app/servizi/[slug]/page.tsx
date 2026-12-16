@@ -44,7 +44,24 @@ export async function generateMetadata({
 
 export default async function ServizioPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if(editorialServices.some(s=>s.slug===slug)) return <InternalPage route={'servizi/'+slug}/>;
+  const editoriale = editorialServices.find((s) => s.slug === slug);
+  if (editoriale)
+    return (
+      <>
+        {/* Dati strutturati senza prezzi: le tariffe si vedono solo nel preventivatore. */}
+        <JsonLd
+          data={[
+            serviceJsonLd({ nome: editoriale.title, descrizione: editoriale.description, slug }),
+            breadcrumbJsonLd([
+              { nome: "Home", path: "/" },
+              { nome: "Servizi", path: "/servizi" },
+              { nome: editoriale.title, path: `/servizi/${slug}` },
+            ]),
+          ]}
+        />
+        <InternalPage route={"servizi/" + slug} />
+      </>
+    );
   const servizio = getService(slug);
   if (!servizio) notFound();
 

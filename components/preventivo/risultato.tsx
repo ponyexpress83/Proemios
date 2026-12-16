@@ -10,7 +10,7 @@ import { euro, numero } from "@/lib/format";
 import { PREVENTIVO } from "@/config/copy";
 import type { QuoteResult } from "@/lib/pricing";
 import { euroCents, withVat, type QuoteRequestDetails } from "@/lib/service-catalog";
-import { Costi } from "./costi";
+import { Costi, vociPacchetto } from "./costi";
 
 /**
  * Il risultato salvato. Il pacchetto scelto viene conservato sulla proposta e
@@ -57,10 +57,10 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
             <p className="prosa text-stampa mt-2 text-[0.95rem]">{p.headline}</p>
             <Filetto className="my-5" tono="carta" />
             <p className="cifre text-inchiostro text-3xl font-medium">{euro(p.total)}</p>
-            <p className="apparato text-stampa mt-2">Acconto {euro(p.deposit)}, saldo a consegna. {dettagli?.vat.vatMode === "excluded" ? `IVA esclusa: con IVA ${euroCents(withVat(Math.round(p.total * 100), dettagli.vat).grossCents)}.` : dettagli?.vat.vatMode === "included" ? "IVA inclusa." : dettagli ? "IVA non applicata." : "IVA esclusa: il totale con IVA lo vedi prima di confermare."}</p>
+            <p className="apparato text-stampa mt-2">Acconto {euro(p.deposit)}, saldo a consegna. {dettagli?.vat.vatMode === "excluded" ? `Prezzi IVA esclusa; totale con IVA ${euroCents(withVat(Math.round(p.total * 100), dettagli.vat).grossCents)}.` : dettagli?.vat.vatMode === "included" ? "IVA inclusa." : dettagli ? "IVA non applicata." : "IVA esclusa: il totale con IVA lo vedi prima di confermare."}</p>
             <Filetto className="my-5" tono="carta" />
             <p className="apparato text-ottone">{PREVENTIVO.incluso}</p>
-            <ul className="mt-3 space-y-2">{p.lineItems.map((v) => <li key={v.key} className="flex items-baseline justify-between gap-3 text-sm"><span className="font-lettura text-stampa">{v.label}</span><span className="cifre text-stampa shrink-0">{euro(v.amount)}</span></li>)}</ul>
+            <ul className="mt-3 space-y-2">{vociPacchetto(p).map((v) => <li key={v.key} className="flex items-baseline justify-between gap-3 text-sm"><span className="font-lettura text-stampa">{v.label}</span><span className="cifre text-stampa shrink-0">{euro(v.amount)}</span></li>)}</ul>
             {p.excludes.length > 0 ? (
               <><p className="apparato text-stampa mt-5">{PREVENTIVO.escluso}</p><ul className="mt-3 flex-1 space-y-1.5">{p.excludes.map((v, i) => <li key={i} className="font-lettura text-stampa text-sm">{v}</li>)}</ul></>
             ) : <div className="flex-1" />}

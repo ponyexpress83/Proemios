@@ -192,7 +192,7 @@ type LeadDetail = {
 const CONSENT_STATUS: Record<string, string> = { granted: "dato", declined: "non dato", revoked: "revocato", opposed: "opposizione" };
 const CONSENT_PURPOSE: Record<string, string> = { contact_request: "contatto sulla richiesta", marketing: "promozioni", profiling: "profilazione", cookies_analytics: "statistiche", cookies_ads: "pubblicità" };
 const money = (cents: number) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
+  new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(cents / 100);
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("it-IT") : "Da concordare";
 const stages: Record<string, string> = {

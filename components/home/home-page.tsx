@@ -28,19 +28,18 @@ function Hero() {
     <section className="hp-hero" aria-labelledby="hp-hero-title">
       <div className="hp-wrap hp-hero__grid">
         <div className="hp-hero__copy">
-          <Kicker tone="light">Studio editoriale · dall’idea al libro</Kicker>
+          <Kicker>Studio editoriale · dall’idea al libro</Kicker>
           <h1 id="hp-hero-title" className="hp-display">
             Dai forma alla tua <em>storia.</em>
           </h1>
           <p className="hp-hero__lead">
-            Scrittura, editing e pubblicazione. Professionisti al tuo fianco per trasformare
-            un’idea o un manoscritto nel libro che desideri.
+            Scrittura, editing e pubblicazione. Il tuo prossimo libro comincia qui.
           </p>
           <div className="hp-hero__actions" data-testid="hero-actions">
             <Link href="/preventivo" className="hp-btn hp-btn--primary">
               Calcola il tuo preventivo <ArrowRight size={18} aria-hidden />
             </Link>
-            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--ghost">
+            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--outline">
               Analizza il tuo testo
             </Link>
           </div>
@@ -50,53 +49,28 @@ function Hero() {
             <li>Ogni fase la approvi tu</li>
           </ul>
         </div>
-        <HeroComposition />
+        <HeroVisual />
       </div>
     </section>
   );
 }
 
-/** Dall’idea al libro, in tre fogli allineati: manoscritto annotato, pagina composta, copertina. */
-function HeroComposition() {
+/** Una sola immagine forte: il manoscritto sul tavolo dell’editor, con le note a margine. */
+function HeroVisual() {
   return (
-    <figure className="hp-stage" aria-label="Dal manoscritto al libro: una pagina annotata, la stessa pagina composta e la copertina finita">
-      <div className="hp-stage__step hp-stage__step--draft" aria-hidden="true">
-        <span className="hp-stage__tag">01 · Manoscritto</span>
-        <div className="hp-stage__sheet">
-          <p>
-            Quando tornò al paese, <del>lui</del> si accorse che tutto era cambiato<ins>.</ins>{" "}
-            <del>ma anche tutto era rimasto uguale.</del> <ins>Eppure riconosceva ogni angolo.</ins>
-          </p>
-          <p>
-            Le case erano sempre <del>li</del><ins>lì</ins>. La piazza <del>era sempre quella piazza che</del>{" "}
-            <ins>conservava le voci che</ins> ricordava.
-          </p>
-          <span className="hp-stage__note">ritmo: due frasi, non una</span>
-        </div>
+    <figure className="hp-hero__visual">
+      <div className="hp-hero__photo">
+        <Image
+          src="/images/editor-desk.webp"
+          alt="Un manoscritto con le note a margine dell’editor, una matita, un libro rilegato e una tazza di caffè su un tavolo chiaro"
+          fill
+          priority
+          sizes="(max-width: 1199px) 100vw, 58vw"
+        />
       </div>
-      <div className="hp-stage__step" aria-hidden="true">
-        <span className="hp-stage__tag">02 · Pagina</span>
-        <div className="hp-stage__sheet hp-stage__sheet--set">
-          <span className="hp-stage__chapter">Capitolo primo</span>
-          <span className="hp-stage__title">Il ritorno</span>
-          <p>
-            <span className="hp-stage__drop">Q</span>uando tornò al paese si accorse che tutto era
-            cambiato. Eppure riconosceva ogni angolo.
-          </p>
-          <p>Le case erano ancora lì. La piazza conservava le voci che ricordava.</p>
-          <span className="hp-stage__folio">— 9 —</span>
-        </div>
-      </div>
-      <div className="hp-stage__step" aria-hidden="true">
-        <span className="hp-stage__tag">03 · Libro</span>
-        <div className="hp-stage__book">
-          <span className="hp-stage__book-rule" />
-          <span className="hp-stage__book-title">Il ritorno</span>
-          <span className="hp-stage__book-author">Romanzo</span>
-          <span className="hp-stage__book-mark">PROEMIOS</span>
-        </div>
-      </div>
-      <figcaption>Testo e copertina dimostrativi, creati per questa pagina.</figcaption>
+      <figcaption>
+        <span>Dal manoscritto al libro</span> Ogni nota dell’editor è una proposta: la decisione resta tua.
+      </figcaption>
     </figure>
   );
 }
@@ -104,7 +78,7 @@ function HeroComposition() {
 function Paths() {
   const entries = [
     { icon: BookOpen, n: "01", title: "Ho già scritto un libro", text: "Editing o correzione, poi copertina, impaginazione e pubblicazione: scegli tu fin dove arrivare.", href: "/preventivo?stato=finito-da-revisionare", cta: "Parti dal manoscritto" },
-    { icon: PenLine, n: "02", title: "Voglio scrivere un libro", text: "Da appunti, ricordi o un’idea: lo costruiamo insieme, per fasi, con la tua voce.", href: "/preventivo?stato=solo-materiali&tipo=memoir", cta: "Parti dall’idea" },
+    { icon: PenLine, n: "02", title: "Voglio scrivere un libro", text: "Da appunti, ricordi o un’idea: lo costruiamo insieme, per fasi, con la tua voce.", href: "/preventivo?stato=solo-materiali", cta: "Parti dall’idea" },
     { icon: Wrench, n: "03", title: "Mi serve un servizio editoriale", text: "Una sola lavorazione — correzione, editing, copertina, impaginazione o ebook — senza pacchetti aggiunti.", href: "/preventivo?singolo=1", cta: "Scegli il servizio" },
   ] as const;
   return (
@@ -143,30 +117,33 @@ function Demonstration() {
         </header>
         <div className="hp-demo__original">
           <span className="hp-demo__label">Originale</span>
-          <p>Quando tornò al paese, lui si accorse che tutto era cambiato, ma anche tutto era rimasto uguale. Le case erano sempre li. E la piazza era sempre quella piazza che lui conosceva così bene.</p>
+          <p>Quando torno al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case era sempre li, e la piazza era sempre quella piazza che conosceva cosi bene, perchè ci aveva giocato da bambino.</p>
         </div>
+        <p className="hp-demo__legend">
+          <del>barrato</del> = tolto · <ins>sottolineato</ins> = aggiunto
+        </p>
         <div className="hp-demo__grid">
           <article className="hp-demo__card">
             <span className="hp-demo__label">Correzione bozze</span>
             <p>
-              Quando tornò al paese<del>,</del> <del>lui</del> si accorse che tutto era cambiato, ma anche tutto era rimasto uguale. Le case erano sempre <del>li</del><ins>lì</ins>. <del>E</del> <ins>La</ins> piazza era sempre quella piazza che <del>lui</del> conosceva così bene.
+              Quando <del>torno</del> <ins>tornò</ins> al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case <del>era</del> <ins>erano</ins> sempre <del>li</del> <ins>lì</ins>, e la piazza era sempre quella piazza che conosceva <del>cosi</del> <ins>così</ins> bene, <del>perchè</del> <ins>perché</ins> ci aveva giocato da bambino.
             </p>
             <ul>
-              <li>Refusi e accenti</li>
-              <li>Punteggiatura e uniformità</li>
-              <li>Nessun intervento sullo stile</li>
+              <li>Accenti e refusi</li>
+              <li>Concordanze grammaticali</li>
+              <li>Ripetizioni e ritmo restano come li hai scritti</li>
             </ul>
             <Link href="/servizi/correzione-bozze" className="hp-link">La correzione bozze <ArrowRight size={16} aria-hidden /></Link>
           </article>
           <article className="hp-demo__card hp-demo__card--accent">
             <span className="hp-demo__label">Editing</span>
             <p>
-              Quando tornò al paese, <ins>gli sembrò che tutto fosse diverso. Eppure riconosceva ogni angolo.</ins> Le case erano ancora lì. <ins>La piazza conservava le voci e le ombre che ricordava.</ins>
+              Quando tornò al paese<ins>,</ins> <del>si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale</del> <ins>tutto gli sembrò diverso e, insieme, identico</ins>. Le case erano <del>sempre</del> <ins>ancora</ins> lì<del>, e la piazza era sempre quella piazza che conosceva così bene, perché ci aveva giocato da bambino</del><ins>; la piazza era quella dei suoi giochi di bambino</ins>.
             </p>
             <ul>
-              <li>Ritmo e chiarezza delle frasi</li>
-              <li>Ripetizioni e coerenza</li>
-              <li>Proposte discusse con l’autore</li>
+              <li>Ripetizioni tolte, frasi più asciutte</li>
+              <li>Ritmo e chiarezza</li>
+              <li>Ogni proposta discussa con l’autore</li>
             </ul>
             <Link href="/servizi/editing" className="hp-link">L’editing <ArrowRight size={16} aria-hidden /></Link>
           </article>
@@ -314,7 +291,7 @@ function Method() {
         </header>
         <div className="hp-method__grid">
           <div className="hp-method__photo">
-            <Image src="/images/editor-desk.webp" alt="Tavolo di lavoro editoriale con manoscritto annotato, matita e libro" fill sizes="(max-width: 900px) 100vw, 45vw" />
+            <Image src="/images/editorial-hero.webp" alt="Un libro rilegato in tela corallo accanto a una pila di fogli scritti a mano" fill sizes="(max-width: 900px) 100vw, 45vw" />
           </div>
           <ol className="hp-timeline">
             {workflow.map(([t, d], i) => (

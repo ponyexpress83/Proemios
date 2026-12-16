@@ -44,9 +44,9 @@ export function estimateFromWords(words: number): TextLength {
   const chars = w * AVG_CHARS_PER_WORD;
   return { words: w, chars, cartelle: cartelleFromChars(chars), pages: pagesFromWords(w), exact: false };
 }
-const it = (n: number, digits = 0) => n.toLocaleString("it-IT", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const it = (n: number, digits = 0) => n.toLocaleString("it-IT", { useGrouping: "always", minimumFractionDigits: digits, maximumFractionDigits: digits });
 /** Riga leggibile: «52.000 parole · circa 312.000 battute · circa 173,4 cartelle · circa 174 pagine». */
 export function describeLength(length: TextLength): string {
   const about = length.exact ? "" : "circa ";
-  return `${it(length.words)} parole · ${about}${it(length.chars)} battute · ${about}${it(length.cartelle, 1)} cartelle · circa ${it(length.pages)} pagine`;
+  return `${it(length.words)} parole · ${about}${it(length.chars)} battute · ${about}${it(length.cartelle, 1)} cartelle · circa ${it(length.pages)} ${length.pages === 1 ? "pagina" : "pagine"}`;
 }

@@ -19,7 +19,7 @@ type Detail = { project: Project; referent?: { id: string; name: string } | null
 type Invoice = { id: string; kind: string; grossCents: number; number: string | null; issuedOn: string | null; status: string };
 type Payments = { accepted: boolean; journey: JourneyStage; checkoutAvailable: boolean; vatMode: string; vatRateBps: number; methods: string[]; billingReady: boolean; invoices: Invoice[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; amountCents: number; status: string; createdAt: string }[] };
 type Notification = { id: string; title: string; body: string; href: string | null; read: boolean; createdAt: string };
-const format = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const format = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(v);
 const cents = (v: number) => format(v / 100);
 const date = (s: string) => new Date(s).toLocaleDateString("it-IT");
 const stages = [{ id: "brief", label: "Brief" }, { id: "estimate", label: "Preventivo" }, { id: "materials", label: "Materiali" }, { id: "intake", label: "Verifica iniziale" }, { id: "editing", label: "Lavorazione" }, { id: "review", label: "Revisione" }, { id: "approved", label: "Approvazione" }, { id: "delivered", label: "Consegna" }];

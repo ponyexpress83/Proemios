@@ -128,11 +128,11 @@ function ServicePage({ slug }: { slug: string }) {
             <div className="big-icon">
               <PenLine size={33} />
             </div>
-            <h3>
+            <h2 className="inner-aside__title">
               Un lavoro definito.
               <br />
               Una voce rispettata.
-            </h3>
+            </h2>
             <p>
               Il perimetro si concorda prima. Le decisioni editoriali si condividono durante il
               percorso.
@@ -211,7 +211,7 @@ function PathPage({ slug }: { slug: string }) {
             <div className="big-icon">
               <BookOpen size={34} />
             </div>
-            <h3>Partiamo da dove sei.</h3>
+            <h2 className="inner-aside__title">Partiamo da dove sei.</h2>
             <p>
               Puoi avere un’idea, una bozza o un testo completo. Definiamo insieme il punto di
               partenza e le fasi che servono.
@@ -388,7 +388,7 @@ export function InternalPage({ route }: { route: string }) {
               <div className="big-icon">
                 <Layers size={33} />
               </div>
-              <h3>Una filiera, un progetto.</h3>
+              <h2 className="inner-aside__title">Una filiera, un progetto.</h2>
               <p>
                 Ogni servizio ha una funzione precisa. Li colleghiamo quando serve, senza aggiungere
                 passaggi inutili.
@@ -539,7 +539,7 @@ export function InternalPage({ route }: { route: string }) {
               <div className="big-icon">
                 <Layers size={34} />
               </div>
-              <h3>Una collaborazione da costruire.</h3>
+              <h2 className="inner-aside__title">Una collaborazione da costruire.</h2>
               <p>
                 Brand, accessi, scambio dei file e approvazioni vengono definiti nel progetto
                 white-label.

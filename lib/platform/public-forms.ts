@@ -338,7 +338,7 @@ export async function publicContact(request: Request, agency = false) {
 
 /** Le statistiche del report: solo numeri, nessuna parola del testo. */
 function statsTable(s: { parole: number; frasi: number; parolePerFrase: number; gulpease: number; varietaLessicale: number; avverbiMentePerMille: number; quotaDialogo: number; quotaFrasiLunghe: number }) {
-  const n = (v: number) => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(v);
+  const n = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", maximumFractionDigits: 1 }).format(v);
   const rows: [string, string][] = [
     ["Lunghezza", `${n(s.parole)} parole`],
     ["Frasi", `${n(s.frasi)} · ${n(s.parolePerFrase)} parole in media · ${n(s.quotaFrasiLunghe)}% oltre 35 parole`],
