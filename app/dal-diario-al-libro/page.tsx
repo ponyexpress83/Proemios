@@ -59,7 +59,7 @@ export default function DalDiarioAlLibroPage() {
           <Impaginato
             margine={
               <>
-                <p className="apparato text-ottone">§ 00 · Signature</p>
+                <p className="apparato text-corallo">§ 00 · Signature</p>
                 <p className="glossa text-carta/50 mt-3 hidden lg:block">
                   È il lavoro da cui è nato tutto il resto.
                 </p>

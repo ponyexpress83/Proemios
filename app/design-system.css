@@ -1,24 +1,31 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Proemios — sistema d'identità (fase 2, dicembre 2026)
+   Proemios — sistema d'identità (fase 3, dicembre 2026)
 
    Unica fonte dei token del sito pubblico e dell'area autore. Si carica dopo
    gli strati storici e ne sostituisce i valori: chi usa le variabili storiche
    (--ink, --coral, --background…) eredita la nuova identità.
 
-   L'idea: la matita rosso-blu dell'editor. Il blu notte è l'inchiostro e la
-   voce autorevole; il rosso segna la correzione e l'azione; il blu editoriale
-   segna l'editing; l'avorio è la carta.
+   L'idea resta la matita dell'editor (vedi docs/IDENTITA_DI_MARCA.md): il
+   blu notte è la voce autorevole, il corallo l'azione e la correzione,
+   l'avorio la carta. La fase 3 riprende la tavolozza «Editorial Technology»
+   di ottobre: la prugna per le sezioni di strumento, e tre tinte di lavoro
+   (lilla, salvia, pesca) che distinguono famiglie di servizi, stati e aree.
 
-     Notte          #0E1A30   fondi d'apertura, testi forti, intestazione
-     Inchiostro     #1B2233   testo corrente
-     Avorio         #F4EFE6   fondo delle pagine
-     Carta          #FBF8F2   superfici, moduli
-     Rosso matita   #C4492D   azione principale (testo bianco 4.8:1)
-     Rosso testo    #B13F25   rosso su avorio (5.1:1)
-     Rosso su notte #E8876B   accento sul blu notte (6.7:1)
-     Blu matita     #2547A6   editing, link (7.3:1 su avorio)
-     Grigio notte   #4A5266   testo secondario su avorio (6.8:1)
-     Nebbia         #A9B3C6   testo secondario su notte (8.2:1)
+     Blu notte      #131936   testata, testi forti, fondi d'apertura
+     Inchiostro     #1A1F3A   testo corrente (15.2:1 su avorio)
+     Avorio         #FAF8F5   fondo delle pagine
+     Avorio 2       #F2EDE6   fondi tenui
+     Carta          #FFFDFA   fogli, moduli, schede
+     Corallo        #F16650   azione principale; testo blu notte (5.5:1)
+     Corallo testo  #B93D27   corallo per testo su avorio (5.3:1)
+     Corallo chiaro #F58A76   corallo su blu notte (7.2:1) e prugna (6.1:1)
+     Prugna         #382138   sezioni di strumento (Calamo, piattaforma)
+     Lilla          #E3DAF2   scrittura ed editing; testo #5B3F86 (6.2:1)
+     Salvia         #DCE8D5   approvato, pubblicazione; testo #2F5A3A (6.3:1)
+     Pesca          #F5DCCD   grafica, attesa, commerciale; testo #8A4A2E (5.2:1)
+     Blu matita     #2F45A8   editing nei confronti (7.8:1 su avorio)
+     Grigio notte   #545872   testo secondario (6.6:1 su avorio)
+     Nebbia         #B5BAD3   testo secondario su blu notte (9.0:1)
 
    Tipografia: Editorial = Bodoni Moda (titoli, citazioni), Interface =
    Schibsted Grotesk (interfaccia, testo corrente).
@@ -26,24 +33,40 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 :root {
-  --pm-notte: #0e1a30;
-  --pm-notte-2: #16243f;
-  --pm-notte-3: #22324f;
-  --pm-inchiostro: #1b2233;
-  --pm-avorio: #f4efe6;
-  --pm-avorio-2: #ebe4d6;
-  --pm-carta: #fbf8f2;
-  --pm-rosso: #c4492d;
-  --pm-rosso-hover: #a93b22;
-  --pm-rosso-testo: #b13f25;
-  --pm-rosso-chiaro: #e8876b;
-  --pm-blu: #2547a6;
-  --pm-blu-chiaro: #9db2ee;
-  --pm-grigio: #4a5266;
-  --pm-nebbia: #a9b3c6;
-  --pm-filetto: rgb(14 26 48 / 0.14);
-  --pm-filetto-forte: rgb(14 26 48 / 0.32);
-  --pm-filetto-notte: rgb(244 239 230 / 0.16);
+  --pm-notte: #131936;
+  --pm-notte-2: #1c2348;
+  --pm-notte-3: #2b3462;
+  --pm-inchiostro: #1a1f3a;
+  --pm-avorio: #faf8f5;
+  --pm-avorio-2: #f2ede6;
+  --pm-carta: #fffdfa;
+  /* I nomi «rosso» restano: oggi indicano il corallo. */
+  --pm-rosso: #f16650;
+  --pm-rosso-hover: #f58a76;
+  --pm-rosso-testo: #b93d27;
+  --pm-rosso-chiaro: #f58a76;
+  --pm-su-rosso: #131936;
+  --pm-blu: #2f45a8;
+  --pm-blu-chiaro: #8fa0e8;
+  --pm-grigio: #545872;
+  --pm-nebbia: #b5bad3;
+  --pm-prugna: #382138;
+  --pm-prugna-2: #4a2d4a;
+  --pm-nebbia-prugna: #c9c0d6;
+  --pm-lilla: #e3daf2;
+  --pm-lilla-tenue: #f3eff9;
+  --pm-lilla-testo: #5b3f86;
+  --pm-salvia: #dce8d5;
+  --pm-salvia-tenue: #eef4ea;
+  --pm-salvia-testo: #2f5a3a;
+  --pm-pesca: #f5dccd;
+  --pm-pesca-tenue: #fbefe7;
+  --pm-pesca-testo: #8a4a2e;
+  --pm-filetto: rgb(19 25 54 / 0.12);
+  --pm-filetto-forte: rgb(19 25 54 / 0.3);
+  --pm-filetto-notte: rgb(250 248 245 / 0.16);
+  --pm-ombra: 0 1px 2px rgb(19 25 54 / 0.06), 0 12px 32px -12px rgb(19 25 54 / 0.18);
+  --pm-ombra-alta: 0 2px 4px rgb(19 25 54 / 0.06), 0 30px 60px -24px rgb(19 25 54 / 0.35);
   --pm-ease: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Nomi del sistema precedente, ora sulla nuova identità */
@@ -54,12 +77,12 @@
   --ds-ink-60: var(--pm-grigio);
   --ds-coral: var(--pm-rosso);
   --ds-coral-text: var(--pm-rosso-testo);
-  --ds-coral-wash: #f6e3dc;
+  --ds-coral-wash: var(--pm-pesca-tenue);
   --ds-bordeaux: var(--pm-notte-2);
   --ds-bordeaux-deep: var(--pm-notte);
-  --ds-sage: var(--pm-avorio-2);
-  --ds-sage-wash: var(--pm-avorio-2);
-  --ds-sand: var(--pm-avorio-2);
+  --ds-sage: var(--pm-salvia);
+  --ds-sage-wash: var(--pm-salvia-tenue);
+  --ds-sand: var(--pm-pesca-tenue);
 
   --ds-bg: var(--ds-paper);
   --ds-surface: var(--ds-white);
@@ -69,7 +92,7 @@
   --ds-link: var(--pm-blu);
   --ds-link-hover: var(--pm-rosso-testo);
   --ds-cta-bg: var(--pm-rosso);
-  --ds-cta-text: #ffffff;
+  --ds-cta-text: var(--pm-su-rosso);
   --ds-cta-bg-hover: var(--pm-rosso-hover);
   --ds-border: var(--pm-filetto);
   --ds-border-strong: var(--pm-filetto-forte);
@@ -237,13 +260,13 @@
 }
 .proemios-public .header .header-cta {
   background: var(--pm-rosso);
-  color: #ffffff;
+  color: var(--pm-su-rosso);
 }
 .proemios-public .header .header-cta:hover {
   background: var(--pm-rosso-hover);
 }
 .proemios-public .header .header-cta svg {
-  color: #ffffff;
+  color: var(--pm-su-rosso);
 }
 .proemios-public .header .menu-toggle {
   color: var(--pm-avorio);

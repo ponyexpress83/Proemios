@@ -5,7 +5,7 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <svg className={"pm-mark" + (className ? " " + className : "")} viewBox={BRAND_MARK.viewBox} fill="none" aria-hidden="true">
       <path d={BRAND_MARK.stems} fill="currentColor" />
-      <path d={BRAND_MARK.bowl} fill="var(--pm-rosso, #C4492D)" />
+      <path d={BRAND_MARK.bowl} fill="var(--pm-rosso, #F16650)" />
     </svg>
   );
 }

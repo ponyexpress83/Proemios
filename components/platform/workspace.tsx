@@ -313,6 +313,33 @@ const tabRules: Array<{ id: string; label: string; permission?: Permission; anyO
   { id: "preferences", label: "Preferenze" },
 ];
 
+/**
+ * Area di lavoro della scheda aperta: dà la tinta alla colonna e agli
+ * indicatori (vedi app/identita.css, «Aree della piattaforma»). Solo
+ * presentazione: i permessi restano quelli del server.
+ */
+const AREA_OF_TAB: Record<string, "direzione" | "commerciale" | "operativa" | "editoriale" | "affiliati"> = {
+  "sales-home": "commerciale",
+  deals: "commerciale",
+  contacts: "commerciale",
+  pool: "commerciale",
+  approvals: "commerciale",
+  leads: "commerciale",
+  quotes: "commerciale",
+  marketing: "commerciale",
+  production: "operativa",
+  work: "operativa",
+  tasks: "operativa",
+  people: "operativa",
+  studio: "editoriale",
+  projects: "editoriale",
+  affiliates: "affiliati",
+  commissions: "affiliati",
+};
+function areaOf(tab: string) {
+  return AREA_OF_TAB[tab] ?? "direzione";
+}
+
 export function PlatformWorkspace({ user }: { user: Profile }) {
   const tabs = tabRules.filter((t) => !(crmMode() === "hubspot" && HUBSPOT_TABS.has(t.id)) && (!t.staffOnly || user.staff) && (!t.permission || hasPermission(user.grants, t.permission)) && (!t.anyOf || t.anyOf.some((p) => hasPermission(user.grants, p))));
   const [tab, setTab] = useState(tabs[0]?.id ?? "notifications"),
@@ -377,7 +404,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
     setNotice("");
   }
   return (
-    <div className="platform-shell">
+    <div className="platform-shell" data-area={areaOf(tab)}>
       <aside className="platform-sidebar">
         <Link href="/" className="platform-brand" aria-label="Proemios, homepage">
           <BrandMark />

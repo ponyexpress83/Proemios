@@ -9,28 +9,34 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* ── Palette: identità di dicembre 2026 (vedi docs/IDENTITA_DI_MARCA.md) ──
+  /* ── Palette: identità di dicembre 2026, fase 3 (docs/IDENTITA_DI_MARCA.md) ──
      I nomi storici restano per non toccare i componenti: carta = avorio,
-     alloro = blu editing, ottone = rosso correzione, notte = blu notte. */
-  --color-carta: #f4efe6; /* avorio */
-  --color-carta-alta: #fbf8f2; /* carta delle schede */
-  --color-carta-bassa: #ebe4d6; /* avorio scuro */
-  --color-inchiostro: #1b2233; /* inchiostro */
-  --color-alloro: #2547a6; /* blu editing: link, scelte, focus */
-  --color-alloro-chiaro: #9db2ee; /* blu su fondo notte */
-  --color-ottone: #b13f25; /* rosso correzione, per testo e segni */
-  --color-stampa: #4a5266; /* testo secondario */
-  --color-notte: #0e1a30; /* blu notte */
-  --color-notte-alta: #16243f;
+     alloro = blu notte (azione nelle interfacce), ottone = corallo per testo
+     e segni, notte = blu notte. */
+  --color-carta: #faf8f5; /* avorio */
+  --color-carta-alta: #fffdfa; /* carta delle schede */
+  --color-carta-bassa: #f2ede6; /* avorio scuro */
+  --color-inchiostro: #1a1f3a; /* inchiostro */
+  --color-alloro: #2f45a8; /* blu matita: link, scelte, focus */
+  --color-alloro-chiaro: #8fa0e8; /* blu su fondo notte */
+  --color-ottone: #b93d27; /* corallo per testo e segni (5.3:1) */
+  --color-stampa: #545872; /* testo secondario */
+  --color-notte: #131936; /* blu notte */
+  --color-notte-alta: #1c2348;
+  --color-corallo: #f16650; /* azione: testo blu notte (5.5:1) */
+  --color-prugna: #382138;
+  --color-lilla: #e3daf2;
+  --color-salvia: #dce8d5;
+  --color-pesca: #f5dccd;
 
   /* Semantici */
-  --color-esito-positivo: #2f6b4f;
-  --color-esito-critico: #a93b22;
+  --color-esito-positivo: #2f5a3a;
+  --color-esito-critico: #a8361f;
 
   /* Filetti */
-  --color-filetto: rgb(27 34 51 / 0.14);
-  --color-filetto-forte: rgb(27 34 51 / 0.28);
-  --color-filetto-notte: rgb(244 239 230 / 0.16);
+  --color-filetto: rgb(19 25 54 / 0.12);
+  --color-filetto-forte: rgb(19 25 54 / 0.3);
+  --color-filetto-notte: rgb(250 248 245 / 0.16);
 
   /* ── Tipografia ── */
   --font-display: Editorial, Georgia, serif;
@@ -77,7 +83,7 @@ h4 {
 }
 
 ::selection {
-  background-color: rgb(37 71 166 / 0.18);
+  background-color: rgb(241 102 80 / 0.22);
 }
 
 /* Focus visibile e coerente (accessibilità AA). */

@@ -150,7 +150,7 @@ export function PianiAi() {
       >
         {stato === "iscritto" ? (
           <div>
-            <p className="apparato text-ottone">Sei in lista</p>
+            <p className="apparato text-corallo">Sei in lista</p>
             <h3 className="font-display text-carta mt-3 text-xl font-medium">
               Ti scriviamo quando apriamo
             </h3>

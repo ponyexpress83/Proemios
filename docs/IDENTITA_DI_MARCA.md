@@ -1,4 +1,6 @@
-# Identità di marca Proemios — Fase 2 (16/12/2026)
+# Identità di marca Proemios — Fase 2 (16/12/2026) e Fase 3 (17/12/2026)
+
+> La **Fase 3** (sezione in fondo) aggiorna la tavolozza: corallo, avorio, blu notte e prugna con tinte lilla, salvia e pesca. La tabella «Colori» qui sotto descrive la Fase 2 e resta come storico.
 
 Stato: **logo B (monogramma) scelto dal titolare il 16/12/2026**. L'identità è estesa a sito pubblico, preventivatore, analisi, accesso, area autore, area team e cabina di regia, ed email transazionali. Attiva solo nell'anteprima della PR 35.
 
@@ -59,3 +61,53 @@ Nessuno usa libri aperti, piume, penne o scintille.
 - **Scritto**: `app/globals.css`, `app/design-system.css`, `app/home.css`, `app/area-autore.css`, `app/identita.css`, `lib/email.ts`, `components/editorial/*`, `components/platform/workspace.tsx`, `components/home/*`, `components/author/real-workspace.tsx`, `components/editorial/brand.tsx`, `lib/brand-mark.ts`, icona e immagine Open Graph.
 - **Verificato in locale**: typecheck, lint, 326 test, build; screenshot a 1440 e 390 px in `docs/design-fase-2/` (00–18); nessuno scorrimento orizzontale a 390 e 768 px su 18 pagine (pubbliche, area autore, area team, cabina di regia); menu dell'area autore aperto e chiuso con Playwright; anteprima dell'email generata da `impaginaEmail` (nessun invio).
 - **Attivo**: solo nell'anteprima della PR 35. Nessun rilascio in produzione.
+
+## Fase 3 — «Elevare, non riprogettare» (17/12/2026)
+
+Base approvata: la versione della Fase 2 (commit `45938bf`, copia di confronto in `docs/design-fase-3/01-home-prima.jpg`). Testi, struttura della homepage, servizi, navigazione, pulsanti, preventivatore, area autore e funzioni della piattaforma **non sono cambiati**. Nel markup sono stati aggiunti solo l'involucro del libro nell'apertura e gli attributi `data-famiglia` (servizi) e `data-area` (aree della piattaforma).
+
+### Tavolozza (`app/design-system.css`, token `--pm-*`; Tailwind in `app/globals.css`)
+
+| Ruolo | Token | Valore | Contrasto verificato |
+|---|---|---|---|
+| Primario, azione | rosso / corallo | #F16650 | testo blu notte 5,54 (il bianco darebbe 3,11: non usato) |
+| Corallo come testo su chiaro | rosso-testo | #B93D27 | 5,27 su avorio |
+| Corallo su scuro, hover | rosso-hover | #F58A76 | 7,2 su notte · 6,09 su prugna |
+| Autorità, campi scuri | notte | #131936 (+ #1C2348, #2B3462) | — |
+| Testo | inchiostro | #1A1F3A | — |
+| Fondo, carta | avorio / carta | #FAF8F5 / #FFFDFA (+ #F2EDE6) | — |
+| Secondario profondo | prugna | #382138 | nebbia-prugna #C9C0D6 su prugna 8,31 |
+| Link, editing | blu | #2F45A8 | — |
+| Testo secondario | grigio / nebbia | #545872 / #B5BAD3 | 6,57 su avorio · 8,96 su notte |
+| Tinta: scrittura, in corso | lilla | #E3DAF2 (testo #5B3F86) | 6,2 |
+| Tinta: pubblicazione, pagato | salvia | #DCE8D5 (testo #2F5A3A) | 6,3 |
+| Tinta: forma del libro, in attesa | pesca | #F5DCCD (testo #8A4A2E) | 5,2 |
+
+Tavola: `docs/design-fase-3/00-tavolozza.png`.
+
+### Dove vive ciascun colore
+
+- **Homepage**: apertura avorio con il manoscritto che diventa libro (copertina corallo con il monogramma, blocco di pagine); Calamo su prugna; catalogo con il punto di famiglia; preventivo su corallo con testo blu notte; metodo su pesca tenue; consulenze su lilla tenue; chiusura blu notte. Sezioni vicine non hanno mai lo stesso fondo.
+- **Famiglie di servizi**: testo (correzione di bozze, editing, ghostwriting) = lilla · forma (impaginazione, copertina) = pesca · uscita (pubblicazione, promozione) = salvia. Valgono nel catalogo della homepage e nella pagina Servizi.
+- **Aree della piattaforma** (`data-area` in `components/platform/workspace.tsx`): direzione corallo, commerciale pesca, operativa salvia, editoriale lilla, affiliati prugna rosata. Il colore segna solo la voce attiva, il filetto della testata e il bordo delle schede. Le tabelle e i dati non cambiano: le dashboard restano strumenti di lavoro.
+- **Stati**: salvia per pronto, pagato e approvato; pesca per in attesa e stima; lilla per informativo; corallo scuro su rosa per scaduto o da guardare.
+- **Area autore**: schede di riepilogo con il filetto di colore, progetto in evidenza su prugna (visibile solo quando l'autore ha un progetto) e barra di avanzamento corallo.
+- **Marchio, icona, Open Graph, email, SVG in `public/brand/`**: solo i colori sono aggiornati. **La geometria del logo B non è cambiata**: non c'è ancora una proposta di evoluzione separata.
+
+### Cosa è stato ripreso dalle versioni di ottobre 2026 (dalla storia git)
+
+- Il corallo con testo blu notte e la prugna (PR 9, commit `3a2f643`, `app/editorial.css`).
+- Le tinte pastello di stato (PR 15, branch `codex/proemios-production-20261008`), riportate sui nuovi valori.
+- Il libro come racconto «dal manoscritto al libro» (apertura animata `e459956`), rifatto in CSS senza inclinazioni né rotazioni.
+- **Non ripreso**: la barra laterale verde-ardesia della PR 15, il libro 3D con prospettiva e le foto di repertorio.
+- **Non accessibili**: i tre indirizzi esterni (una pagina chatgpt.site e due anteprime vercel.app) sono stati bloccati dalla rete di questa sessione. Il loro contenuto non è stato ricostruito né immaginato: è stato usato solo ciò che esiste nella storia del repository.
+
+### Note dai documenti Manus
+
+Sono arrivati solo documenti (architettura, identità «L'apertura», README), non codice né testi del sito. Ripreso: verifica di accessibilità con axe, cifre tabellari, il rosso usato come segno e non come decorazione. Non ripreso senza autorizzazione: indicazioni su Klarna e prezzi in dollari, che sono politica commerciale, e la versione inglese, troppo ampia per questo intervento. Per riusare testi o configurazione di Manus serve l'esportazione del codice o del repository.
+
+### Scritto · verificato · attivo (Fase 3)
+
+- **Scritto**: `app/design-system.css`, `app/globals.css`, `app/home.css`, `app/identita.css`, `app/area-autore.css`, `components/home/home-page.tsx`, `components/platform/workspace.tsx`, `components/ui/bottone.tsx` e i componenti con il corallo su blu notte, oltre a icona, Open Graph, `lib/email.ts` e `public/brand/*.svg`.
+- **Verificato in locale**: typecheck, lint e 326 test; axe WCAG 2 A/AA senza violazioni su 9 pagine (homepage a 1440 e 390 px, servizi, preventivo, analisi, come funziona, contatti, area autore e area team). Screenshot prima e dopo sono in `docs/design-fase-3/` (01–08).
+- **Attivo**: solo nell'anteprima della PR 35, se Vercel la genera. Nessun rilascio in produzione.

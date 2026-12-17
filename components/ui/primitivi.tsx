@@ -109,7 +109,7 @@ export function Versale({
         className={cx(
           "float-left mr-[0.06em] -ml-[0.03em] font-medium",
           "first-letter:normal text-[2.1em] leading-[0.78]",
-          tono === "notte" ? "text-ottone" : "text-alloro",
+          tono === "notte" ? "text-corallo" : "text-alloro",
         )}
         aria-hidden
       >

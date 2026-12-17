@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Homepage Proemios — identità della fase 2.
+   Homepage Proemios — identità della fase 3 (evoluzione della fase 2).
    Tutto sotto `.hp`; i token vengono da app/design-system.css (--pm-*).
    Composizione: grandi campi piatti di colore (notte, avorio, rosso) come
    una serie di manifesti del modernismo editoriale italiano; titoli in
@@ -97,11 +97,11 @@
 }
 .hp .hp-btn--primary {
   background: var(--pm-rosso);
-  color: #fff;
+  color: var(--pm-su-rosso);
 }
 .hp .hp-btn--primary:hover {
   background: var(--pm-rosso-hover);
-  color: #fff;
+  color: var(--pm-su-rosso);
 }
 .hp .hp-btn--ghost {
   background: transparent;
@@ -124,12 +124,12 @@
 /* L'assistente del preventivo usa la classe storica hp-btn--outline. */
 .hp .hp-btn--outline {
   background: transparent;
-  color: #fff;
-  border-color: rgb(255 255 255 / 0.55);
+  color: var(--pm-notte);
+  border-color: rgb(19 25 54 / 0.55);
 }
 .hp .hp-btn--outline:hover {
-  border-color: #fff;
-  background: rgb(255 255 255 / 0.08);
+  border-color: var(--pm-notte);
+  background: rgb(255 255 255 / 0.18);
 }
 .hp .hp-link {
   display: inline-flex;
@@ -165,8 +165,6 @@
 }
 .hp .hp-hero a:focus-visible,
 .hp .hp-calamo a:focus-visible,
-.hp .hp-quote a:focus-visible,
-.hp .hp-quote button:focus-visible,
 .hp .hp-final a:focus-visible {
   outline-color: var(--pm-avorio);
 }
@@ -236,33 +234,71 @@
 }
 .hp .hp-hero__art {
   position: relative;
-  min-height: clamp(360px, 40vw, 560px);
+  min-height: clamp(380px, 40vw, 560px);
 }
-.hp .hp-mono {
+/* Il libro: copertina corallo vista di fronte. Il volume nasce da strati
+   traslati (dorso a sinistra, blocco pagine a destra e in basso) e da due
+   ombre; nessuna rotazione. */
+.hp .hp-book {
   position: absolute;
-  inset: 0 0 0 auto;
-  width: 100%;
+  top: 0;
+  right: 4%;
+  width: min(78%, 330px);
+  aspect-ratio: 5 / 7;
+  transition: transform 420ms var(--pm-ease);
+}
+.hp .hp-book::before {
+  /* blocco delle pagine: filetti orizzontali come i fogli rifilati */
+  content: "";
+  position: absolute;
+  inset: 10px -12px -12px 12px;
+  border-radius: 2px 6px 6px 2px;
+  background:
+    repeating-linear-gradient(to bottom, var(--pm-carta) 0 2px, #e9e2d6 2px 3px);
+  box-shadow: var(--pm-ombra-alta), 0 40px 70px -30px rgb(0 0 0 / 0.55);
+}
+.hp .hp-book__cover {
+  position: relative;
   height: 100%;
+  overflow: hidden;
+  border-radius: 3px 8px 8px 3px;
+  background: var(--pm-rosso);
+  box-shadow:
+    inset 14px 0 0 rgb(19 25 54 / 0.16),
+    inset 15px 0 0 rgb(255 255 255 / 0.22),
+    inset 0 0 0 1px rgb(19 25 54 / 0.08);
+}
+.hp .hp-book .hp-mono {
+  position: absolute;
+  inset: 12% 10% 18% 16%;
+  width: auto;
+  height: auto;
 }
 .hp .hp-mono__stems {
-  fill: var(--pm-notte-3);
+  fill: var(--pm-notte);
 }
 .hp .hp-mono__bowl {
-  fill: var(--pm-rosso);
+  fill: var(--pm-avorio);
   transform-box: fill-box;
   transform-origin: left center;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hp .hp-hero__art:hover .hp-book {
+    transform: translateY(-6px);
+  }
 }
 .hp .hp-slip {
   position: absolute;
   left: 0;
   bottom: 6%;
+  z-index: 1;
   width: min(100%, 23rem);
   margin: 0;
   padding: 22px 24px 18px;
   background: var(--pm-carta);
   color: var(--pm-inchiostro);
-  border-radius: 2px;
-  box-shadow: 0 24px 50px -28px rgb(0 0 0 / 0.7);
+  border-radius: 3px;
+  box-shadow: var(--pm-ombra-alta), 0 30px 60px -30px rgb(0 0 0 / 0.6);
 }
 .hp .hp-slip p {
   margin: 0;
@@ -302,6 +338,9 @@
 
 /* Un solo momento animato: l'occhiello entra, poi la bozza. */
 @media (prefers-reduced-motion: no-preference) {
+  .hp .hp-book {
+    animation: hp-slip 800ms var(--pm-ease) 60ms both;
+  }
   .hp .hp-mono__bowl {
     animation: hp-bowl 900ms var(--pm-ease) 120ms both;
   }
@@ -531,8 +570,8 @@
 
 /* ── Calamo: il blu notte, con le misure vere ───────────────────────────── */
 .hp .hp-calamo {
-  background: var(--pm-notte);
-  color: var(--pm-nebbia);
+  background: var(--pm-prugna);
+  color: var(--pm-nebbia-prugna);
 }
 .hp .hp-calamo__grid {
   display: grid;
@@ -549,7 +588,7 @@
 .hp .hp-steps li {
   margin: 0;
   max-width: 34rem;
-  color: var(--pm-nebbia);
+  color: var(--pm-nebbia-prugna);
 }
 .hp .hp-calamo__name {
   font-weight: 650;
@@ -581,14 +620,15 @@
 }
 .hp .hp-calamo__fine {
   font-size: var(--ds-text-xs);
-  color: var(--pm-nebbia);
+  color: var(--pm-nebbia-prugna);
 }
 .hp .hp-specimen {
   margin: 0;
   padding: clamp(24px, 3vw, 40px);
   background: var(--pm-carta);
   color: var(--pm-inchiostro);
-  border-radius: 2px;
+  border-radius: 4px;
+  box-shadow: 0 30px 60px -28px rgb(0 0 0 / 0.55);
 }
 .hp .hp-specimen figcaption {
   font-family: var(--ds-serif);
@@ -653,13 +693,43 @@
 .hp .hp-catalog a:hover strong {
   color: var(--pm-rosso-testo);
 }
+/* Le famiglie di mestieri hanno una tinta: lilla il testo, pesca la forma
+   del libro, salvia l'uscita. La stessa codifica torna nelle dashboard. */
+.hp .hp-catalog a {
+  position: relative;
+  padding-left: 22px;
+}
+.hp .hp-catalog a::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 30px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hp-famiglia, var(--pm-lilla));
+  box-shadow: inset 0 0 0 1px rgb(19 25 54 / 0.12);
+  transition: transform 200ms var(--pm-ease);
+}
+.hp .hp-catalog a:hover::before {
+  transform: scale(1.3);
+}
+.hp .hp-catalog [data-famiglia="testo"] {
+  --hp-famiglia: #b9a5dc;
+}
+.hp .hp-catalog [data-famiglia="forma"] {
+  --hp-famiglia: #eeb59a;
+}
+.hp .hp-catalog [data-famiglia="uscita"] {
+  --hp-famiglia: #a9c79b;
+}
 
 /* ── Preventivo: il campo rosso ─────────────────────────────────────────── */
 .hp .hp-quote {
   position: relative;
   overflow: hidden;
   background: var(--pm-rosso);
-  color: #fff;
+  color: var(--pm-su-rosso);
 }
 .hp .hp-quote__mono {
   position: absolute;
@@ -670,11 +740,14 @@
   pointer-events: none;
 }
 .hp .hp-quote__mono .hp-mono__stems {
-  fill: #b9442a;
+  fill: #ee5b43;
 }
 .hp .hp-quote__mono .hp-mono__bowl {
-  fill: #bd462b;
+  fill: #f37a64;
   animation: none;
+}
+.hp .hp-quote .hp-title {
+  color: var(--pm-notte);
 }
 .hp .hp-quote__grid {
   position: relative;
@@ -684,7 +757,7 @@
   align-items: start;
 }
 .hp .hp-quote .hp-head p {
-  color: #fff;
+  color: var(--pm-notte);
 }
 .hp .hp-quote__actions {
   display: flex;
@@ -694,11 +767,11 @@
 }
 .hp .hp-factors {
   margin: 0;
-  border-top: 2px solid #fff;
+  border-top: 2px solid var(--pm-notte);
 }
 .hp .hp-factors > div {
   padding: 16px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.35);
+  border-bottom: 1px solid rgb(19 25 54 / 0.22);
 }
 .hp .hp-factors dt {
   font-weight: 650;
@@ -709,6 +782,9 @@
 }
 
 /* ── Metodo ─────────────────────────────────────────────────────────────── */
+.hp .hp-method {
+  background: var(--pm-pesca-tenue);
+}
 .hp .hp-timeline {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -768,8 +844,7 @@
 
 /* ── Consulenze ─────────────────────────────────────────────────────────── */
 .hp .hp-consult {
-  background: var(--pm-carta);
-  border-block: 1px solid var(--pm-filetto);
+  background: var(--pm-lilla-tenue);
 }
 .hp .hp-consult__grid {
   display: grid;
@@ -780,8 +855,11 @@
   display: grid;
   align-content: start;
   gap: 10px;
-  padding-top: 20px;
-  border-top: 2px solid var(--pm-notte);
+  padding: 24px 24px 26px;
+  background: var(--pm-carta);
+  border-top: 3px solid var(--pm-lilla-testo);
+  border-radius: 2px 2px 6px 6px;
+  box-shadow: var(--pm-ombra);
 }
 .hp .hp-consult__item.is-free {
   border-top-color: var(--pm-rosso);
@@ -898,10 +976,11 @@
     gap: 20px;
     align-items: end;
   }
-  .hp .hp-mono {
-    position: static;
-    width: 100%;
-    height: auto;
+  .hp .hp-book {
+    position: relative;
+    right: auto;
+    width: calc(100% - 12px);
+    align-self: start;
   }
   .hp .hp-slip {
     position: static;

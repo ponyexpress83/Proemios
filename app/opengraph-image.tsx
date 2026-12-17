@@ -18,10 +18,10 @@ export default function OgImage() {
         height: "100%",
         display: "flex",
         position: "relative",
-        background: "#0E1A30",
+        background: "#131936",
         padding: "72px 80px",
         fontFamily: "Georgia, serif",
-        color: "#F4EFE6",
+        color: "#FAF8F5",
       }}
     >
       <svg
@@ -30,15 +30,15 @@ export default function OgImage() {
         viewBox={BRAND_MARK.viewBox}
         style={{ position: "absolute", right: 60, top: 105 }}
       >
-        <path d={BRAND_MARK.stems} fill="#22324F" />
-        <path d={BRAND_MARK.bowl} fill="#C4492D" />
+        <path d={BRAND_MARK.stems} fill="#2B3462" />
+        <path d={BRAND_MARK.bowl} fill="#F16650" />
       </svg>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 700 }}>
         <div style={{ display: "flex", fontSize: 40, letterSpacing: -0.5 }}>Proemios</div>
         <div style={{ display: "flex", fontSize: 70, lineHeight: 1.05, letterSpacing: -1.5 }}>
           La cura di una casa editrice, per il tuo libro.
         </div>
-        <div style={{ display: "flex", fontSize: 24, color: "#A9B3C6", fontFamily: "sans-serif" }}>
+        <div style={{ display: "flex", fontSize: 24, color: "#B5BAD3", fontFamily: "sans-serif" }}>
           Correzione, editing, scrittura e pubblicazione · {BRAND.domain}
         </div>
       </div>

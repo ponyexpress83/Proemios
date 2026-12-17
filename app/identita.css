@@ -42,7 +42,7 @@
 .proemios-public .platform-button {
   background: var(--pm-rosso);
   border: 1px solid var(--pm-rosso);
-  color: #fff;
+  color: var(--pm-su-rosso);
   border-radius: var(--ds-radius);
   box-shadow: none;
   font-weight: 600;
@@ -348,22 +348,23 @@
 /* ── Chiamata al preventivo in fondo alle pagine ────────────────────────── */
 .proemios-public .quote-section {
   background: var(--pm-rosso);
-  color: #fff;
+  color: var(--pm-su-rosso);
 }
 .proemios-public .quote-section h2,
 .proemios-public .quote-section p,
 .proemios-public .quote-section small {
-  color: #fff;
+  color: var(--pm-notte);
 }
 .proemios-public .quote-section .button {
   background: var(--pm-notte);
   border-color: var(--pm-notte);
+  color: var(--pm-avorio);
 }
 .proemios-public .quote-section .button:hover {
   background: var(--pm-notte-2);
 }
 .proemios-public .quote-section .text-link {
-  color: #fff;
+  color: var(--pm-notte);
 }
 
 /* ── Editing: prima e dopo nei colori delle matite ──────────────────────── */
@@ -596,4 +597,150 @@
 }
 .platform-shell .platform-card > small:first-child {
   color: var(--pm-grigio);
+}
+
+/* ══ Fase 3: tavolozza corallo, prugna e tinte di lavoro ══════════════════
+   Stessa struttura delle fasi precedenti; cambiano i colori e tornano, con
+   un significato preciso, le tinte delle dashboard di ottobre:
+     lilla   = in lavorazione, scrittura ed editing
+     salvia  = approvato, pagato, pubblicato
+     pesca   = in attesa, da decidere, commerciale
+     corallo = azione e direzione
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Stati: pillole con la tinta del loro significato. */
+.status-pill.lavender,
+.proemios-public .proemios-author-real .status-pill.lavender {
+  background: var(--pm-lilla);
+  color: var(--pm-lilla-testo);
+}
+.status-pill.sage,
+.proemios-public .proemios-author-real .status-pill.sage {
+  background: var(--pm-salvia);
+  color: var(--pm-salvia-testo);
+}
+.status-pill.peach,
+.proemios-public .proemios-author-real .status-pill.peach {
+  background: var(--pm-pesca);
+  color: var(--pm-pesca-testo);
+}
+.platform-shell .platform-state {
+  border-color: transparent;
+  background: var(--pm-avorio-2);
+  color: var(--pm-grigio);
+  font-weight: 600;
+}
+.platform-shell .state-ready,
+.platform-shell .state-paid,
+.platform-shell .state-approved,
+.platform-shell .state-won,
+.platform-shell .state-accettata,
+.platform-shell .state-saldata,
+.platform-shell .state-acquistabile {
+  background: var(--pm-salvia);
+  color: var(--pm-salvia-testo);
+}
+.platform-shell .state-quarantine,
+.platform-shell .state-pending,
+.platform-shell .state-held,
+.platform-shell .state-disputed,
+.platform-shell .state-stima {
+  background: var(--pm-pesca);
+  color: var(--pm-pesca-testo);
+}
+.platform-shell .state-informativo {
+  background: var(--pm-lilla);
+  color: var(--pm-lilla-testo);
+}
+.platform-shell .platform-state.state-attention,
+.platform-shell .state-scaduta {
+  background: #fbe1da;
+  color: #8f2f1b;
+}
+.platform-shell .consent-ok {
+  color: var(--pm-salvia-testo);
+}
+.platform-shell .consent-request {
+  color: var(--pm-lilla-testo);
+}
+.platform-shell .consent-revoked {
+  color: var(--pm-pesca-testo);
+}
+
+/* Pulsanti della piattaforma: corallo con testo blu notte. */
+.platform-shell .platform-button,
+.platform-auth .platform-button {
+  color: var(--pm-su-rosso);
+  font-weight: 650;
+}
+.platform-auth,
+.platform-shell {
+  --studio-coral-soft: var(--pm-pesca-tenue);
+}
+
+/* ── Aree della piattaforma ─────────────────────────────────────────────
+   Una tinta per area (attributo data-area su .platform-shell): segna la
+   voce attiva nella colonna, il punto nella barra in alto e il filetto
+   degli indicatori. La colonna resta blu notte per tutti. */
+.platform-shell {
+  --area: var(--pm-rosso);
+  --area-tenue: var(--pm-pesca-tenue);
+}
+.platform-shell[data-area="commerciale"] {
+  --area: #eeb59a;
+  --area-tenue: var(--pm-pesca-tenue);
+}
+.platform-shell[data-area="operativa"] {
+  --area: #a9c79b;
+  --area-tenue: var(--pm-salvia-tenue);
+}
+.platform-shell[data-area="editoriale"] {
+  --area: #b9a5dc;
+  --area-tenue: var(--pm-lilla-tenue);
+}
+.platform-shell[data-area="affiliati"] {
+  --area: #d7a6d0;
+  --area-tenue: #f6eef5;
+}
+.platform-shell .platform-sidebar nav button.active {
+  box-shadow: inset 3px 0 0 var(--area);
+}
+.platform-shell .platform-top > span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--area);
+  vertical-align: 0.05em;
+  box-shadow: 0 0 0 3px var(--area-tenue);
+}
+.platform-shell .platform-metrics .platform-card,
+.platform-shell .platform-card.platform-project {
+  border-top: 3px solid var(--area);
+  box-shadow: var(--pm-ombra);
+}
+.platform-shell .platform-card.platform-project:hover {
+  box-shadow: var(--pm-ombra-alta);
+}
+.platform-shell .platform-heading {
+  position: relative;
+}
+
+/* Servizi: le famiglie dei mestieri con la loro tinta (come in homepage):
+   lilla il testo, pesca la forma del libro, salvia l'uscita. */
+.proemios-public .unified-services .service-area {
+  border-top: 3px solid #b9a5dc;
+  box-shadow: var(--pm-ombra);
+}
+.proemios-public .unified-services .service-area.service-2 {
+  border-top-color: #eeb59a;
+}
+.proemios-public .unified-services .service-area.service-3,
+.proemios-public .unified-services .service-area.service-4 {
+  border-top-color: #a9c79b;
+}
+.platform-shell .platform-top {
+  border-bottom: 2px solid var(--area);
 }

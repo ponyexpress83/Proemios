@@ -17,21 +17,21 @@ const base =
  * illeggibile in modo intermittente.
  */
 const varianti: Record<Variante, string> = {
-  // Verde bottiglia pieno: l'azione principale.
+  // Corallo pieno, testo blu notte (5.5:1): l'azione principale.
   primario:
-    "bg-alloro text-carta border border-alloro hover:bg-alloro-chiaro hover:border-alloro-chiaro",
+    "bg-corallo text-notte border border-corallo hover:bg-[#f58a76] hover:border-[#f58a76]",
   // Filetto: presenza tipografica, non peso cromatico.
   secondario:
     "bg-transparent text-inchiostro border border-filetto-forte hover:border-alloro hover:text-alloro",
   // Come sopra, ma su fondo notte.
   secondarioNotte:
-    "bg-transparent text-carta border border-carta/30 hover:border-ottone hover:text-ottone",
+    "bg-transparent text-carta border border-carta/30 hover:border-corallo hover:text-corallo",
   // Solo testo, con filetto di sottolineatura all'hover.
   quieto: "bg-transparent text-alloro underline-offset-4 hover:underline border border-transparent",
   quietoNotte:
-    "bg-transparent text-ottone underline-offset-4 hover:underline border border-transparent",
+    "bg-transparent text-corallo underline-offset-4 hover:underline border border-transparent",
   // Riempito, su fondo notte.
-  chiaro: "bg-carta text-notte border border-carta hover:bg-ottone hover:border-ottone",
+  chiaro: "bg-carta text-notte border border-carta hover:bg-corallo hover:border-corallo",
 };
 
 const misure: Record<Misura, string> = {

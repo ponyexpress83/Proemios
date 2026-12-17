@@ -89,30 +89,30 @@ export function esc(s: string): string {
  */
 export function impaginaEmail(titolo: string, corpo: string): string {
   const monogramma = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;display:inline-table;vertical-align:middle;"><tr>
-        <td style="width:8px;height:28px;background:#F4EFE6;font-size:0;line-height:0;">&nbsp;</td>
+        <td style="width:8px;height:28px;background:#FAF8F5;font-size:0;line-height:0;">&nbsp;</td>
         <td style="width:3px;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="width:2px;height:28px;background:#F4EFE6;font-size:0;line-height:0;">&nbsp;</td>
-        <td style="width:13px;height:28px;vertical-align:top;font-size:0;line-height:0;"><div style="width:13px;height:26px;background:#E8876B;border-radius:0 13px 13px 0;font-size:0;line-height:0;">&nbsp;</div></td>
+        <td style="width:2px;height:28px;background:#FAF8F5;font-size:0;line-height:0;">&nbsp;</td>
+        <td style="width:13px;height:28px;vertical-align:top;font-size:0;line-height:0;"><div style="width:13px;height:26px;background:#F16650;border-radius:0 13px 13px 0;font-size:0;line-height:0;">&nbsp;</div></td>
       </tr></table>`;
   return `<!doctype html>
 <html lang="it">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;background:#F4EFE6;color:#1B2233;font-family:Georgia,'Times New Roman',serif;">
+<body style="margin:0;background:#FAF8F5;color:#1A1F3A;font-family:Georgia,'Times New Roman',serif;">
   <div style="max-width:600px;margin:0 auto;padding:32px 16px;">
-    <div style="background:#0E1A30;padding:18px 28px;border-radius:10px 10px 0 0;">
+    <div style="background:#131936;padding:18px 28px;border-radius:10px 10px 0 0;">
       ${monogramma}
-      <span style="display:inline-block;vertical-align:middle;margin-left:10px;font-family:'Bodoni 72',Didot,Georgia,serif;font-size:22px;letter-spacing:-0.01em;color:#F4EFE6;">${BRAND.name}</span>
+      <span style="display:inline-block;vertical-align:middle;margin-left:10px;font-family:'Bodoni 72',Didot,Georgia,serif;font-size:22px;letter-spacing:-0.01em;color:#FAF8F5;">${BRAND.name}</span>
     </div>
-    <div style="background:#FBF8F2;padding:32px 28px;border:1px solid rgba(14,26,48,0.12);border-top:0;border-radius:0 0 10px 10px;">
-      <h1 style="font-family:'Bodoni 72',Didot,Georgia,serif;font-size:28px;line-height:1.15;font-weight:500;color:#0E1A30;margin:0 0 18px;">${titolo}</h1>
-      <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.65;color:#1B2233;">
+    <div style="background:#FFFDFA;padding:32px 28px;border:1px solid rgba(19,25,54,0.12);border-top:0;border-radius:0 0 10px 10px;">
+      <h1 style="font-family:'Bodoni 72',Didot,Georgia,serif;font-size:28px;line-height:1.15;font-weight:500;color:#131936;margin:0 0 18px;">${titolo}</h1>
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.65;color:#1A1F3A;">
         ${corpo}
       </div>
     </div>
-    <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#4A5266;margin:20px 4px 0;">
+    <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#545872;margin:20px 4px 0;">
       ${BRAND.aiDisclaimer}
     </p>
-    <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4A5266;margin:8px 4px 0;">
+    <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#545872;margin:8px 4px 0;">
       ${BRAND.name} · ${BRAND.domain}
     </p>
   </div>
@@ -123,7 +123,7 @@ export function impaginaEmail(titolo: string, corpo: string): string {
 /** Riga di tabella per i riepiloghi (preventivo). */
 export function rigaEmail(etichetta: string, valore: string, forte = false): string {
   return `<tr>
-    <td style="padding:10px 0;border-bottom:1px solid rgba(14,26,48,0.12);font-size:15px;color:#4A5266;">${etichetta}</td>
-    <td style="padding:10px 0;border-bottom:1px solid rgba(14,26,48,0.12);text-align:right;font-size:15px;color:#0E1A30;${forte ? "font-weight:700;" : "font-weight:600;"}">${valore}</td>
+    <td style="padding:10px 0;border-bottom:1px solid rgba(19,25,54,0.12);font-size:15px;color:#545872;">${etichetta}</td>
+    <td style="padding:10px 0;border-bottom:1px solid rgba(19,25,54,0.12);text-align:right;font-size:15px;color:#131936;${forte ? "font-weight:700;" : "font-weight:600;"}">${valore}</td>
   </tr>`;
 }

@@ -91,7 +91,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--pm-rosso);
-  color: #fff;
+  color: var(--pm-su-rosso);
   font-size: 0.75rem;
   font-weight: 650;
   text-align: center;
@@ -223,7 +223,7 @@
 .proemios-public .proemios-author-real .author-cta {
   background: var(--pm-rosso);
   border: 1px solid var(--pm-rosso);
-  color: #fff;
+  color: var(--pm-su-rosso);
   border-radius: var(--ds-radius, 4px);
   min-height: 44px;
   padding: 11px 18px;
@@ -257,7 +257,7 @@
   margin: 20px 0;
 }
 .proemios-public .proemios-author-real .project-progress span {
-  background: var(--pm-blu);
+  background: var(--pm-rosso);
   border-radius: 0;
 }
 .proemios-public .proemios-author-real .project-card {
@@ -417,4 +417,38 @@
 }
 .proemios-public .proemios-author-real .author-mobilebar .author-logo span {
   font-size: 1.35rem;
+}
+
+/* ── Fase 3: tinte di lavoro e progetto in evidenza ───────────────────── */
+.proemios-public .proemios-author-real .workspace-stat-grid .workspace-card {
+  border-top: 3px solid #b9a5dc;
+  box-shadow: var(--pm-ombra);
+}
+.proemios-public .proemios-author-real .workspace-stat-grid .workspace-card:nth-child(2) {
+  border-top-color: #eeb59a;
+}
+.proemios-public .proemios-author-real .workspace-stat-grid .workspace-card:nth-child(3) {
+  border-top-color: #a9c79b;
+}
+/* L'ultimo progetto: una scheda prugna, come il pannello di ottobre. */
+.proemios-public .proemios-author-real .workspace-card.project-card {
+  background: var(--pm-prugna);
+  border-color: var(--pm-prugna);
+  color: var(--pm-nebbia-prugna);
+  box-shadow: var(--pm-ombra-alta);
+}
+.proemios-public .proemios-author-real .project-card h2 {
+  color: var(--pm-avorio);
+}
+.proemios-public .proemios-author-real .project-card p {
+  color: var(--pm-nebbia-prugna);
+}
+.proemios-public .proemios-author-real .project-card .project-progress {
+  background: rgb(250 248 245 / 0.16);
+}
+.proemios-public .proemios-author-real .project-card :focus-visible {
+  outline-color: var(--pm-avorio);
+}
+.proemios-public .proemios-author-real .author-project-choice {
+  box-shadow: var(--pm-ombra);
 }

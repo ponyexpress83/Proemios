@@ -1,5 +1,7 @@
 /**
- * Homepage Proemios — identità della fase 2 (dicembre 2026).
+ * Homepage Proemios — identità della fase 3 (dicembre 2026), evoluzione
+ * della fase 2: stessa struttura e stessi testi, tavolozza corallo, avorio,
+ * blu notte e prugna con tinte di lavoro (lilla, salvia, pesca).
  *
  * L'idea di marca: la matita rosso-blu dell'editor. Il rosso segna la
  * correzione e l'azione, il blu l'editing, il blu notte è la voce
@@ -66,7 +68,13 @@ function Hero() {
           </ul>
         </div>
         <div className="hp-hero__art">
-          <Monogram className="hp-mono" />
+          {/* Il libro finito, di fronte: copertina col monogramma, dorso e
+              blocco delle pagine. Davanti, la bozza da cui nasce. */}
+          <div className="hp-book" aria-hidden="true">
+            <div className="hp-book__cover">
+              <Monogram className="hp-mono" />
+            </div>
+          </div>
           <figure className="hp-slip" aria-label="Esempio di bozza corretta">
             <p>
               Quando <del className="r">torno</del> <ins className="r">tornò</ins> al paese<ins className="b">,</ins> <del className="b">si accorse che tutto era cambiato</del> <ins className="b">tutto gli sembrò diverso e, insieme, identico</ins>.
@@ -178,6 +186,17 @@ function Calamo() {
   );
 }
 
+/** Famiglie dei mestieri, codificate a colore in tutto il sistema. */
+const FAMIGLIA: Record<string, "testo" | "forma" | "uscita"> = {
+  "correzione-bozze": "testo",
+  editing: "testo",
+  ghostwriting: "testo",
+  impaginazione: "forma",
+  copertina: "forma",
+  pubblicazione: "uscita",
+  promozione: "uscita",
+};
+
 function Services() {
   const blurb: Record<string, string> = {
     "correzione-bozze": "L’ultima cura prima della stampa: refusi, punteggiatura, uniformità.",
@@ -197,7 +216,7 @@ function Services() {
         </header>
         <ul className="hp-catalog">
           {services.map((s) => (
-            <li key={s.slug}>
+            <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
               <Link href={`/servizi/${s.slug}`}>
                 <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
                 <span>{blurb[s.slug] ?? s.lead}</span>
