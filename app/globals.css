@@ -9,26 +9,28 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 @theme {
-  /* ── Palette (6 valori nominati) ── */
-  --color-carta: #f4f4f0; /* sfondo principale, bianco carta neutro-freddo */
-  --color-carta-alta: #fbfbf9; /* superfici sollevate (schede) */
-  --color-carta-bassa: #eae9e2; /* fondi tenui, righe alterne */
-  --color-inchiostro: #1b1a17; /* testo e titoli, nero caldo di stampa */
-  --color-alloro: #22483b; /* accento primario, verde bottiglia */
-  --color-alloro-chiaro: #3a6b58; /* stati hover su fondo scuro */
-  --color-ottone: #9c7a3d; /* accento secondario, stampa a caldo */
-  --color-stampa: #6c6f67; /* testo secondario, note a margine */
-  --color-notte: #14201b; /* superfici del lato software */
-  --color-notte-alta: #1c2c25; /* schede dentro il lato software */
+  /* ── Palette: identità di dicembre 2026 (vedi docs/IDENTITA_DI_MARCA.md) ──
+     I nomi storici restano per non toccare i componenti: carta = avorio,
+     alloro = blu editing, ottone = rosso correzione, notte = blu notte. */
+  --color-carta: #f4efe6; /* avorio */
+  --color-carta-alta: #fbf8f2; /* carta delle schede */
+  --color-carta-bassa: #ebe4d6; /* avorio scuro */
+  --color-inchiostro: #1b2233; /* inchiostro */
+  --color-alloro: #2547a6; /* blu editing: link, scelte, focus */
+  --color-alloro-chiaro: #9db2ee; /* blu su fondo notte */
+  --color-ottone: #b13f25; /* rosso correzione, per testo e segni */
+  --color-stampa: #4a5266; /* testo secondario */
+  --color-notte: #0e1a30; /* blu notte */
+  --color-notte-alta: #16243f;
 
   /* Semantici */
   --color-esito-positivo: #2f6b4f;
-  --color-esito-critico: #8c3a26;
+  --color-esito-critico: #a93b22;
 
   /* Filetti */
-  --color-filetto: rgb(27 26 23 / 0.14);
-  --color-filetto-forte: rgb(27 26 23 / 0.28);
-  --color-filetto-notte: rgb(244 244 240 / 0.16);
+  --color-filetto: rgb(27 34 51 / 0.14);
+  --color-filetto-forte: rgb(27 34 51 / 0.28);
+  --color-filetto-notte: rgb(244 239 230 / 0.16);
 
   /* ── Tipografia ── */
   --font-display: Editorial, Georgia, serif;
@@ -41,8 +43,8 @@
   --spacing-specchio: 44rem; /* specchio di stampa: misura di lettura */
 
   /* Raggi: minimi. La carta non ha angoli molto arrotondati. */
-  --radius-scheda: 3px;
-  --radius-campo: 3px;
+  --radius-scheda: 10px;
+  --radius-campo: 4px;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
@@ -74,9 +76,8 @@ h4 {
   text-wrap: balance;
 }
 
-/* Selezione in tinta alloro. */
 ::selection {
-  background-color: rgb(34 72 59 / 0.2);
+  background-color: rgb(37 71 166 / 0.18);
 }
 
 /* Focus visibile e coerente (accessibilità AA). */
@@ -88,7 +89,7 @@ h4 {
 
 /* Su fondo notte il focus deve restare visibile. */
 .su-notte :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
-  outline-color: var(--color-ottone);
+  outline-color: var(--color-alloro-chiaro);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -135,9 +136,9 @@ h4 {
 /** Apparato: la voce "software" — monospazio, maiuscoletto spaziato. */
 @utility apparato {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 /** Numerici tabellari: prezzi, metriche, conteggi. */

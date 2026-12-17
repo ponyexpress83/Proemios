@@ -23,6 +23,7 @@ import "./modern.css";
 import "./design-system.css";
 import "./home.css";
 import "./area-autore.css";
+import "./identita.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),

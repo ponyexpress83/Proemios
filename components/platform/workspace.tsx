@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { PIPELINE_STATES, PIPELINE_LABELS, type PipelineState } from "@/lib/platform/pipeline";
+import { BrandMark } from "@/components/editorial/brand";
 import Link from "next/link";
 import type { Route } from "next";
 import type { PricingInput } from "@/lib/pricing";
@@ -378,8 +379,9 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
   return (
     <div className="platform-shell">
       <aside className="platform-sidebar">
-        <Link href="/" className="platform-brand">
-          proemios<span>Il tuo spazio</span>
+        <Link href="/" className="platform-brand" aria-label="Proemios, homepage">
+          <BrandMark />
+          <span>Proemios</span>
         </Link>
         <p className="platform-user">
           {user.name}
@@ -407,14 +409,13 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
       </aside>
       <main id="contenuto" className="platform-main">
         <header className="platform-top">
-          <span>PROEMIOS / {tabs.find((t) => t.id === tab)?.label.toUpperCase()}</span>
+          <span>Il tuo spazio / {tabs.find((t) => t.id === tab)?.label}</span>
           <button className="platform-text-button" onClick={() => setRefresh((r) => r + 1)}>
             Aggiorna
           </button>
         </header>
         <div className="platform-heading">
           <div>
-            <p className="platform-eyebrow">UNO SPAZIO, TUTTO IL PERCORSO</p>
             <h1>
               {selected
                 ? "Seguiamo ogni dettaglio."

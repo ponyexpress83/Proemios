@@ -11,7 +11,7 @@ export function BeforeAfter() {
       <div className="before-grid container">
         <div className="manuscript">
           <div className="paper-base">
-            <span className="paper-label">ORIGINALE</span>
+            <span className="paper-label">Originale</span>
             <p className="paper-chapter">CAPITOLO PRIMO</p>
             <h3>Il ritorno</h3>
             <p>
@@ -28,7 +28,7 @@ export function BeforeAfter() {
             <small>Testo dimostrativo, creato per questo confronto.</small>
           </div>
           <div className="paper-revised" style={{ clipPath: `inset(0 0 0 ${v}%)` }}>
-            <span className="paper-label">REVISIONATO</span>
+            <span className="paper-label">Revisionato</span>
             <p className="paper-chapter">CAPITOLO PRIMO</p>
             <h3>Il ritorno</h3>
             <p>

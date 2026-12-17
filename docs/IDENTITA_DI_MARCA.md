@@ -1,6 +1,8 @@
-# Identità di marca Proemios — Fase 2 (checkpoint del 16/12/2026)
+# Identità di marca Proemios — Fase 2 (16/12/2026)
 
-Stato: **proposta in revisione**. Homepage e area autore sono già nella nuova identità; il resto della piattaforma eredita caratteri e colori ma conserva ancora composizioni vecchie, e verrà ridisegnato dopo la scelta del titolare.
+Stato: **logo B (monogramma) scelto dal titolare il 16/12/2026**. L'identità è estesa a sito pubblico, preventivatore, analisi, accesso, area autore, area team e cabina di regia, ed email transazionali. Attiva solo nell'anteprima della PR 35.
+
+File ufficiali del logo: `public/brand/proemios-{esteso,compatto,mono,negativo}.svg` (le tre proposte restano in `public/brand/proposte/` come archivio).
 
 ## Idea
 
@@ -38,6 +40,14 @@ Nessuno usa libri aperti, piume, penne o scintille.
 - Un solo movimento d'autore (comparsa del monogramma all'apertura), disattivato con «riduci movimento».
 - Pressione dei pulsanti `scale(0.98)`, hover solo su dispositivi con puntatore.
 
+## Estensione a tutta la piattaforma
+
+- `app/globals.css`: i token Tailwind storici (`carta`, `alloro`, `ottone`, `notte`…) puntano ai nuovi colori, quindi preventivatore, moduli, analisi e report cambiano senza toccare i componenti. L'utilità `apparato` non è più in maiuscolo spaziato.
+- `app/identita.css` (caricato per ultimo): pagine interne, percorsi a righe, servizi, metodo, chiamata al preventivo in rosso, accesso, area team, CRM e cabina di regia nella colonna blu notte con il monogramma.
+- Tolti i segni "generati" dell'audit: sovratitoli in maiuscolo (il componente `Eyebrow` non disegna più nulla), corsivi sistematici nei titoli, numerazioni decorative dei servizi, foto di repertorio (tavolo con caffè), finte copertine nei percorsi, finte dashboard nella pagina del metodo e in quella per agenzie. Al loro posto: la foto vera dell'area autore (account di prova, dichiarato) e testi già presenti sul sito.
+- Pulsanti coerenti: «Calcola il tuo preventivo» porta sempre al preventivatore.
+- Email: testata blu notte con il monogramma disegnato in celle di tabella (molti client non mostrano SVG), foglio carta, riepiloghi con filetti (`lib/email.ts`).
+
 ## Correzioni dell'audit
 
 - P0-1 titolo invisibile nella chiusura: risolto (titolo avorio su notte).
@@ -46,6 +56,6 @@ Nessuno usa libri aperti, piume, penne o scintille.
 
 ## Scritto · verificato · attivo
 
-- **Scritto**: `app/design-system.css`, `app/home.css`, `app/area-autore.css`, `components/home/*`, `components/author/real-workspace.tsx`, `components/editorial/brand.tsx`, `lib/brand-mark.ts`, icona e immagine Open Graph.
-- **Verificato in locale**: typecheck, 326 test, build; screenshot a 1440 e 390 px in `docs/design-fase-2/`; nessuno scorrimento orizzontale a 390 e 768 px; menu dell'area autore aperto e chiuso con Playwright.
+- **Scritto**: `app/globals.css`, `app/design-system.css`, `app/home.css`, `app/area-autore.css`, `app/identita.css`, `lib/email.ts`, `components/editorial/*`, `components/platform/workspace.tsx`, `components/home/*`, `components/author/real-workspace.tsx`, `components/editorial/brand.tsx`, `lib/brand-mark.ts`, icona e immagine Open Graph.
+- **Verificato in locale**: typecheck, lint, 326 test, build; screenshot a 1440 e 390 px in `docs/design-fase-2/` (00–18); nessuno scorrimento orizzontale a 390 e 768 px su 18 pagine (pubbliche, area autore, area team, cabina di regia); menu dell'area autore aperto e chiuso con Playwright; anteprima dell'email generata da `impaginaEmail` (nessun invio).
 - **Attivo**: solo nell'anteprima della PR 35. Nessun rilascio in produzione.

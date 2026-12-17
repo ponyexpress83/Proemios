@@ -1,19 +1,17 @@
 "use client";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import Image from "next/image";
-import { Eyebrow, Dashboard } from "./elements";
+import { Eyebrow } from "./elements";
 export { Eyebrow, Dashboard } from "./elements";
 import Link from "@/components/editorial/link";
 import {
   ArrowRight,
   Check,
-  PenLine,
   MessageSquare,
   Folder,
   CheckCircle2,
   CreditCard,
   Package,
-  ShieldCheck,
   Layers,
 } from "lucide-react";
 import {
@@ -79,40 +77,16 @@ export function CTA() {
 }
 export function PathCards() {
   return (
-    <div className="path-grid">
+    <div className="path-index">
       {paths.map((p, i) => {
         return (
-          <Link className={"path-card " + p.color} href={"/percorsi/" + p.slug} key={p.slug}>
-            <span className="path-card-top">
-              <span className="card-number">0{i + 1}</span>
-              <span className="path-category">
-                {["MANOSCRITTO", "IDEA", "VITA VISSUTA", "COMPETENZE", "IMPRESA"][i]}
-              </span>
+          <Link className="path-row" href={"/percorsi/" + p.slug} key={p.slug} data-index={i}>
+            <span className="path-row__text">
+              <h3>{p.title}</h3>
+              <p>{p.short}</p>
             </span>
-            <div className={"path-object path-object-" + i} aria-hidden="true">
-              <span className="path-paper">
-                <b>
-                  {
-                    ["Capitolo uno", "Un’idea", "I miei ricordi", "Il metodo", "La nostra storia"][
-                      i
-                    ]
-                  }
-                </b>
-                <i />
-                <i />
-                <i />
-              </span>
-              {i === 0 && <span className="path-edit-mark">¶</span>}
-              {i === 1 && <span className="path-pencil" />}
-              {i === 2 && <span className="path-photo">1968</span>}
-              {i === 3 && <span className="path-index">01 · 02 · 03</span>}
-              {i === 4 && <span className="path-timeline">1990 — OGGI</span>}
-            </div>
-            <h3>{p.title}</h3>
-            <p>{p.short}</p>
-            <span className="path-card-cta">Esplora il percorso</span>
-            <span className="card-arrow">
-              <ArrowRight size={22} />
+            <span className="path-row__cta">
+              Esplora il percorso <ArrowRight size={18} />
             </span>
           </Link>
         );
@@ -186,20 +160,17 @@ export function Platform() {
             Accedi all’area autore <ArrowRight size={18} />
           </Link>
         </div>
-        <div className="platform-visual">
-          <Dashboard />
-          <p className="mockup-note">
-            Anteprima interattiva con dati di esempio · scegli una voce per esplorare
-          </p>
-          <div className="platform-note">
-            <ShieldCheck size={20} />
-            <span>
-              Ogni scelta, condivisa.
-              <br />
-              <strong>Ogni fase, visibile.</strong>
-            </span>
-          </div>
-        </div>
+        <figure className="platform-visual platform-shot">
+          <Image
+            src="/images/area-autore.jpg"
+            alt="La panoramica dell'area autore di Proemios: prossimo passo, progetti, proposte e referente"
+            width={1440}
+            height={840}
+            sizes="(max-width: 900px) 100vw, 55vw"
+            loading="lazy"
+          />
+          <figcaption>L’area autore com’è oggi, fotografata con un account di prova.</figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -250,7 +221,6 @@ export function ServicesGrid() {
       {groups.map((g, i) => (
         <AccordionItem value={g} className={"service-area service-" + i} key={g}>
           <AccordionTrigger className="unified-service-trigger">
-            <span>0{i + 1}</span>
             <span>{g}</span>
           </AccordionTrigger>
           <AccordionContent>{body(g, i)}</AccordionContent>
@@ -277,18 +247,7 @@ export function Team() {
             Conosci il nostro approccio <ArrowRight size={18} />
           </Link>
         </div>
-        <div className="team-grid">
-          <div className="team-image">
-            <Image
-              src="/images/editor-desk.webp"
-              alt="Un tavolo di lavoro editoriale, con manoscritto annotato, matita e libro"
-              width={1000}
-              height={667}
-              sizes="(max-width: 768px) 100vw, 50vw"
-              loading="lazy"
-            />
-            <span>La cura, anche nei dettagli.</span>
-          </div>
+        <div className="team-grid team-grid--plain">
           <div className="team-roles">
             {[
               ["Editor", "Legge in profondità. Lavora con la tua voce."],
@@ -296,10 +255,7 @@ export function Team() {
               ["Grafico editoriale", "Dà al libro una forma coerente."],
               ["Publishing specialist", "Ti accompagna nei passaggi di pubblicazione."],
             ].map(([r, d], i) => (
-              <div key={r}>
-                <span className={"role-avatar role-" + i}>
-                  <PenLine size={23} />
-                </span>
+              <div key={r} data-role={i}>
                 <div>
                   <h3>{r}</h3>
                   <p>{d}</p>
@@ -405,11 +361,11 @@ export function Agency() {
             Scopri Proemios per agenzie <ArrowRight size={18} />
           </Link>
         </div>
-        <div className="agency-visual">
-          <Dashboard />
-          <Dashboard white />
-          <small>Anteprima illustrativa del modello white-label</small>
-        </div>
+        <ul className="agency-points">
+          <li><strong>La relazione resta tua</strong>: il cliente parla con te.</li>
+          <li><strong>Brand, accessi, file e approvazioni</strong> si definiscono nel progetto white-label.</li>
+          <li><strong>Configurazione e disponibilità</strong> si verificano per ogni partner.</li>
+        </ul>
       </div>
     </section>
   );

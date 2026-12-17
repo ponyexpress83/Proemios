@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "@/components/editorial/link";
-import { ArrowRight, BookOpen, Check, Layers, PenLine } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Layers } from "lucide-react";
 import {
   Shell,
   Eyebrow,
@@ -72,7 +72,7 @@ function Intro({
             <p className="intro">{description}</p>
             {cta && (
               <Link className="button" href={ctaHref}>
-                Parliamo del tuo progetto <ArrowRight size={18} />
+                Calcola il tuo preventivo <ArrowRight size={18} />
               </Link>
             )}
           </div>
@@ -111,9 +111,6 @@ function ServicePage({ slug }: { slug: string }) {
         ctaHref={"/preventivo?servizio=" + slug}
         aside={
           <>
-            <div className="big-icon">
-              <PenLine size={33} />
-            </div>
             <h2 className="inner-aside__title">
               Un lavoro definito.
               <br />
@@ -522,9 +519,6 @@ export function InternalPage({ route }: { route: string }) {
           crumb={route}
           aside={
             <>
-              <div className="big-icon">
-                <Layers size={34} />
-              </div>
               <h2 className="inner-aside__title">Una collaborazione da costruire.</h2>
               <p>
                 Brand, accessi, scambio dei file e approvazioni vengono definiti nel progetto

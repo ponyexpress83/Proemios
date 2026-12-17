@@ -1,0 +1,599 @@
+/* Identità Proemios estesa a tutta la piattaforma (dicembre 2026).
+   Si carica per ultimo: riallinea alle stesse regole della homepage le
+   pagine interne, il preventivatore, l'accesso, l'area team e la cabina di
+   regia, senza toccare struttura e funzioni dei componenti.
+   Token: app/design-system.css (--pm-*). Regole: docs/IDENTITA_DI_MARCA.md. */
+
+/* ── Base comune ────────────────────────────────────────────────────────── */
+.proemios-public {
+  background: var(--pm-avorio);
+  color: var(--pm-inchiostro);
+}
+/* Niente corsivo sistematico nei titoli: la seconda riga resta dritta. */
+.proemios-public h1 em,
+.proemios-public h2 em,
+.proemios-public h3 em {
+  font-style: normal;
+  color: inherit;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.proemios-public h1,
+.proemios-public h2 {
+  font-weight: 500;
+  color: var(--pm-notte);
+}
+
+/* Fascia di anteprima: avorio scuro, non un quarto colore */
+.demo-banner,
+.proemios-public .demo-banner {
+  background: var(--pm-avorio-2);
+  color: var(--pm-inchiostro);
+  border-bottom: 1px solid var(--pm-filetto);
+}
+.demo-banner strong,
+.proemios-public .demo-banner strong,
+.proemios-public .demo-banner b {
+  color: var(--pm-rosso-testo);
+}
+
+/* Pulsanti: rosso per l'azione, contorno notte per l'alternativa */
+.proemios-public .button,
+.proemios-public .platform-button {
+  background: var(--pm-rosso);
+  border: 1px solid var(--pm-rosso);
+  color: #fff;
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+  font-weight: 600;
+  transition:
+    background-color 160ms var(--pm-ease),
+    transform 120ms var(--pm-ease);
+}
+.proemios-public .button:hover,
+.proemios-public .platform-button:hover {
+  background: var(--pm-rosso-hover);
+  border-color: var(--pm-rosso-hover);
+}
+.proemios-public .button:active,
+.proemios-public .platform-button:active {
+  transform: scale(0.98);
+}
+.proemios-public .button.secondary {
+  background: transparent;
+  border-color: var(--pm-notte);
+  color: var(--pm-notte);
+}
+.proemios-public .button.secondary:hover {
+  background: var(--pm-notte);
+  color: var(--pm-avorio);
+}
+.proemios-public .text-link {
+  color: var(--pm-blu);
+  font-weight: 600;
+}
+
+/* WhatsApp: stesso pulsante, nei colori della casa */
+.proemios-public .whatsapp-fab {
+  background: var(--pm-notte);
+  color: var(--pm-avorio);
+  box-shadow: 0 10px 30px rgb(14 26 48 / 0.25);
+}
+
+/* ── Apertura delle pagine interne ──────────────────────────────────────── */
+.proemios-public .inner-hero {
+  background: var(--pm-avorio);
+  border-bottom: 1px solid var(--pm-filetto);
+}
+.proemios-public .inner-hero h1 {
+  font-size: clamp(2.6rem, 5.4vw, 4.8rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+.proemios-public .inner-hero .intro {
+  color: var(--pm-grigio);
+  font-size: clamp(1.02rem, 1.3vw, 1.18rem);
+}
+.proemios-public .breadcrumbs,
+.proemios-public .breadcrumbs a {
+  color: var(--pm-grigio);
+}
+.proemios-public .inner-aside {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--pm-filetto-forte, rgb(27 34 51 / 0.28));
+  border-radius: 0;
+  box-shadow: none;
+  padding: 8px 0 8px clamp(20px, 3vw, 40px);
+}
+.proemios-public .inner-aside .big-icon {
+  display: none;
+}
+.proemios-public .inner-aside__title,
+.proemios-public .inner-aside h2 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  color: var(--pm-notte);
+}
+.proemios-public .inner-aside small {
+  color: var(--pm-grigio);
+}
+
+/* ── Schede e pannelli: carta su avorio, filetto sottile ────────────────── */
+.proemios-public .service-area,
+.proemios-public .detail-panel,
+.proemios-public .article-card,
+.proemios-public .team-roles > div,
+.proemios-public .value-card,
+.proemios-public .faq-card {
+  background: var(--pm-carta);
+  border: 1px solid var(--pm-filetto);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: none;
+}
+.proemios-public .service-area:hover,
+.proemios-public .team-roles > div:hover {
+  transform: none;
+  box-shadow: none;
+}
+.proemios-public .unified-service-trigger > span:first-child {
+  display: inline;
+  font: 500 clamp(1.5rem, 2vw, 1.8rem) / 1.15 var(--ds-serif);
+  color: var(--pm-notte);
+}
+.proemios-public .unified-service-trigger,
+.proemios-public .unified-service-trigger > span,
+.proemios-public .service-area h3 {
+  font-size: clamp(1.5rem, 2vw, 1.8rem);
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  color: var(--pm-notte);
+}
+.proemios-public .service-links a {
+  color: var(--pm-blu);
+  border-color: var(--pm-filetto);
+  background: transparent;
+}
+.proemios-public .note {
+  background: var(--pm-avorio-2);
+  border: 0;
+  border-radius: var(--ds-radius);
+  color: var(--pm-inchiostro);
+}
+.proemios-public .included svg {
+  color: var(--pm-rosso-testo);
+}
+.proemios-public .related-links a {
+  background: transparent;
+  border: 1px solid var(--pm-filetto-forte, rgb(27 34 51 / 0.28));
+  border-radius: var(--ds-radius);
+  color: var(--pm-notte);
+}
+.proemios-public .faq details,
+.proemios-public details.faq-item {
+  border-color: var(--pm-filetto);
+}
+.proemios-public .faq summary {
+  color: var(--pm-notte);
+  font-weight: 600;
+}
+
+/* ── Percorsi: indice a righe, come in homepage ─────────────────────────── */
+.proemios-public .path-index {
+  display: grid;
+  border-top: 1px solid var(--pm-notte);
+}
+.proemios-public .path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(20px, 2.4vw, 32px) 0;
+  border-bottom: 1px solid var(--pm-filetto);
+  color: var(--pm-inchiostro);
+  text-decoration: none;
+}
+.proemios-public .path-row h3 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+  line-height: 1.1;
+  color: var(--pm-notte);
+  margin: 0;
+}
+.proemios-public .path-row p {
+  margin: 8px 0 0;
+  max-width: 40rem;
+  color: var(--pm-grigio);
+}
+.proemios-public .path-row__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--pm-rosso-testo);
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .proemios-public .path-row:hover h3 {
+    color: var(--pm-rosso-testo);
+  }
+}
+@media (max-width: 640px) {
+  .proemios-public .path-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+/* ── Metodo: tappe numerate (sequenza vera) ─────────────────────────────── */
+.proemios-public .step-circle {
+  background: transparent;
+  color: var(--pm-notte);
+  border: 0;
+  border-top: 2px solid var(--pm-notte);
+  border-radius: 0;
+  width: auto;
+  height: auto;
+  padding-top: 12px;
+  justify-content: flex-start;
+  font-family: var(--ds-serif);
+  font-size: 2rem;
+  box-shadow: none;
+}
+.proemios-public .timeline-track {
+  display: none;
+}
+.proemios-public .timeline-step:first-of-type .step-circle,
+.proemios-public .timeline-step:nth-child(2) .step-circle {
+  border-top-color: var(--pm-rosso);
+}
+
+/* ── Area autore raccontata: campo notte con la foto vera dell'interfaccia */
+.proemios-public .platform-section {
+  background: var(--pm-notte);
+  color: var(--pm-nebbia);
+}
+.proemios-public .platform-section h2 {
+  color: var(--pm-avorio);
+}
+.proemios-public .platform-section p {
+  color: var(--pm-nebbia);
+}
+.proemios-public .platform-features span {
+  color: var(--pm-avorio);
+  background: transparent;
+  border-color: var(--pm-filetto-notte);
+}
+.proemios-public .platform-section .text-link {
+  color: var(--pm-rosso-chiaro);
+}
+.proemios-public .platform-shot {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.proemios-public .platform-shot img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--pm-filetto-notte);
+  box-shadow: 0 30px 60px rgb(0 0 0 / 0.3);
+}
+.proemios-public .platform-shot figcaption {
+  font-size: 0.85rem;
+  color: var(--pm-nebbia);
+}
+
+/* ── Chi siamo: ruoli senza foto di repertorio ──────────────────────────── */
+.proemios-public .team-section {
+  background: var(--pm-avorio);
+}
+.proemios-public .team-grid--plain {
+  display: block;
+}
+.proemios-public .team-grid--plain .team-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+}
+.proemios-public .team-roles > div {
+  padding: 24px;
+  display: block;
+}
+.proemios-public .team-roles h3 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  color: var(--pm-notte);
+}
+.proemios-public .team-roles > small {
+  grid-column: 1 / -1;
+  color: var(--pm-grigio);
+}
+
+/* ── Agenzie: niente finte dashboard, tre punti chiari ──────────────────── */
+.proemios-public .agency-card {
+  background: var(--pm-notte);
+  color: var(--pm-nebbia);
+  border-radius: 0;
+}
+.proemios-public .agency-card h2 {
+  color: var(--pm-avorio);
+}
+.proemios-public .agency-card p {
+  color: var(--pm-nebbia);
+}
+.proemios-public .agency-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  align-content: center;
+  border-top: 1px solid var(--pm-filetto-notte);
+}
+.proemios-public .agency-points li {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--pm-filetto-notte);
+  color: var(--pm-nebbia);
+  line-height: 1.5;
+}
+.proemios-public .agency-points strong {
+  color: var(--pm-avorio);
+}
+.proemios-public .agency-card .button.secondary {
+  border-color: var(--pm-avorio);
+  color: var(--pm-avorio);
+}
+
+/* ── Chiamata al preventivo in fondo alle pagine ────────────────────────── */
+.proemios-public .quote-section {
+  background: var(--pm-rosso);
+  color: #fff;
+}
+.proemios-public .quote-section h2,
+.proemios-public .quote-section p,
+.proemios-public .quote-section small {
+  color: #fff;
+}
+.proemios-public .quote-section .button {
+  background: var(--pm-notte);
+  border-color: var(--pm-notte);
+}
+.proemios-public .quote-section .button:hover {
+  background: var(--pm-notte-2);
+}
+.proemios-public .quote-section .text-link {
+  color: #fff;
+}
+
+/* ── Editing: prima e dopo nei colori delle matite ──────────────────────── */
+.proemios-public .paper-revised mark,
+.proemios-public mark {
+  background: rgb(37 71 166 / 0.1);
+  color: var(--pm-inchiostro);
+  box-shadow: inset 0 -2px 0 var(--pm-blu);
+}
+.proemios-public .paper-revised,
+.proemios-public .paper-original {
+  background: var(--pm-carta);
+}
+
+/* ── Preventivatore ─────────────────────────────────────────────────────── */
+.proemios-public .quote-operative {
+  background: var(--pm-avorio);
+}
+.proemios-public .quote-wizard {
+  border-radius: var(--ds-radius-lg);
+  box-shadow: none;
+  border: 1px solid var(--pm-filetto);
+  background: var(--pm-carta);
+}
+.proemios-public .voice-brief {
+  background: var(--pm-avorio);
+  border: 1px solid var(--pm-filetto);
+  border-radius: var(--ds-radius-lg);
+}
+.proemios-public .quote-wizard button.voice-record {
+  background: var(--pm-notte);
+  border-color: var(--pm-notte);
+  color: var(--pm-avorio);
+  border-radius: var(--ds-radius);
+}
+.proemios-public .voice-brief textarea {
+  border-radius: var(--ds-radius);
+  border-color: var(--pm-filetto-forte, rgb(27 34 51 / 0.28));
+}
+
+/* ── Accesso e registrazione ────────────────────────────────────────────── */
+.proemios-public .platform-auth h1 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  color: var(--pm-notte);
+}
+.proemios-public .platform-eyebrow {
+  display: none;
+}
+.proemios-public .platform-form input:not([type="checkbox"]),
+.proemios-public .platform-form textarea,
+.proemios-public .platform-form select {
+  background: var(--pm-carta);
+  border-color: var(--pm-filetto-forte, rgb(27 34 51 / 0.28));
+  border-radius: var(--ds-radius);
+}
+.proemios-public .platform-auth [role="tablist"] button,
+.proemios-public .auth-switch button {
+  border-radius: var(--ds-radius);
+}
+
+/* ── Area team, cabina di regia, CRM: stessa colonna notte dell'autore ──── */
+.platform-auth,
+.platform-shell {
+  --platform-paper: var(--pm-avorio);
+  --platform-ink: var(--pm-inchiostro);
+  --platform-line: var(--pm-filetto);
+  --platform-muted: var(--pm-grigio);
+  --studio-coral: var(--pm-rosso);
+  --studio-coral-soft: #f6e3dc;
+  --studio-night: var(--pm-notte);
+}
+.platform-shell .platform-sidebar {
+  background: var(--pm-notte);
+  color: var(--pm-avorio);
+  border-right: 1px solid var(--pm-filetto-notte);
+}
+.platform-shell .platform-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 1.5rem/1 var(--ds-serif);
+  letter-spacing: -0.01em;
+  color: var(--pm-avorio) !important;
+}
+.platform-shell .platform-brand .pm-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.platform-shell .platform-brand span {
+  display: inline;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.platform-shell .platform-user {
+  border-color: var(--pm-filetto-notte);
+  color: var(--pm-avorio);
+}
+.platform-shell .platform-user small {
+  color: var(--pm-nebbia);
+}
+.platform-shell .platform-sidebar button,
+.platform-shell .platform-sidebar-bottom a {
+  color: var(--pm-nebbia);
+  border-radius: 4px;
+}
+.platform-shell .platform-sidebar nav button:hover,
+.platform-shell .platform-sidebar-bottom a:hover {
+  background: var(--pm-notte-2);
+  color: var(--pm-avorio);
+}
+.platform-shell .platform-sidebar nav button.active {
+  background: var(--pm-notte-3);
+  color: var(--pm-avorio);
+  box-shadow: inset 3px 0 0 var(--pm-rosso);
+}
+.platform-shell .platform-top {
+  letter-spacing: 0;
+  color: var(--pm-grigio);
+  font-size: 0.85rem;
+}
+.platform-shell .platform-heading h1,
+.platform-shell .platform-card h2 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  color: var(--pm-notte);
+  letter-spacing: -0.015em;
+}
+.platform-shell .platform-card,
+.platform-shell .studio-indicator {
+  background: var(--pm-carta);
+  border-color: var(--pm-filetto);
+}
+.platform-shell .platform-secure {
+  border-color: var(--pm-filetto-forte, rgb(27 34 51 / 0.28));
+  color: var(--pm-inchiostro);
+}
+.platform-shell .platform-button {
+  background: var(--pm-rosso);
+  border-color: var(--pm-rosso);
+  border-radius: var(--ds-radius);
+}
+.platform-shell .platform-button:hover {
+  background: var(--pm-rosso-hover);
+}
+.platform-shell .platform-text-button {
+  color: var(--pm-blu);
+}
+.platform-shell .crm-tab {
+  background: var(--pm-carta);
+  border-color: var(--pm-filetto-forte, rgb(27 34 51 / 0.28));
+}
+.platform-shell .crm-tab-on {
+  background: var(--pm-notte);
+  border-color: var(--pm-notte);
+  color: var(--pm-avorio);
+}
+.platform-shell .studio-indicator strong,
+.platform-shell .platform-metrics strong {
+  font-family: var(--ds-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--pm-notte);
+}
+.platform-shell .studio-diff ins {
+  color: var(--pm-blu);
+  text-decoration-color: var(--pm-blu);
+}
+.platform-shell .studio-diff del {
+  color: var(--pm-rosso-testo);
+  text-decoration-color: var(--pm-rosso);
+}
+.platform-shell :where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--pm-blu);
+  outline-offset: 2px;
+}
+.platform-shell .platform-sidebar :where(a, button):focus-visible {
+  outline-color: var(--pm-blu-chiaro);
+}
+
+/* Titoli su notte: la seconda riga resta avorio */
+.proemios-public .platform-section h2 em,
+.proemios-public .agency-card h2 em {
+  color: var(--pm-avorio);
+  -webkit-text-fill-color: var(--pm-avorio);
+}
+/* Link a WhatsApp nei moduli: blu come ogni altro link */
+.proemios-public .whatsapp-inline a {
+  color: var(--pm-blu);
+  text-decoration-color: currentColor;
+}
+.proemios-public .paper-label {
+  letter-spacing: 0;
+  color: var(--pm-grigio);
+}
+.proemios-public .quality-tags span {
+  border-color: var(--pm-filetto);
+  background: transparent;
+  color: var(--pm-inchiostro);
+}
+/* Superfici dei moduli: carta, filetto, nessuna ombra pesante */
+.proemios-public .form-card,
+.proemios-public .operative-surface {
+  background: var(--pm-carta);
+  border: 1px solid var(--pm-filetto);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: none;
+}
+
+.proemios-public .case-note {
+  background: var(--pm-carta);
+  border: 1px solid var(--pm-filetto);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: none;
+}
+.proemios-public .case-note h3,
+.proemios-public .inner-aside h3 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  color: var(--pm-notte);
+}
+/* Indicatori della cabina di regia: cifre in grottesco tabellare */
+.platform-shell .platform-card > small:first-child + h2 {
+  font: 600 2rem/1.1 var(--ds-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
+  margin: 8px 0 0;
+}
+.platform-shell .platform-card > small:first-child {
+  color: var(--pm-grigio);
+}
