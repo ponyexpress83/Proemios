@@ -824,3 +824,4 @@
   font: italic 400 clamp(1.2rem, 1.6vw, 1.45rem) / 1.4 var(--ds-serif);
   color: var(--pm-notte);
 }
+.proemios-public .inner-aside small + .margin-note { margin-top: 1.6rem; }

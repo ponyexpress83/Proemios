@@ -142,7 +142,7 @@ export function AuthForm({
     }
   }
   const title = {
-    login: realm === "partner" ? "Accesso partner Proemios" : team ? "Il tuo accesso al team" : "Bentornato, autore.",
+    login: realm === "partner" ? "Accesso partner Proemios" : team ? "Il tuo lavoro, nello stesso posto." : "Bentornato, autore.",
     register: "Il tuo libro inizia qui.",
     reset: "Recupera l’accesso.",
     "new-password": "Scegli una nuova password.",

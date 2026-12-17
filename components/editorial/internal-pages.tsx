@@ -121,6 +121,7 @@ function ServicePage({ slug }: { slug: string }) {
               percorso.
             </p>
             <small>Prima di iniziare ricevi una proposta chiara, voce per voce.</small>
+            {slug === "editing" && <p className="margin-note">Ogni intervento è tracciato. Niente riscritture silenziose.</p>}
           </>
         }
       />
@@ -360,9 +361,7 @@ export function InternalPage({ route }: { route: string }) {
           eyebrow="CURA, DALLA PRIMA ALL’ULTIMA PAGINA"
           title={
             <>
-              Tutto ciò che serve.
-              <br />
-              <em>Solo ciò che serve.</em>
+              Ogni pagina ha bisogno di un <em>mestiere preciso.</em>
             </>
           }
           description="Scrittura, revisione, design e pubblicazione: scegli un intervento o costruisci un percorso completo. Prima capiamo il testo, poi definiamo il lavoro."
@@ -435,9 +434,9 @@ export function InternalPage({ route }: { route: string }) {
           eyebrow="IL METODO PROEMIOS"
           title={
             <>
-              Un percorso chiaro.
+              Il libro si costruisce.
               <br />
-              <em>Dall’inizio alla fine.</em>
+              <em>Il percorso si rende visibile.</em>
             </>
           }
           description="Definiamo il lavoro, condividiamo le tappe e rendiamo visibile ogni passaggio. Tu sai cosa sta succedendo, chi se ne occupa e cosa devi approvare."

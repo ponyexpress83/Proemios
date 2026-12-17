@@ -122,7 +122,7 @@ Richiesta del titolare: restaurare i tre mockup di ottobre 2026 (apertura «Un l
 - **Intestazione chiara** (`app/design-system.css`): carta avorio, logo e voci blu notte, pagina corrente sottolineata in corallo.
 - **Area autore** (`app/area-autore.css`, `components/author/real-workspace.tsx`): colonna laterale corallo con testo blu notte e voce attiva su pillola bianca, schede bianche arrotondate, e il libro corallo nella scheda del progetto con **il titolo reale del progetto** (`Book` accetta ora `title`). Nessun dato inventato: senza progetto il libro non compare.
 - **Area team** (`app/identita.css`): stessa colonna corallo; la voce attiva porta il colore dell'area (`data-area`) come filetto a sinistra; indicatori in griglia fluida.
-- **Note a margine dai testi Manus** (`components/editorial/internal-pages.tsx`): blog, come funziona e chi siamo. I titoli esistenti non cambiano; le sostituzioni proposte sono in `docs/design-fase-3/PROPOSTE_TESTI_MANUS.md` e attendono approvazione.
+- **Note a margine dai testi Manus** (`components/editorial/internal-pages.tsx`): blog, come funziona e chi siamo. Su richiesta del titolare («scegli tu i testi migliori») sono stati poi sostituiti i titoli di homepage, servizi, metodo e accesso del team, con una nota sulla pagina Editing e una frase sui contatti: scelte e motivi in `docs/design-fase-3/PROPOSTE_TESTI_MANUS.md`.
 
 ### Cosa non è stato ripreso
 

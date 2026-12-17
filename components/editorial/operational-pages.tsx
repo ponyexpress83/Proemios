@@ -123,7 +123,7 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { mot
           ) : (
             <p className="intro">
               Un’idea da mettere a fuoco, una domanda sul manoscritto o un progetto da avviare.
-              Raccontaci di cosa hai bisogno.
+              Raccontaci di cosa hai bisogno: il primo messaggio può essere breve.
             </p>
           )}
           {publicEnv.NEXT_PUBLIC_CALENDAR_URL && (

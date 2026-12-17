@@ -49,10 +49,10 @@ function Hero() {
       <div className="hp-wrap hp-hero__grid">
         <div className="hp-hero__copy">
           <h1 id="hp-hero-title" className="hp-display">
-            La cura di una casa editrice, per il tuo libro.
+            Dai forma alla tua storia.
           </h1>
           <p className="hp-hero__lead">
-            Correzione, editing, scrittura e pubblicazione con editor professionisti. Ogni intervento è una proposta: la decisione resta tua.
+            La cura di una casa editrice per il tuo libro: correzione, editing, scrittura e pubblicazione con editor professionisti. Ogni intervento è una proposta: la decisione resta tua.
           </p>
           <div className="hp-hero__actions" data-testid="hero-actions">
             <Link href="/preventivo" className="hp-btn hp-btn--primary">
