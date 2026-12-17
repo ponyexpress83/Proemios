@@ -744,3 +744,83 @@
 .platform-shell .platform-top {
   border-bottom: 2px solid var(--area);
 }
+
+/* ── Fase 3b: la colonna corallo dei mockup di ottobre 2026 ────────────────
+   Stessa colonna dell'area autore: corallo con testo blu notte (5,5:1),
+   voce attiva su un foglio bianco con la tinta dell'area a sinistra.
+   Gli indicatori diventano tessere compatte; i dati restano quelli veri. */
+.platform-shell .platform-sidebar {
+  background: var(--pm-rosso);
+  color: var(--pm-notte);
+  border-right: 0;
+  border-radius: 0 28px 28px 0;
+}
+.platform-shell .platform-brand,
+.platform-shell .platform-brand .pm-mark {
+  color: var(--pm-notte) !important;
+}
+.platform-shell .platform-brand .pm-mark path:last-child {
+  fill: var(--pm-avorio);
+}
+.platform-shell .platform-user {
+  border-color: rgb(19 25 54 / 0.22);
+  color: var(--pm-notte);
+  font-weight: 650;
+}
+.platform-shell .platform-user small {
+  color: var(--pm-notte);
+  font-weight: 400;
+}
+.platform-shell .platform-sidebar button,
+.platform-shell .platform-sidebar-bottom a {
+  color: var(--pm-notte);
+  border-radius: 12px;
+}
+.platform-shell .platform-sidebar nav button:hover,
+.platform-shell .platform-sidebar-bottom a:hover {
+  background: rgb(255 255 255 / 0.2);
+  color: var(--pm-notte);
+}
+.platform-shell .platform-sidebar nav button.active {
+  background: var(--pm-carta);
+  color: var(--pm-notte);
+  font-weight: 650;
+  box-shadow: inset 4px 0 0 var(--area), 0 10px 24px -14px rgb(19 25 54 / 0.45);
+}
+.platform-shell .platform-sidebar :where(a, button):focus-visible {
+  outline-color: var(--pm-notte);
+}
+.platform-shell .platform-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.platform-shell .platform-metrics .platform-card {
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #fff;
+}
+.platform-shell .platform-metrics .platform-card h2 {
+  margin-top: 6px;
+  font: 600 2rem/1.1 var(--ds-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.platform-shell .platform-card {
+  border-radius: 18px;
+}
+@media (max-width: 900px) {
+  .platform-shell .platform-sidebar {
+    border-radius: 0 0 22px 22px;
+  }
+}
+
+/* La voce del margine (dai materiali Manus): una frase sola, in corsivo
+   tondo, accanto all'introduzione delle pagine interne. */
+.proemios-public .inner-aside .margin-note {
+  margin: 0;
+  max-width: 24rem;
+  font: italic 400 clamp(1.2rem, 1.6vw, 1.45rem) / 1.4 var(--ds-serif);
+  color: var(--pm-notte);
+}

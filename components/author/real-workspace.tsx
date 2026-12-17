@@ -5,6 +5,7 @@ import type { Route } from "next";
 import { LayoutDashboard, FolderOpen, CreditCard, MessageSquare, FileText, ArrowRight, CheckCircle2, Clock3, LogOut, PlusCircle, Upload, ThumbsUp, RotateCcw, Bell, UserRound, CalendarDays } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { BrandMark } from "@/components/editorial/brand";
+import { Book } from "@/components/editorial/book";
 import { platformApi } from "@/components/platform/workspace";
 import type { Grant } from "@/lib/platform/permissions";
 import { JOURNEY_LABELS, type JourneyStage } from "@/lib/platform/commercial";
@@ -130,7 +131,7 @@ export function RealAuthorWorkspace({ user }: Props) {
               <article className="workspace-card"><span>Proposte da valutare</span><strong>{pending}</strong><button className="author-text-link" onClick={() => open("quotes")}>Apri le proposte →</button></article>
               <article className="workspace-card"><span>Chi ti segue</span><strong>{latest && referent(latest) ? referent(latest) : "Il team Proemios"}</strong><small>{latest ? `Fase: ${labels[latest.stage] ?? latest.stage}${latest.dueAt ? ` · consegna confermata il ${date(latest.dueAt)}` : ""}` : "Un referente viene assegnato con il progetto"}</small></article>
             </div>
-            {latest && <article className="workspace-card project-card"><div><h2>{latest.title}</h2><p>{latest.description ?? "Il tuo progetto editoriale."}</p><div className="project-progress"><span style={{ width: `${Math.max(8, (stages.findIndex(s => s.id === latest.stage) + 1) / stages.length * 100)}%` }} /></div><button className="author-cta" onClick={() => open("projects", latest.id)}>Segui il percorso <ArrowRight size={16} /></button></div></article>}
+            {latest && <article className="workspace-card project-card"><div><h2>{latest.title}</h2><p>{latest.description ?? "Il tuo progetto editoriale."}</p><div className="project-progress"><span style={{ width: `${Math.max(8, (stages.findIndex(s => s.id === latest.stage) + 1) / stages.length * 100)}%` }} /></div><button className="author-cta" onClick={() => open("projects", latest.id)}>Segui il percorso <ArrowRight size={16} /></button></div><Book small title={latest.title} /></article>}
           </>}
           {view === "projects" && <>{selected ? <>
             <button className="author-text-link" onClick={() => setSelected(null)}>← Tutti i progetti</button>

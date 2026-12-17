@@ -231,32 +231,39 @@
   text-underline-offset: 0.2em;
 }
 
-/* ── Intestazione: la testata in blu notte, su ogni pagina ─────────────── */
+/* ── Intestazione: carta avorio, come la testata di ottobre 2026 ────────── */
 .proemios-public .header {
-  background: var(--pm-notte);
-  border-bottom: 1px solid var(--pm-filetto-notte);
+  background: rgb(250 248 245 / 0.94);
+  border-bottom: 1px solid var(--pm-filetto);
   box-shadow: none;
-  backdrop-filter: none;
-  color: var(--pm-avorio);
+  backdrop-filter: saturate(1.2) blur(10px);
+  color: var(--pm-notte);
 }
 .proemios-public .header.scrolled {
-  background: var(--pm-notte);
-  box-shadow: 0 10px 30px -20px rgb(14 26 48 / 0.6);
+  background: rgb(250 248 245 / 0.97);
+  box-shadow: 0 10px 30px -22px rgb(19 25 54 / 0.35);
 }
 .proemios-public .header .logo,
 .proemios-public .header .logo * {
-  color: var(--pm-avorio);
+  color: var(--pm-notte);
 }
 .proemios-public .header .desktop-nav a {
-  color: rgb(244 239 230 / 0.82);
+  color: var(--pm-grigio);
   font-weight: 500;
 }
 .proemios-public .header .desktop-nav a:hover,
 .proemios-public .header .desktop-nav a[aria-current="page"] {
-  color: #ffffff;
+  color: var(--pm-notte);
+}
+.proemios-public .header .desktop-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--pm-rosso);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.5em;
 }
 .proemios-public .header .login-link {
-  color: rgb(244 239 230 / 0.82);
+  color: var(--pm-notte);
+  font-weight: 650;
 }
 .proemios-public .header .header-cta {
   background: var(--pm-rosso);
@@ -269,28 +276,28 @@
   color: var(--pm-su-rosso);
 }
 .proemios-public .header .menu-toggle {
-  color: var(--pm-avorio);
+  color: var(--pm-notte);
   background: transparent;
-  border-color: var(--pm-filetto-notte);
+  border-color: var(--pm-filetto-forte);
 }
 .proemios-public .mobile-nav {
-  background: var(--pm-notte);
-  border-top: 1px solid var(--pm-filetto-notte);
+  background: var(--pm-avorio);
+  border-top: 1px solid var(--pm-filetto);
 }
 .proemios-public .mobile-nav > a {
-  color: var(--pm-avorio);
-  border-color: var(--pm-filetto-notte);
+  color: var(--pm-notte);
+  border-color: var(--pm-filetto);
 }
 .proemios-public .mobile-nav .button {
   justify-content: center;
   margin-top: var(--ds-s2);
 }
 .proemios-public .mobile-nav .button.secondary {
-  color: var(--pm-avorio);
-  border: 1px solid rgb(244 239 230 / 0.4);
+  color: var(--pm-notte);
+  border: 1px solid var(--pm-filetto-forte);
 }
 .proemios-public .mobile-nav .mobile-nav__secondary a {
-  color: var(--pm-nebbia);
+  color: var(--pm-grigio);
 }
 
 /* Logo: monogramma (P costruita come segno di paragrafo) e nome in Bodoni. */

@@ -420,35 +420,168 @@
 }
 
 /* ── Fase 3: tinte di lavoro e progetto in evidenza ───────────────────── */
-.proemios-public .proemios-author-real .workspace-stat-grid .workspace-card {
-  border-top: 3px solid #b9a5dc;
-  box-shadow: var(--pm-ombra);
-}
-.proemios-public .proemios-author-real .workspace-stat-grid .workspace-card:nth-child(2) {
-  border-top-color: #eeb59a;
-}
-.proemios-public .proemios-author-real .workspace-stat-grid .workspace-card:nth-child(3) {
-  border-top-color: #a9c79b;
-}
-/* L'ultimo progetto: una scheda prugna, come il pannello di ottobre. */
-.proemios-public .proemios-author-real .workspace-card.project-card {
-  background: var(--pm-prugna);
-  border-color: var(--pm-prugna);
-  color: var(--pm-nebbia-prugna);
-  box-shadow: var(--pm-ombra-alta);
-}
-.proemios-public .proemios-author-real .project-card h2 {
-  color: var(--pm-avorio);
-}
-.proemios-public .proemios-author-real .project-card p {
-  color: var(--pm-nebbia-prugna);
-}
-.proemios-public .proemios-author-real .project-card .project-progress {
-  background: rgb(250 248 245 / 0.16);
-}
-.proemios-public .proemios-author-real .project-card :focus-visible {
-  outline-color: var(--pm-avorio);
-}
 .proemios-public .proemios-author-real .author-project-choice {
   box-shadow: var(--pm-ombra);
+}
+
+/* ── Fase 3b: la colonna corallo del mockup di ottobre 2026 ─────────────────
+   Colonna corallo con testo blu notte (5,5:1), voce attiva su un foglio
+   bianco, schede bianche dai raggi morbidi, il libro del progetto con il
+   suo titolo vero. Niente fascia colorata in alto. */
+.proemios-public .proemios-author-real .author-sidebar {
+  background: var(--pm-rosso);
+  color: var(--pm-notte);
+  border-right: 0;
+  border-radius: 0 28px 28px 0;
+  padding: 30px 18px 22px;
+}
+.proemios-public .proemios-author-real .author-logo,
+.proemios-public .proemios-author-real .author-logo .pm-mark {
+  color: var(--pm-notte);
+}
+.proemios-public .proemios-author-real .author-sidebar .author-logo .pm-mark path:last-child {
+  fill: var(--pm-avorio);
+}
+.proemios-public .proemios-author-real .author-sidebar .sidebar-label {
+  margin: 40px 12px 12px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pm-notte);
+}
+.proemios-public .proemios-author-real .author-sidebar nav {
+  gap: 6px;
+}
+.proemios-public .proemios-author-real .author-sidebar nav button,
+.proemios-public .proemios-author-real .sidebar-logout {
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: var(--pm-notte);
+  font-size: 0.95rem;
+}
+.proemios-public .proemios-author-real .author-sidebar nav button svg,
+.proemios-public .proemios-author-real .sidebar-logout svg {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .proemios-public .proemios-author-real .author-sidebar nav button:hover,
+  .proemios-public .proemios-author-real .sidebar-logout:hover {
+    background: rgb(255 255 255 / 0.2);
+    color: var(--pm-notte);
+  }
+}
+.proemios-public .proemios-author-real .author-sidebar nav button.active {
+  background: var(--pm-carta);
+  color: var(--pm-notte);
+  box-shadow: 0 10px 24px -14px rgb(19 25 54 / 0.45);
+}
+.proemios-public .proemios-author-real .author-sidebar .sidebar-counter {
+  background: var(--pm-carta);
+  color: var(--pm-notte);
+}
+.proemios-public .proemios-author-real .author-sidebar nav button.active .sidebar-counter {
+  background: var(--pm-rosso);
+}
+.proemios-public .proemios-author-real .author-sidebar .sidebar-project {
+  border-top: 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.18);
+  color: var(--pm-notte);
+  padding: 18px 16px;
+}
+.proemios-public .proemios-author-real .author-sidebar .sidebar-project span {
+  color: var(--pm-notte);
+}
+.proemios-public .proemios-author-real .author-sidebar :focus-visible {
+  outline: 2px solid var(--pm-notte);
+  outline-offset: 2px;
+}
+
+/* Piano di lavoro: schede bianche, raggio 22px, ombra bassa. */
+.proemios-public .proemios-author-real .workspace-intro {
+  border-bottom: 0;
+  padding-bottom: 8px;
+}
+.proemios-public .proemios-author-real .workspace-card,
+.proemios-public .proemios-author-real .author-quote-card {
+  background: #fff;
+  border: 1px solid rgb(19 25 54 / 0.07);
+  border-radius: 22px;
+  box-shadow: 0 1px 0 rgb(19 25 54 / 0.03), 0 18px 40px -30px rgb(19 25 54 / 0.35);
+}
+.proemios-public .proemios-author-real .author-next {
+  border-top: 1px solid rgb(19 25 54 / 0.07);
+  box-shadow: inset 0 3px 0 var(--pm-rosso), 0 18px 40px -30px rgb(19 25 54 / 0.35);
+}
+.proemios-public .proemios-author-real .author-cta {
+  border-radius: 12px;
+}
+.proemios-public .proemios-author-real .project-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--pm-lilla-tenue);
+}
+.proemios-public .proemios-author-real .project-progress span {
+  border-radius: 999px;
+}
+
+/* Il tuo libro: testo a sinistra, il volume corallo col titolo vero a destra. */
+.proemios-public .proemios-author-real .workspace-card.project-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px;
+  align-items: center;
+  background: #fff;
+  overflow: hidden;
+}
+.proemios-public .proemios-author-real .project-card .physical-book {
+  width: 150px;
+  height: 205px;
+  margin: 8px 28px 8px 0;
+}
+.proemios-public .proemios-author-real .project-card .book-cover {
+  background: var(--pm-rosso);
+  color: var(--pm-notte);
+  padding: 16px;
+}
+.proemios-public .proemios-author-real .project-card .book-cover .book-cover-title {
+  margin-top: 22px;
+  font-size: 22px;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+.proemios-public .proemios-author-real .project-card .book-cover-lines {
+  display: none;
+}
+@media (max-width: 900px) {
+  .proemios-public .proemios-author-real .author-sidebar {
+    border-radius: 0 0 22px 22px;
+  }
+  .proemios-public .proemios-author-real .author-mobilebar {
+    background: var(--pm-rosso);
+    border-bottom: 0;
+  }
+  .proemios-public .proemios-author-real .author-mobilebar .author-logo,
+  .proemios-public .proemios-author-real .author-mobilebar .author-logo .pm-mark {
+    color: var(--pm-notte);
+  }
+  .proemios-public .proemios-author-real .author-mobilebar .author-logo .pm-mark path:last-child {
+    fill: var(--pm-avorio);
+  }
+  .proemios-public .proemios-author-real .author-menu-toggle {
+    border-color: rgb(19 25 54 / 0.4);
+    color: var(--pm-notte);
+  }
+  .proemios-public .proemios-author-real .author-menu-toggle[aria-expanded="true"] {
+    background: var(--pm-notte);
+    color: var(--pm-avorio);
+  }
+  .proemios-public .proemios-author-real .workspace-card.project-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proemios-public .proemios-author-real .project-card .physical-book {
+    display: none;
+  }
 }

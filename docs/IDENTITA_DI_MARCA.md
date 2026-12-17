@@ -111,3 +111,29 @@ Sono arrivati solo documenti (architettura, identità «L'apertura», README), n
 - **Scritto**: `app/design-system.css`, `app/globals.css`, `app/home.css`, `app/identita.css`, `app/area-autore.css`, `components/home/home-page.tsx`, `components/platform/workspace.tsx`, `components/ui/bottone.tsx` e i componenti con il corallo su blu notte, oltre a icona, Open Graph, `lib/email.ts` e `public/brand/*.svg`.
 - **Verificato in locale**: typecheck, lint e 326 test; axe WCAG 2 A/AA senza violazioni su 9 pagine (homepage a 1440 e 390 px, servizi, preventivo, analisi, come funziona, contatti, area autore e area team). Screenshot prima e dopo sono in `docs/design-fase-3/` (01–08).
 - **Attivo**: solo nell'anteprima della PR 35, se Vercel la genera. Nessun rilascio in produzione.
+
+## Fase 3b — Ripristino dei mockup di ottobre (17/12/2026)
+
+Richiesta del titolare: restaurare i tre mockup di ottobre 2026 (apertura «Un libro prende forma», area autore con colonna corallo, dashboard) senza «la riga rosa sopra», e prendere il meglio dei materiali Manus.
+
+### Cosa cambia
+
+- **Apertura della homepage** (`components/home/hero-studio.tsx`): torna il pannello blu notte «Un libro prende forma» con le sei fasi (Manoscritto → Pubblicazione), icona, titolo, dettaglio e risultato di ogni fase, Pausa/Riproduci, e il libro corallo cliccabile «Clicca il libro · Il tuo preventivo comincia qui» che apre l'assistente al preventivo già esistente. Testi e fasi vengono dalla storia git (commit `16fe696`). Il titolo, il sottotitolo, le CTA e i tre fatti della testata restano quelli attuali. Avanzamento automatico ogni 6 secondi solo se visibile, non in pausa, senza puntatore sopra e senza «riduci movimento» (in quel caso il pulsante diventa «Avanti»).
+- **Intestazione chiara** (`app/design-system.css`): carta avorio, logo e voci blu notte, pagina corrente sottolineata in corallo.
+- **Area autore** (`app/area-autore.css`, `components/author/real-workspace.tsx`): colonna laterale corallo con testo blu notte e voce attiva su pillola bianca, schede bianche arrotondate, e il libro corallo nella scheda del progetto con **il titolo reale del progetto** (`Book` accetta ora `title`). Nessun dato inventato: senza progetto il libro non compare.
+- **Area team** (`app/identita.css`): stessa colonna corallo; la voce attiva porta il colore dell'area (`data-area`) come filetto a sinistra; indicatori in griglia fluida.
+- **Note a margine dai testi Manus** (`components/editorial/internal-pages.tsx`): blog, come funziona e chi siamo. I titoli esistenti non cambiano; le sostituzioni proposte sono in `docs/design-fase-3/PROPOSTE_TESTI_MANUS.md` e attendono approvazione.
+
+### Cosa non è stato ripreso
+
+- **La «riga rosa»**: la fascia lilla «DEMO» e la testata lilla dei mockup non tornano. Resta solo la fascia «ANTEPRIMA», che è un avviso di sicurezza e sparisce in produzione con `PROEMIOS_PRODUCTION_READY=1`.
+- I dati del terzo mockup (nomi, importi in dollari, copertine) sono illustrativi e non sono stati riprodotti: le dashboard mostrano solo dati reali.
+- Le tariffe, Klarna e i dollari delle schermate Manus (politica commerciale, non approvata).
+- Il logo non cambia.
+- Il libro mantiene la leggera prospettiva già presente in `app/experience.css`; `app/home.css` resta senza rotazioni né inclinazioni (test A).
+
+### Scritto · verificato · attivo (Fase 3b)
+
+- **Scritto**: i file citati sopra, più `app/home.css` (testata avorio e pannello `hp-studio`) e `components/editorial/book.tsx`.
+- **Verificato in locale**: typecheck, lint, 326 test; axe WCAG 2 A/AA senza violazioni su homepage (1440, 390), come funziona, chi siamo, servizi, preventivo, area autore (1440, 390) e area team. Immagini in `docs/design-fase-3/` (09–13).
+- **Attivo**: solo nell'anteprima della PR 35. Nessun rilascio in produzione.

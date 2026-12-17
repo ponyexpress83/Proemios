@@ -282,7 +282,8 @@ function BlogPage() {
           </>
         }
         description="Guide concrete per orientarti tra scrittura, revisione e produzione. Le domande giuste, al momento giusto."
-        crumb="blog"
+        aside={<p className="margin-note">Note di mestiere, non ricette per il bestseller.</p>}
+          crumb="blog"
         cta={false}
       />
       <section className="section">
@@ -440,6 +441,7 @@ export function InternalPage({ route }: { route: string }) {
             </>
           }
           description="Definiamo il lavoro, condividiamo le tappe e rendiamo visibile ogni passaggio. Tu sai cosa sta succedendo, chi se ne occupa e cosa devi approvare."
+          aside={<p className="margin-note">Le stime automatiche e i preventivi definitivi sono due strumenti diversi. Il primo ti orienta; il secondo stabilisce l’incarico.</p>}
           crumb={route}
         />
         <section className="section">
@@ -585,6 +587,7 @@ export function InternalPage({ route }: { route: string }) {
             </>
           }
           description="Proemios nasce dall’idea di unire il lavoro editoriale a un percorso più chiaro. Le persone si occupano del libro; gli strumenti aiutano a organizzare file, revisioni e decisioni."
+          aside={<p className="margin-note">Non promettiamo un bestseller. Promettiamo di lavorarci bene.</p>}
           crumb={route}
         />
         <Team />

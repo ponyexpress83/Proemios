@@ -28,6 +28,7 @@ import { BRAND_MARK } from "@/lib/brand-mark";
 import { JsonLd, faqJsonLd } from "@/lib/seo";
 import { AssistantLauncher } from "./assistant-launcher";
 import { RossoBlu } from "./rosso-blu";
+import { HeroStudio } from "./hero-studio";
 
 const DEMO_TEXT =
   "Quando torno al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case era sempre li, e la piazza era sempre quella piazza che conosceva cosi bene, perchè ci aveva giocato da bambino.";
@@ -68,22 +69,8 @@ function Hero() {
           </ul>
         </div>
         <div className="hp-hero__art">
-          {/* Il libro finito, di fronte: copertina col monogramma, dorso e
-              blocco delle pagine. Davanti, la bozza da cui nasce. */}
-          <div className="hp-book" aria-hidden="true">
-            <div className="hp-book__cover">
-              <Monogram className="hp-mono" />
-            </div>
-          </div>
-          <figure className="hp-slip" aria-label="Esempio di bozza corretta">
-            <p>
-              Quando <del className="r">torno</del> <ins className="r">tornò</ins> al paese<ins className="b">,</ins> <del className="b">si accorse che tutto era cambiato</del> <ins className="b">tutto gli sembrò diverso e, insieme, identico</ins>.
-            </p>
-            <figcaption>
-              <span className="is-rosso">rosso: correzione</span>
-              <span className="is-blu">blu: editing</span>
-            </figcaption>
-          </figure>
+          {/* Il percorso dal manoscritto al libro, in sei fasi (ottobre 2026). */}
+          <HeroStudio />
         </div>
       </div>
     </section>

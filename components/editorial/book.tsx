@@ -1,4 +1,5 @@
-export function Book({ small = false, phase }: { small?: boolean; phase?: number }) {
+/** Il volume corallo. `title` mostra il titolo vero di un progetto; senza, il titolo dimostrativo. */
+export function Book({ small = false, phase, title }: { small?: boolean; phase?: number; title?: string }) {
   return (
     <div className={"physical-book" + (small ? " small-book" : "")} aria-hidden="true">
       <div className="book-shadow" />
@@ -19,13 +20,17 @@ export function Book({ small = false, phase }: { small?: boolean; phase?: number
             <i />
             <i />
           </div>
-          <strong>
-            La forma
-            <br />
-            delle
-            <br />
-            <em>storie.</em>
-          </strong>
+          {title ? (
+            <strong className="book-cover-title">{title}</strong>
+          ) : (
+            <strong>
+              La forma
+              <br />
+              delle
+              <br />
+              <em>storie.</em>
+            </strong>
+          )}
           {phase !== undefined && (
             <span className="studio-book-status">
               {
