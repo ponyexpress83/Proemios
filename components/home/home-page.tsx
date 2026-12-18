@@ -15,7 +15,8 @@
  * Nessun prezzo pubblico: la sezione preventivo spiega da cosa dipende il
  * costo e porta al preventivatore, che calcola dal listino lato server.
  * Nessuna immagine stock, nessun libro inventato: si mostra il lavoro sulla
- * pagina e le misure reali di un paragrafo dimostrativo.
+ * pagina e le misure reali di un paragrafo dimostrativo. Le varianti di fase 4
+ * (/varianti/a|b|c, solo anteprima) aggiungono fotografie con fonte e licenza.
  */
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/editorial/link";
@@ -29,6 +30,23 @@ import { JsonLd, faqJsonLd } from "@/lib/seo";
 import { AssistantLauncher } from "./assistant-launcher";
 import { RossoBlu } from "./rosso-blu";
 import { HeroStudio } from "./hero-studio";
+import { FOTO, type Variante } from "./varianti-foto";
+import Image from "next/image";
+
+/**
+ * Fotografia delle varianti di fase 4 (solo /varianti/*): la homepage
+ * pubblica non passa `v` e resta identica. Ogni immagine porta la fonte e la
+ * licenza in didascalia; ciò che è illustrativo o di prova lo dice.
+ */
+function Foto({ id, className, sizes }: { id: keyof typeof FOTO; className?: string; sizes: string }) {
+  const f = FOTO[id];
+  return (
+    <figure className={"hp-v-foto " + (className ?? "")}>
+      <Image src={f.src} alt={f.alt} width={f.w} height={f.h} sizes={sizes} />
+      <figcaption>{f.credit}</figcaption>
+    </figure>
+  );
+}
 
 const DEMO_TEXT =
   "Quando torno al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case era sempre li, e la piazza era sempre quella piazza che conosceva cosi bene, perchè ci aveva giocato da bambino.";
@@ -43,7 +61,7 @@ function Monogram({ className }: { className?: string }) {
   );
 }
 
-function Hero() {
+function Hero({ v }: { v?: Variante }) {
   return (
     <section className="hp-hero" aria-labelledby="hp-hero-title">
       <div className="hp-wrap hp-hero__grid">
@@ -70,14 +88,14 @@ function Hero() {
         </div>
         <div className="hp-hero__art">
           {/* Il percorso dal manoscritto al libro, in sei fasi (ottobre 2026). */}
-          <HeroStudio />
+          <HeroStudio foto={Boolean(v)} />
         </div>
       </div>
     </section>
   );
 }
 
-function Pencils() {
+function Pencils({ v }: { v?: Variante }) {
   return (
     <section className="hp-section hp-pencils" aria-labelledby="hp-pencils-title">
       <div className="hp-wrap hp-pencils__grid">
@@ -90,6 +108,7 @@ function Pencils() {
             <Link href="/servizi/correzione-bozze" className="hp-link hp-link--rosso">La correzione bozze</Link>
             <Link href="/servizi/editing" className="hp-link hp-link--blu">L’editing</Link>
           </div>
+          {v && <Foto id="manoscritto" className="hp-v-foto--pencils" sizes="(max-width: 900px) 100vw, 34vw" />}
         </header>
         <div>
           <RossoBlu />
@@ -126,7 +145,7 @@ function Paths() {
   );
 }
 
-function Calamo() {
+function Calamo({ v }: { v?: Variante }) {
   const result = localStats(DEMO_TEXT);
   const s = result.ok ? result.stats : null;
   const fmt = (n: number, d = 0) => n.toLocaleString("it-IT", { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -155,6 +174,7 @@ function Calamo() {
           <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo testo</Link>
           <p className="hp-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
         </div>
+        {v && <Foto id="penna" className="hp-v-foto--calamo" sizes="(max-width: 900px) 100vw, 40vw" />}
         {s && (
           <figure className="hp-specimen">
             <figcaption>Le misure del paragrafo qui sopra, calcolate da Calamo</figcaption>
@@ -184,7 +204,7 @@ const FAMIGLIA: Record<string, "testo" | "forma" | "uscita"> = {
   promozione: "uscita",
 };
 
-function Services() {
+function Services({ v }: { v?: Variante }) {
   const blurb: Record<string, string> = {
     "correzione-bozze": "L’ultima cura prima della stampa: refusi, punteggiatura, uniformità.",
     editing: "Ritmo, struttura e chiarezza, con la tua voce al centro.",
@@ -201,6 +221,7 @@ function Services() {
           <h2 id="hp-services-title" className="hp-title">Sette mestieri del libro, un solo referente.</h2>
           <p>Scegli un servizio o l’intero percorso. Ogni lavorazione ha un responsabile e passa dalla tua approvazione.</p>
         </header>
+        {v && <Foto id="caratteri" className="hp-v-foto--services" sizes="(max-width: 900px) 100vw, 40vw" />}
         <ul className="hp-catalog">
           {services.map((s) => (
             <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
@@ -250,7 +271,7 @@ function QuoteSection() {
   );
 }
 
-function Method() {
+function Method({ v }: { v?: Variante }) {
   const trust = [
     { title: "Riservatezza", text: "Il testo lo leggono solo le persone che lavorano al tuo libro." },
     { title: "Diritti tuoi", text: "Condividere il manoscritto non trasferisce i diritti; nel ghostwriting li fissa il contratto." },
@@ -273,6 +294,7 @@ function Method() {
             </li>
           ))}
         </ol>
+        {v && <Foto id="piattaforma" className="hp-v-foto--method" sizes="(max-width: 900px) 100vw, 60vw" />}
         <dl className="hp-trust">
           {trust.map(({ title, text }) => (
             <div key={title}>
@@ -290,7 +312,7 @@ function Method() {
   );
 }
 
-function Consultations() {
+function Consultations({ v }: { v?: Variante }) {
   const catalog = defaultConsultationCatalog;
   return (
     <section className="hp-section hp-consult" id="consulenze" aria-labelledby="hp-consult-title">
@@ -299,6 +321,7 @@ function Consultations() {
           <h2 id="hp-consult-title" className="hp-title">Un professionista al tuo fianco, prima di decidere.</h2>
           <p>Il colloquio conoscitivo è gratuito; per un parere professionale sul testo c’è la consulenza con un editor.</p>
         </header>
+        {v && <Foto id="scrivania" className="hp-v-foto--consult" sizes="(max-width: 900px) 100vw, 40vw" />}
         <div className="hp-consult__grid">
           {catalog.items.filter((c) => c.active).map((c) => (
             <article key={c.key} className={"hp-consult__item" + (c.free ? " is-free" : "")}>
@@ -353,18 +376,19 @@ function FinalCta() {
   );
 }
 
-export function HomePage() {
+export function HomePage({ variante }: { variante?: Variante } = {}) {
+  const v = variante;
   return (
-    <div className="hp">
-      <JsonLd data={faqJsonLd(HOME_FAQ)} />
-      <Hero />
-      <Pencils />
+    <div className="hp" data-variante={v}>
+      {!v && <JsonLd data={faqJsonLd(HOME_FAQ)} />}
+      <Hero v={v} />
+      <Pencils v={v} />
       <Paths />
-      <Calamo />
-      <Services />
+      <Calamo v={v} />
+      <Services v={v} />
       <QuoteSection />
-      <Method />
-      <Consultations />
+      <Method v={v} />
+      <Consultations v={v} />
       <Faq />
       <FinalCta />
       <MobileCta />

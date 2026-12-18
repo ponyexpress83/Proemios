@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { BookOpen, Check, FileText, LayoutTemplate, MousePointer2, Palette, PenLine, Pause, Play } from "lucide-react";
 import { Book } from "@/components/editorial/book";
 
@@ -26,7 +27,8 @@ const stages = [
   { label: "Pubblicazione", title: "Pronto per il prossimo capitolo.", detail: "I file approvati sono pronti per il canale che hai scelto.", icon: BookOpen, output: "Il tuo libro, pronto" },
 ] as const;
 
-export function HeroStudio() {
+/** `foto`: nelle varianti di fase 4 il libro è la fotografia del volume rilegato (public/images/editorial-hero.webp), non il libro in CSS. */
+export function HeroStudio({ foto = false }: { foto?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -103,7 +105,11 @@ export function HeroStudio() {
           aria-label="Apri l’assistente per il preventivo del tuo libro"
           onClick={() => { setAssistantMounted(true); setAssistantOpen(true); }}
         >
-          <Book phase={active} />
+          {foto ? (
+            <Image className="hp-studio__foto" src="/images/editorial-hero.webp" alt="" width={1000} height={1000} sizes="(max-width: 640px) 60vw, 380px" priority />
+          ) : (
+            <Book phase={active} />
+          )}
           <span className="hp-studio__cue">
             <MousePointer2 size={18} aria-hidden />
             <span><strong>Clicca il libro</strong> Il tuo preventivo comincia qui</span>
