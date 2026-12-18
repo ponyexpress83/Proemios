@@ -24,7 +24,6 @@ import { MobileCta } from "@/components/editorial/landing-sections";
 import { services, workflow } from "@/lib/editorial-content";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { defaultConsultationCatalog, consultationPriceLabel } from "@/lib/consultations";
-import { localStats } from "@/lib/local-stats";
 import { BRAND_MARK } from "@/lib/brand-mark";
 import { JsonLd, faqJsonLd } from "@/lib/seo";
 import { AssistantLauncher } from "./assistant-launcher";
@@ -32,6 +31,8 @@ import { RossoBlu } from "./rosso-blu";
 import { HeroStudio } from "./hero-studio";
 import { FOTO, type Variante } from "./varianti-foto";
 import Image from "next/image";
+import { HERO, PENCILS_LEAD, PATHS, FAMIGLIA, SERVICE_BLURB, QUOTE_FACTORS, TRUST, calamoRows } from "./home-copy";
+import { ArteHomePage } from "./arte";
 
 /**
  * Fotografia delle varianti di fase 4 (solo /varianti/*): la homepage
@@ -47,9 +48,6 @@ function Foto({ id, className, sizes }: { id: keyof typeof FOTO; className?: str
     </figure>
   );
 }
-
-const DEMO_TEXT =
-  "Quando torno al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case era sempre li, e la piazza era sempre quella piazza che conosceva cosi bene, perchè ci aveva giocato da bambino.";
 
 /** Il monogramma in grande: aste nel blu della testata, occhiello rosso. */
 function Monogram({ className }: { className?: string }) {
@@ -67,10 +65,10 @@ function Hero({ v }: { v?: Variante }) {
       <div className="hp-wrap hp-hero__grid">
         <div className="hp-hero__copy">
           <h1 id="hp-hero-title" className="hp-display">
-            Dai forma alla tua storia.
+            {HERO.title}
           </h1>
           <p className="hp-hero__lead">
-            La cura di una casa editrice per il tuo libro: correzione, editing, scrittura e pubblicazione con editor professionisti. Ogni intervento è una proposta: la decisione resta tua.
+            {HERO.lead}
           </p>
           <div className="hp-hero__actions" data-testid="hero-actions">
             <Link href="/preventivo" className="hp-btn hp-btn--primary">
@@ -81,9 +79,7 @@ function Hero({ v }: { v?: Variante }) {
             </Link>
           </div>
           <ul className="hp-hero__facts">
-            <li>I diritti restano tuoi</li>
-            <li>Stima senza lasciare dati</li>
-            <li>Ogni fase la approvi tu</li>
+            {HERO.facts.map((f) => <li key={f}>{f}</li>)}
           </ul>
         </div>
         <div className="hp-hero__art">
@@ -102,7 +98,7 @@ function Pencils({ v }: { v?: Variante }) {
         <header className="hp-head">
           <h2 id="hp-pencils-title" className="hp-title">Correggere non è editare.</h2>
           <p>
-            Il rosso sistema la forma: refusi, accenti, concordanze. Il blu lavora su ritmo, chiarezza e struttura. Prova lo stesso paragrafo con l’una e con l’altra matita.
+            {PENCILS_LEAD}
           </p>
           <div className="hp-pencils__links">
             <Link href="/servizi/correzione-bozze" className="hp-link hp-link--rosso">La correzione bozze</Link>
@@ -120,17 +116,12 @@ function Pencils({ v }: { v?: Variante }) {
 }
 
 function Paths() {
-  const entries = [
-    { title: "Ho già scritto un libro", text: "Editing o correzione, poi copertina, impaginazione e pubblicazione: scegli tu fin dove arrivare.", href: "/preventivo?stato=finito-da-revisionare" },
-    { title: "Voglio scrivere un libro", text: "Da appunti, ricordi o un’idea: lo costruiamo insieme, per fasi, con la tua voce.", href: "/preventivo?stato=solo-materiali" },
-    { title: "Mi serve un solo servizio", text: "Una lavorazione — correzione, editing, copertina, impaginazione o ebook — senza pacchetti aggiunti.", href: "/preventivo?singolo=1" },
-  ] as const;
   return (
     <section className="hp-section hp-paths" aria-labelledby="hp-paths-title">
       <div className="hp-wrap hp-paths__grid">
         <h2 id="hp-paths-title" className="hp-title">Da dove parti?</h2>
         <ul className="hp-rows">
-          {entries.map(({ title, text, href }) => (
+          {PATHS.map(({ title, text, href }) => (
             <li key={href}>
               <Link href={href} className="hp-row">
                 <strong>{title}</strong>
@@ -146,20 +137,7 @@ function Paths() {
 }
 
 function Calamo({ v }: { v?: Variante }) {
-  const result = localStats(DEMO_TEXT);
-  const s = result.ok ? result.stats : null;
-  const fmt = (n: number, d = 0) => n.toLocaleString("it-IT", { maximumFractionDigits: d, minimumFractionDigits: d });
-  const rows: [string, string][] = s
-    ? [
-        ["Parole", fmt(s.length.words)],
-        ["Battute, spazi inclusi", fmt(s.length.chars)],
-        ["Frasi", fmt(s.metriche.frasi)],
-        ["Parole per frase, in media", fmt(s.metriche.parolePerFrase, 1)],
-        ["Frase più lunga", `${fmt(s.fraseMassima)} parole`],
-        ["Leggibilità (indice Gulpease)", `${fmt(s.metriche.gulpease)} su 100`],
-        ...(s.ripetute[0] ? ([["Parola più ripetuta", `«${s.ripetute[0].parola}», ${s.ripetute[0].volte} volte`]] as [string, string][]) : []),
-      ]
-    : [];
+  const rows = calamoRows();
   return (
     <section className="hp-section hp-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
       <div className="hp-wrap hp-calamo__grid">
@@ -175,7 +153,7 @@ function Calamo({ v }: { v?: Variante }) {
           <p className="hp-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
         </div>
         {v && <Foto id="penna" className="hp-v-foto--calamo" sizes="(max-width: 900px) 100vw, 40vw" />}
-        {s && (
+        {rows.length > 0 && (
           <figure className="hp-specimen">
             <figcaption>Le misure del paragrafo qui sopra, calcolate da Calamo</figcaption>
             <dl>
@@ -193,27 +171,7 @@ function Calamo({ v }: { v?: Variante }) {
   );
 }
 
-/** Famiglie dei mestieri, codificate a colore in tutto il sistema. */
-const FAMIGLIA: Record<string, "testo" | "forma" | "uscita"> = {
-  "correzione-bozze": "testo",
-  editing: "testo",
-  ghostwriting: "testo",
-  impaginazione: "forma",
-  copertina: "forma",
-  pubblicazione: "uscita",
-  promozione: "uscita",
-};
-
 function Services({ v }: { v?: Variante }) {
-  const blurb: Record<string, string> = {
-    "correzione-bozze": "L’ultima cura prima della stampa: refusi, punteggiatura, uniformità.",
-    editing: "Ritmo, struttura e chiarezza, con la tua voce al centro.",
-    ghostwriting: "Scriviamo con te il libro che hai in mente, dalle interviste al manoscritto.",
-    impaginazione: "Pagine equilibrate e leggibili, per la carta e per il digitale.",
-    copertina: "Una copertina originale che racconta il libro a colpo d’occhio.",
-    pubblicazione: "ISBN, metadati e caricamento sui canali concordati.",
-    promozione: "Un’uscita pensata: materiali, presentazione e primi lettori.",
-  };
   return (
     <section className="hp-section hp-services" aria-labelledby="hp-services-title">
       <div className="hp-wrap">
@@ -227,7 +185,7 @@ function Services({ v }: { v?: Variante }) {
             <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
               <Link href={`/servizi/${s.slug}`}>
                 <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
-                <span>{blurb[s.slug] ?? s.lead}</span>
+                <span>{SERVICE_BLURB[s.slug] ?? s.lead}</span>
               </Link>
             </li>
           ))}
@@ -239,13 +197,6 @@ function Services({ v }: { v?: Variante }) {
 }
 
 function QuoteSection() {
-  const factors = [
-    ["Lunghezza del testo", "Parole o cartelle: il preventivatore le conta per te."],
-    ["Profondità dell’intervento", "Correzione, editing leggero o strutturale."],
-    ["Modalità di lavorazione", "Solo lavoro umano o con strumenti di supporto."],
-    ["Tempi", "Standard o prioritari."],
-    ["Servizi richiesti", "Copertina, impaginazione, ebook, pubblicazione."],
-  ];
   return (
     <section className="hp-section hp-quote" aria-labelledby="hp-quote-title">
       <Monogram className="hp-quote__mono" />
@@ -259,7 +210,7 @@ function QuoteSection() {
           </div>
         </header>
         <dl className="hp-factors">
-          {factors.map(([k, v]) => (
+          {QUOTE_FACTORS.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
               <dd>{v}</dd>
@@ -272,12 +223,6 @@ function QuoteSection() {
 }
 
 function Method({ v }: { v?: Variante }) {
-  const trust = [
-    { title: "Riservatezza", text: "Il testo lo leggono solo le persone che lavorano al tuo libro." },
-    { title: "Diritti tuoi", text: "Condividere il manoscritto non trasferisce i diritti; nel ghostwriting li fissa il contratto." },
-    { title: "Approvazioni", text: "Ogni consegna passa da te: approvi o chiedi una revisione." },
-    { title: "Un referente", text: "Editor, grafici e specialisti di pubblicazione, coordinati da una persona." },
-  ];
   return (
     <section className="hp-section hp-method" aria-labelledby="hp-method-title">
       <div className="hp-wrap">
@@ -296,7 +241,7 @@ function Method({ v }: { v?: Variante }) {
         </ol>
         {v && <Foto id="piattaforma" className="hp-v-foto--method" sizes="(max-width: 900px) 100vw, 60vw" />}
         <dl className="hp-trust">
-          {trust.map(({ title, text }) => (
+          {TRUST.map(({ title, text }) => (
             <div key={title}>
               <dt>{title}</dt>
               <dd>{text}</dd>
@@ -378,6 +323,8 @@ function FinalCta() {
 
 export function HomePage({ variante }: { variante?: Variante } = {}) {
   const v = variante;
+  // Fase 5 (/varianti/d, solo anteprima): stessi testi e stesso ordine, composizione propria.
+  if (v === "d") return <ArteHomePage />;
   return (
     <div className="hp" data-variante={v}>
       {!v && <JsonLd data={faqJsonLd(HOME_FAQ)} />}

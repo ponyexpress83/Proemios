@@ -10,7 +10,7 @@
  * Stile: app/home.css sotto `.hp .hp-studio`; il libro è il componente
  * storico `Book` (volume in app/experience.css e app/refinements.css).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { BookOpen, Check, FileText, LayoutTemplate, MousePointer2, Palette, PenLine, Pause, Play } from "lucide-react";
@@ -27,8 +27,26 @@ const stages = [
   { label: "Pubblicazione", title: "Pronto per il prossimo capitolo.", detail: "I file approvati sono pronti per il canale che hai scelto.", icon: BookOpen, output: "Il tuo libro, pronto" },
 ] as const;
 
+/**
+ * Fase 5 (`scena`): tre oggetti fotografici sullo stesso tavolo — le bozze
+ * corrette a mano, il libro impaginato aperto, il volume finito. A ogni fase
+ * si accende l'oggetto che le corrisponde e gli altri arretrano.
+ */
+const STRATO = ["manoscritto", "manoscritto", "manoscritto", "libro", "pagine", "libro"] as const;
+
+/** Segni dell'editor tracciati sulle bozze: cerchio e richiamo (editing), spunta (revisione). */
+function SegniEditor() {
+  return (
+    <svg className="hp-scena__segni" viewBox="0 0 300 356" aria-hidden="true" focusable="false">
+      <path className="hp-segno hp-segno--cerchio" pathLength={1} d="M70 118c18-14 78-18 112-9 26 7 30 22 8 31-30 12-96 12-124 2-20-7-14-17 4-24" />
+      <path className="hp-segno hp-segno--richiamo" pathLength={1} d="M196 124c22-4 40 4 52 22m-10-14 10 14-16 4" />
+      <path className="hp-segno hp-segno--spunta" pathLength={1} d="M212 236l18 20 40-50" />
+    </svg>
+  );
+}
+
 /** `foto`: nelle varianti di fase 4 il libro è la fotografia del volume rilegato (public/images/editorial-hero.webp), non il libro in CSS. */
-export function HeroStudio({ foto = false }: { foto?: boolean } = {}) {
+export function HeroStudio({ foto = false, scena = false }: { foto?: boolean; scena?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -67,6 +85,29 @@ export function HeroStudio({ foto = false }: { foto?: boolean } = {}) {
     return () => window.clearTimeout(timer);
   }, [active, reduced, paused, hovered, assistantOpen, visible, pageVisible, next]);
 
+  // Profondità leggera al passaggio del puntatore (solo mouse, mai con «riduci movimento»).
+  const sceneRef = useRef<HTMLSpanElement>(null);
+  const frame = useRef(0);
+  const onScenePointer = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      if (!scena || reduced || e.pointerType !== "mouse" || !sceneRef.current) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => {
+        sceneRef.current?.style.setProperty("--px", x.toFixed(3));
+        sceneRef.current?.style.setProperty("--py", y.toFixed(3));
+      });
+    },
+    [scena, reduced],
+  );
+  const onSceneLeave = useCallback(() => {
+    cancelAnimationFrame(frame.current);
+    sceneRef.current?.style.setProperty("--px", "0");
+    sceneRef.current?.style.setProperty("--py", "0");
+  }, []);
+
   const stage = stages[active]!;
   const Icon = stage.icon;
   return (
@@ -101,11 +142,27 @@ export function HeroStudio({ foto = false }: { foto?: boolean } = {}) {
         <button
           ref={bookRef}
           type="button"
-          className="hp-studio__book hero-scene-studio"
+          className={"hp-studio__book" + (scena ? "" : " hero-scene-studio")}
           aria-label="Apri l’assistente per il preventivo del tuo libro"
           onClick={() => { setAssistantMounted(true); setAssistantOpen(true); }}
+          onPointerMove={scena ? onScenePointer : undefined}
+          onPointerLeave={scena ? onSceneLeave : undefined}
         >
-          {foto ? (
+          {scena ? (
+            <span ref={sceneRef} className="hp-scena" data-fase={active} data-strato={STRATO[active]}>
+              <span className="hp-scena__luce" aria-hidden="true" />
+              <span className="hp-scena__strato hp-scena__strato--manoscritto">
+                <Image src="/images/fase5/bozza-balzac.webp" alt="" width={900} height={1068} sizes="(max-width: 760px) 46vw, 300px" priority />
+                <SegniEditor />
+              </span>
+              <span className="hp-scena__strato hp-scena__strato--pagine">
+                <Image src="/images/fase5/pagina-impaginata.webp" alt="" width={925} height={650} sizes="(max-width: 760px) 62vw, 420px" priority />
+              </span>
+              <span className="hp-scena__strato hp-scena__strato--libro">
+                <Image src="/images/editorial-hero.webp" alt="" width={1000} height={1000} sizes="(max-width: 760px) 52vw, 360px" priority />
+              </span>
+            </span>
+          ) : foto ? (
             <Image className="hp-studio__foto" src="/images/editorial-hero.webp" alt="" width={1000} height={1000} sizes="(max-width: 640px) 60vw, 380px" priority />
           ) : (
             <Book phase={active} />
@@ -130,6 +187,11 @@ export function HeroStudio({ foto = false }: { foto?: boolean } = {}) {
           </button>
         ))}
       </div>
+      {scena && (
+        <p className="hp-scena__crediti">
+          Bozze di <i>Eugénie Grandet</i> corrette da Balzac, 1833, pubblico dominio · Libro aperto: foto di Dr. Marcus Gossler, CC BY-SA 3.0, scontornata · Il volume corallo è un’immagine illustrativa
+        </p>
+      )}
       {assistantMounted && <QuoteAssistant open={assistantOpen} onOpenChange={setAssistantOpen} returnFocusRef={bookRef} />}
     </div>
   );

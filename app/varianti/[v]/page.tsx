@@ -8,6 +8,7 @@ const NOMI: Record<Variante, string> = {
   a: "A · Dark Editorial",
   b: "B · Literary Studio",
   c: "C · Contemporary Editorial",
+  d: "D · The Art of Publishing",
 };
 
 export const metadata: Metadata = { title: "Varianti della homepage", robots: { index: false, follow: false } };
@@ -26,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ v: string }> 
     <>
       <div className="varianti-barra" role="navigation" aria-label="Confronto delle varianti">
         <span>
-          Proposta <strong>{NOMI[variante]}</strong> · stessi testi e stessa struttura della homepage
+          Proposta <strong>{NOMI[variante]}</strong> · stessi testi e stessa struttura della homepage{variante === "d" ? " · fase 5" : ""}
         </span>
         <nav>
           {(Object.keys(NOMI) as Variante[]).map((k) => (

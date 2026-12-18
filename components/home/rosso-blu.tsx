@@ -32,6 +32,19 @@ const NOTES: Record<Mode, { tone: "rosso" | "blu" | "neutro"; text: string }[]> 
   ],
 };
 
+/**
+ * Una correzione di bozze: la parola sbagliata e quella giusta, tenute insieme
+ * perché la proposta di fase 5 scrive la correzione sopra la riga, come sulle
+ * bozze di stampa. Nella homepage pubblica resta in linea, come prima.
+ */
+function Fix({ from, to }: { from: string; to: string }) {
+  return (
+    <span className="hp-rb__fix">
+      <del>{from}</del> <ins>{to}</ins>
+    </span>
+  );
+}
+
 function Paragraph({ mode }: { mode: Mode }) {
   if (mode === "originale")
     return (
@@ -42,7 +55,7 @@ function Paragraph({ mode }: { mode: Mode }) {
   if (mode === "correzione")
     return (
       <p>
-        Quando <del>torno</del> <ins>tornò</ins> al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case <del>era</del> <ins>erano</ins> sempre <del>li</del> <ins>lì</ins>, e la piazza era sempre quella piazza che conosceva <del>cosi</del> <ins>così</ins> bene, <del>perchè</del> <ins>perché</ins> ci aveva giocato da bambino.
+        Quando <Fix from="torno" to="tornò" /> al paese si accorse che tutto era cambiato, ma anche che tutto era rimasto uguale. Le case <Fix from="era" to="erano" /> sempre <Fix from="li" to="lì" />, e la piazza era sempre quella piazza che conosceva <Fix from="cosi" to="così" /> bene, <Fix from="perchè" to="perché" /> ci aveva giocato da bambino.
       </p>
     );
   return (

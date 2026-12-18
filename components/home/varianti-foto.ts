@@ -5,7 +5,7 @@
  * illustrative dell'archivio del progetto e l'interfaccia con un progetto
  * di prova sono dichiarate come tali.
  */
-export type Variante = "a" | "b" | "c";
+export type Variante = "a" | "b" | "c" | "d";
 
 export const FOTO = {
   manoscritto: {
@@ -14,6 +14,13 @@ export const FOTO = {
     h: 1518,
     alt: "Una pagina di Eugénie Grandet coperta di cancellature, aggiunte a margine e foglietti incollati da Balzac",
     credit: "Eugénie Grandet corretto a mano da Honoré de Balzac, 1833 · pubblico dominio, Wikimedia Commons",
+  },
+  manoscrittoDettaglio: {
+    src: "/images/fase5/manoscritto-dettaglio.webp",
+    w: 900,
+    h: 675,
+    alt: "Dettaglio di una bozza di Eugénie Grandet: righe cancellate e correzioni a mano di Balzac nei margini",
+    credit: "Eugénie Grandet corretto a mano da Honoré de Balzac, 1833 · pubblico dominio, Wikimedia Commons (dettaglio)",
   },
   penna: {
     src: "/images/fase4/penna.webp",

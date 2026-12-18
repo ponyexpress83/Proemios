@@ -24,6 +24,12 @@ const VARIANTI = [
     nota: "Blu notte, prugna, corallo, lilla, pesca e avorio: la lingua delle dashboard, con pannelli arrotondati e colori pieni.",
     tinte: ["#131936", "#382138", "#f16650", "#e3daf2", "#f5dccd", "#faf8f5"],
   },
+  {
+    k: "d",
+    nome: "D · The Art of Publishing (fase 5)",
+    nota: "La proposta nuova: apertura fotografica dal manoscritto al libro, segni dell’editor come firma, preventivatore e area autore da esplorare. Blu notte, inchiostro, bordeaux, carta, salvia e sabbia; il corallo resta il colore dell’azione.",
+    tinte: ["#131936", "#202331", "#692f40", "#f8f5ef", "#b9c9ba", "#e5d6c1", "#382138", "#f16650"],
+  },
 ] as const;
 
 const FONTI = [
@@ -32,6 +38,8 @@ const FONTI = [
   ["Pennino di stilografica, foto di Petar Milošević (ritagliata)", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Fountain_pen_writing_(literacy).jpg"],
   ["Il volume rilegato «La forma delle storie» e il tavolo con le bozze", "Immagini illustrative dell’archivio del progetto (ottobre 2026)", ""],
   ["L’area autore", "Schermata reale della piattaforma, con un progetto di prova", ""],
+  ["Libro aperto (dizionario latino), foto di Dr. Marcus Gossler, scontornata — fase 5", "CC BY-SA 3.0 / GFDL", "https://commons.wikimedia.org/wiki/File:Latin_dictionary.jpg"],
+  ["Biblioteca di Görlitz, foto di Ralf Roletschek, ricolorata — fase 5", "CC BY 3.0", "https://commons.wikimedia.org/wiki/File:13-11-02-olb-by-RalfR-03.jpg"],
 ] as const;
 
 /** E1: il monogramma attuale, con l'asta filiforme che sale sopra la traversa come nel ¶. */
@@ -91,8 +99,8 @@ export default function Page() {
   return (
     <div className="vidx">
       <header className="vidx__head">
-        <p className="vidx__kicker">Fase 4 · solo anteprima, non indicizzata</p>
-        <h1>Tre direzioni per la stessa homepage.</h1>
+        <p className="vidx__kicker">Fasi 4 e 5 · solo anteprima, non indicizzata</p>
+        <h1>Quattro direzioni per la stessa homepage.</h1>
         <p>
           Stessi testi, stessa struttura e stesso ordine delle sezioni della homepage attuale: cambiano superfici, materiali,
           fotografia e accenti. Il resto del sito non è toccato finché non scegli una variante.
