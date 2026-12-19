@@ -1,0 +1,222 @@
+{
+  "base": "127.0.0.1:3211",
+  "at": "2026-12-19T00:59:21.194Z",
+  "results": [
+    {
+      "id": "F01",
+      "name": "Homepage D su / (apertura, due pulsanti, nessun prezzo)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F02",
+      "name": "Nessun link a /varianti nelle pagine pubbliche",
+      "status": "PASS",
+      "detail": "38 link interni raccolti"
+    },
+    {
+      "id": "F03",
+      "name": "Tutti i link di navbar e footer rispondono 200",
+      "status": "PASS",
+      "detail": "26 link"
+    },
+    {
+      "id": "F04",
+      "name": "Tutti i link interni raccolti rispondono senza errori",
+      "status": "PASS",
+      "detail": "38 link"
+    },
+    {
+      "id": "F05",
+      "name": "Il logo da una pagina interna torna alla homepage D",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F06",
+      "name": "Indietro del browser e stato attivo della navbar",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F07",
+      "name": "Le CTA finali dei 7 servizi portano il servizio",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F08",
+      "name": "Le CTA dei 5 percorsi portano il percorso",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F09",
+      "name": "FAQ: la risposta si apre e si chiude",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F10",
+      "name": "Comparatore della correzione: schede con le frecce",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F11",
+      "name": "Cursore prima/dopo dell'editing con la tastiera",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F12",
+      "name": "Area autore dimostrativa: schede con le frecce, dati di prova dichiarati",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F13",
+      "name": "Menu del telefono: apre, Esc chiude e il fuoco torna al pulsante",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F14",
+      "name": "Barra fissa del telefono: nascosta sull'apertura, visibile più in basso",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F15",
+      "name": "Caso di riferimento: 80.000 parole, solo editing, prioritaria = 1.877 € + IVA = 2.289,94 €",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F16",
+      "name": "Importi chiari: imponibile, IVA, totale, acconto e saldo che tornano",
+      "status": "PASS",
+      "detail": "totale 2289.94, acconto 916.22, saldo 1373.72"
+    },
+    {
+      "id": "F17",
+      "name": "Modifica di una risposta già data dalla proposta",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F18",
+      "name": "Scarica la stima (file di testo, senza dati personali)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F19",
+      "name": "Preventivo da percorso: pacchetti con acconto e saldo",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F20",
+      "name": "Preventivo personalizzato con più servizi",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F21",
+      "name": "Salvataggio del preventivo (contatto di prova)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F22",
+      "name": "Kalamos: soglia minima visibile prima del clic",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F23",
+      "name": "Kalamos: testo incollato, calcolo nel browser senza invii",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F24",
+      "name": "Kalamos: file TXT",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F25",
+      "name": "Kalamos: file DOCX",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F26",
+      "name": "Modulo contatti: invio e conferma",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F27",
+      "name": "Richiesta di promozione (anche per libri già pubblicati)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F28",
+      "name": "Pagine riservate senza accesso: niente dati, rinvio all'accesso",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F29",
+      "name": "Accesso team e partner separati dall'area autore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F30",
+      "name": "Registrazione con verifica dell'email",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F31",
+      "name": "Accesso con password e uscita",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F32",
+      "name": "Recupero della password e nuovo accesso",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F33",
+      "name": "La registrazione pubblica non dà ruoli privilegiati",
+      "status": "PASS",
+      "detail": "ruoli author"
+    },
+    {
+      "id": "F34",
+      "name": "Nessun errore JavaScript nelle pagine visitate",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "id": "F35",
+      "name": "Pagamento di prova, ordine, progetto, notifica ad Alberto, fattura, niente doppioni",
+      "status": "NOT TESTED",
+      "detail": "fuori da questo collaudo del browser: vedi test di integrazione e report"
+    },
+    {
+      "id": "F36",
+      "name": "Sincronizzazione HubSpot (contatti, trattative, consensi)",
+      "status": "NOT TESTED",
+      "detail": "fuori da questo collaudo del browser: vedi test di integrazione e report"
+    }
+  ]
+}

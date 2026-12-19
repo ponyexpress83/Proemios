@@ -1,6 +1,12 @@
-// Monogramma P: volume editoriale e angolo di pagina ripiegato.
+/**
+ * Monogramma Proemios (proposta B, fase 2): una P costruita come il segno di
+ * paragrafo ¶ — asta piena, asta filiforme bodoniana e occhiello pieno nel
+ * rosso della matita. Il proemio è l'inizio del testo; il ¶ segna l'inizio
+ * di un paragrafo. Griglia 100×100. Le proposte A e C sono in
+ * public/brand/proposte/.
+ */
 export const BRAND_MARK = {
-  body: "M8 46V10a4 4 0 0 1 4-4h13c12 0 19 7 19 17s-7 17-19 17h-7v6H8Z",
-  counter: "M18 16v14h7c5.7 0 9-2.6 9-7s-3.3-7-9-7h-7Z",
-  fold: "M25 16v8h9c-.4-5-3.6-8-9-8Z",
+  viewBox: "0 0 100 100",
+  stems: "M28 8h16v84H28Z M50 8h4v84h-4Z M28 8h28v3H28Z",
+  bowl: "M56 8a26 26 0 0 1 0 52Z",
 };

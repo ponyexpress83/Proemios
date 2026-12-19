@@ -26,7 +26,7 @@ export function VoiceBrief({
   const details = [
     TIPI_PROGETTO.find((o) => o.valore === input.projectType)?.label,
     STATI_TESTO.find((o) => o.valore === input.textState)?.label,
-    input.wordCount ? input.wordCount.toLocaleString("it-IT") + " parole" : undefined,
+    input.wordCount ? input.wordCount.toLocaleString("it-IT", { useGrouping: "always" }) + " parole" : undefined,
     ...(input.requestedServices || []).map((s) => SERVIZI.find((o) => o.valore === s)?.label),
   ].filter(Boolean);
   return (
@@ -34,8 +34,9 @@ export function VoiceBrief({
       <div className="voice-brief-heading">
         <div>
           <h2 id="voice-brief-title">Raccontaci il tuo libro.</h2>
-          <p>A voce o per iscritto: partiamo da quello che sai già.</p>
+          <p>{voice.supported ? "Per iscritto o, se preferisci, a voce: partiamo da quello che sai già." : "Scrivilo in poche righe: partiamo da quello che sai già."}</p>
         </div>
+        {voice.supported && (
         <button
           type="button"
           className="voice-record"
@@ -46,6 +47,7 @@ export function VoiceBrief({
           {voice.listening ? <MicOff size={23} /> : <Mic size={23} />}
           <span>{voice.listening ? "Ferma" : "Detta il progetto"}</span>
         </button>
+        )}
       </div>
       <label className="sr-only" htmlFor="voice-project">
         Descrivi il tuo progetto
@@ -106,8 +108,8 @@ export function VoiceBrief({
         {voice.listening
           ? "Microfono attivo. Il testo apparirà qui: controllalo prima di confermare."
           : voice.supported
-            ? "Il browser gestisce la dettatura e può usare il suo servizio vocale. Il microfono si attiva solo su tua richiesta."
-            : "Puoi scrivere il progetto. La dettatura non è disponibile in questo browser."}
+            ? "Il microfono si attiva solo se lo chiedi. La dettatura passa dal servizio vocale del tuo browser."
+            : "Il testo resta modificabile finché non confermi."}
       </p>
     </section>
   );

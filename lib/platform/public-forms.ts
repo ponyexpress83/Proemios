@@ -15,7 +15,9 @@ import {
   emailOutbox,
   notifications,
   funnelEvents,
+  leadActivities,
 } from "@/db/platform-schema";
+import { emitEvent } from "./crm-relations";
 import { user } from "@/db/auth-schema";
 import { preventivoSchema, contattoSchema, agenziaSchema, waitlistSchema } from "@/lib/validation";
 import { computeQuote } from "@/lib/pricing";
@@ -32,7 +34,7 @@ import {
 } from "./config";
 import { getSetting, resolvePaymentPolicy, resolvePurchaseRule, resolveServiceCatalog } from "./crm";
 import { initialCommercialState, purchasePath } from "./commercial";
-import { buildRequestDetails, euroCents, quoteDetailsSchema, vatLabel, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
+import { buildRequestDetails, euroCents, quoteDetailsSchema, vatLabel, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, BUDGET_LABELS, TIMING_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
 import { recordFunnel } from "./funnel";
 import { assignInboundLead } from "./inbound-routing";
 import { routeLead } from "./crm-routing";
@@ -44,6 +46,9 @@ export function sourceKindOf(attribution: LeadAttribution | null): "campaign" | 
   return attribution.gclid || attribution.campaignId || attribution.utmCampaign ? "campaign" : "form";
 }
 import { protectMailHtml } from "./mail";
+import { formChoices, preferencesFooter, recordChoices } from "./consent";
+import { CONSULTATION_LABELS } from "@/lib/consultations";
+const PROMO_LABELS = { pubblicato: "libro già pubblicato", "in-uscita": "libro in uscita", "da-pubblicare": "libro ancora da pubblicare" } as const;
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /** Il venditore assegnato lo sa subito: notifica nello spazio e email con il link. */
@@ -111,7 +116,7 @@ export async function publicQuote(request: Request) {
   // aggiuntivi o un colloquio previsto resta una stima: la proposta la prepara il team.
   const commercialState = details.extrasSummary.lines.length || details.journey === "consultation" ? "estimate" : initialCommercialState(body.input, purchase);
   const extrasText = details.extrasSummary.lines.map((l) => `${l.name}: ${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}`);
-  const choicesText = [details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : ""].filter(Boolean);
+  const choicesText = [details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : "", details.budget ? `Budget indicato: ${BUDGET_LABELS[details.budget]}` : "", details.timing ? `Tempi: ${TIMING_LABELS[details.timing]}` : ""].filter(Boolean);
   const totalsText = `${euroCents(details.totals.netCents)} + ${vatLabel(tax)} ${euroCents(details.totals.taxCents)} = ${euroCents(details.totals.grossCents)}`;
   const token = randomBytes(32).toString("base64url"),
     requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
@@ -130,12 +135,17 @@ export async function publicQuote(request: Request) {
         );
       return previous.result;
     }
-    const { ricontatto, ...contatto } = body.contatto;
+    const { ricontatto: askedCallback, marketingWhatsapp, canalePreferito, consensoPrivacy: _notice, ...contatto } = body.contatto;
+    const hasPhone = Boolean(contatto.telefono);
+    const ricontatto = askedCallback || (canalePreferito === "telefono" && hasPhone);
+    const whatsappContact = canalePreferito === "whatsapp" && hasPhone;
     const attribution = sanitizeAttribution(body.attribution);
     const [lead] = await tx
       .insert(leads)
       .values({
         ...contatto,
+        // Informativa resa (nota sotto il modulo): non è un consenso.
+        consensoPrivacy: true,
         note: [ricontatto ? `[Chiede di essere ricontattato${contatto.telefono ? ` al ${contatto.telefono}` : ""}]` : "", contatto.note ?? ""].filter(Boolean).join(" ") || null,
         email: body.contatto.email.toLowerCase(),
         fonte: "preventivo",
@@ -143,13 +153,14 @@ export async function publicQuote(request: Request) {
         attribution,
         sourceDetail: attribution?.utmCampaign ?? attribution?.utmSource ?? null,
         marketingConsentAt: contatto.consensoMarketing ? new Date() : null,
-        contactPreferences: { email: true, phone: ricontatto && Boolean(contatto.telefono), whatsapp: false, sms: false },
+        contactPreferences: { email: true, phone: ricontatto && hasPhone, whatsapp: whatsappContact, sms: false, ...(canalePreferito ? { preferred: canalePreferito === "telefono" ? "phone" as const : canalePreferito } : {}) },
         sourceKind: sourceKindOf(attribution),
         priority: body.input.urgency === "prioritaria" ? "high" : "normal",
         requiredSkill: body.input.singleService ?? null,
         ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto, projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: details.totals.baseCents + details.totals.extrasCents }, await leadScoreRules(tx)),
       })
       .returning();
+    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: "preventivo", choices: formChoices({ marketingEmail: contatto.consensoMarketing, marketingWhatsapp, phone: hasPhone, callback: ricontatto, whatsappContact }) });
     const routed = await routeLead(tx, lead!.id, { notifyAssignee: false });
     const seller = routed.assignee;
     const [quote] = await tx
@@ -205,12 +216,12 @@ export async function publicQuote(request: Request) {
         subject: "Il tuo preventivo · Proemios",
         html: impaginaEmail(
           "Tre percorsi per il tuo libro",
-          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Le stime sono ${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>`,
+          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Le stime sono ${result.packages.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
         ),
       },
       {
         eventKey: `quote:${quote!.id}:team`,
-        recipient: destinatarioInterno(),
+        recipient: destinatarioInterno("commerciale"),
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
@@ -256,6 +267,13 @@ export async function publicContact(request: Request, agency = false) {
       : contact.success
         ? contact.data.messaggio
         : "";
+  // Assistenza su un progetto in corso: va all'area operativa, non al commerciale.
+  const assistenza = !agency && contact.success && contact.data.motivo === "assistenza";
+  const preferred = !agency && contact.success ? contact.data.canalePreferito : undefined;
+  const consulenza = !agency && contact.success && contact.data.motivo === "consulenza" ? (contact.data.consulenza ?? "conoscitivo") : null;
+  const stats = !agency && contact.success && contact.data.motivo === "report-analisi" ? (contact.data.statistiche ?? null) : null;
+  const promozione = !agency && contact.success && contact.data.motivo === "promozione";
+  const topic = consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : promozione ? `Richiesta di promozione del libro (${PROMO_LABELS[contact.data.statoLibro ?? "pubblicato"]}).\n` : "";
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const suppliedKey = request.headers.get("idempotency-key");
   if (suppliedKey && !z.string().uuid().safeParse(suppliedKey).success) throw new PlatformError(400, "INVALID_KEY", "Richiesta non valida.");
@@ -273,38 +291,43 @@ export async function publicContact(request: Request, agency = false) {
         nome: name,
         email: body.email.toLowerCase(),
         telefono: body.telefono,
-        fonte: agency ? "agenzie" : "contatto",
+        fonte: agency ? "agenzie" : stats ? "analisi" : "contatto",
+        // Informativa resa (nota sotto il modulo): non è un consenso.
         consensoPrivacy: true,
         consensoMarketing: contact.success ? contact.data.consensoMarketing : false,
+        contactPreferences: { email: true, phone: preferred === "telefono" && Boolean(body.telefono), whatsapp: preferred === "whatsapp" && Boolean(body.telefono), sms: false, ...(preferred ? { preferred: preferred === "telefono" ? "phone" as const : preferred } : {}) },
         marketingConsentAt: contact.success && contact.data.consensoMarketing ? new Date() : null,
         attribution: contact.success ? sanitizeAttribution(contact.data.attribution) : null,
         sourceDetail: contact.success ? sanitizeAttribution(contact.data.attribution)?.utmCampaign ?? null : null,
         sourceKind: agency ? "partner" : sourceKindOf(contact.success ? sanitizeAttribution(contact.data.attribution) : null),
-        note: message,
+        note: topic + message,
       })
       .returning();
+    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : consulenza ? "consulenza" : promozione ? "promozione" : stats ? "analisi-gratuita" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
-    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${message}`);
+    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
     await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,
         recipient: body.email,
-        subject: "Richiesta ricevuta · Proemios",
+        subject: stats ? "Il report del tuo estratto · Proemios" : consulenza ? "Richiesta di consulenza ricevuta · Proemios" : "Richiesta ricevuta · Proemios",
         html: impaginaEmail(
-          "Richiesta ricevuta",
-          `<p>Ciao ${esc(name)}, abbiamo registrato il tuo messaggio. Il team ti risponderà appena possibile.</p>`,
+          stats ? "Il report del tuo estratto" : "Richiesta ricevuta",
+          stats
+            ? `<p>Ciao ${esc(name)}, ecco le statistiche calcolate nel tuo browser. Il testo non ci è stato inviato.</p>${statsTable(stats)}<p>Sono misure, non una valutazione editoriale. Se vuoi un parere professionale o una stima, rispondi a questa email oppure <a href="${esc(appOrigin())}/preventivo">calcola il preventivo</a> indicando la lunghezza del libro completo.</p>${preferencesFooter(lead!.id)}`
+            : `<p>Ciao ${esc(name)}, abbiamo registrato ${consulenza ? `la tua richiesta di ${esc(CONSULTATION_LABELS[consulenza].toLowerCase())}. Ti scriviamo per concordare giorno e modalità` : "il tuo messaggio. Il team ti risponderà appena possibile"}.</p>${preferencesFooter(lead!.id)}`,
         ),
       },
       {
         eventKey: `contact:${lead!.id}:team`,
-        recipient: destinatarioInterno(),
+        recipient: destinatarioInterno(assistenza ? "operativo" : "commerciale"),
         replyTo: body.email,
-        subject: "Nuovo contatto · Proemios",
+        subject: consulenza ? `Richiesta di consulenza (${CONSULTATION_LABELS[consulenza]}) · Proemios` : stats ? "Report analisi gratuita · Proemios" : "Nuovo contatto · Proemios",
         html: impaginaEmail(
-          "Nuovo contatto",
-          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
+          consulenza ? "Richiesta di consulenza" : stats ? "Report dell'analisi gratuita" : "Nuovo contatto",
+          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
         ),
       },
     ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
@@ -313,6 +336,20 @@ export async function publicContact(request: Request, agency = false) {
     return saved;
   });
   return json(result, 201);
+}
+
+/** Le statistiche del report: solo numeri, nessuna parola del testo. */
+function statsTable(s: { parole: number; frasi: number; parolePerFrase: number; gulpease: number; varietaLessicale: number; avverbiMentePerMille: number; quotaDialogo: number; quotaFrasiLunghe: number }) {
+  const n = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", maximumFractionDigits: 1 }).format(v);
+  const rows: [string, string][] = [
+    ["Lunghezza", `${n(s.parole)} parole`],
+    ["Frasi", `${n(s.frasi)} · ${n(s.parolePerFrase)} parole in media · ${n(s.quotaFrasiLunghe)}% oltre 35 parole`],
+    ["Indice Gulpease", `${n(s.gulpease)} su 100`],
+    ["Varietà lessicale", `${n(s.varietaLessicale)} parole diverse su 100`],
+    ["Avverbi in -mente", `${n(s.avverbiMentePerMille)} ogni mille parole`],
+    ["Righe di dialogo", `${n(s.quotaDialogo)}%`],
+  ];
+  return `<table>${rows.map(([k, v]) => `<tr><td><strong>${esc(k)}</strong></td><td>${esc(v)}</td></tr>`).join("")}</table>`;
 }
 
 /** An interest request is not a subscription or a general marketing consent. */
@@ -358,4 +395,35 @@ export async function publicQuotePreference(request: Request) {
     .returning({ quoteId: quoteRecords.quoteId });
   await getDb().insert(funnelEvents).values({ name: "package_chosen", kind: "ui", quoteId: body.quoteId, meta: { tier: body.tier } });
   return json({ ok: true, stored: rows.length > 0 });
+}
+
+/** Motivi che la persona può indicare, se vuole, quando la proposta non fa per lei. */
+export const FEEDBACK_REASONS = {
+  prezzo: "Il prezzo supera il mio budget",
+  non_pronto: "Il testo non è ancora pronto",
+  servizio_incerto: "Non sono sicuro del servizio adatto",
+  rate: "Preferirei pagare a rate",
+  altre_proposte: "Sto valutando altre proposte",
+  informazioni: "Mi servono più informazioni",
+  altro: "Altro",
+} as const;
+/**
+ * POST /api/preventivo/motivo: risposta volontaria a «Possiamo trovare una
+ * soluzione più adatta al tuo progetto?». Si registra solo se data, non cambia
+ * prezzi né stato della trattativa, non fa partire offerte o sconti: il
+ * venditore la vede e decide; va su HubSpot come motivo indicato dal cliente.
+ */
+export async function publicQuoteFeedback(request: Request) {
+  checkMutationOrigin(request);
+  if (!process.env.DATABASE_URL) throw unavailable();
+  await limitRequest("quote-feedback", requestIdentity(request), 10, 3600);
+  const body = await readBody(request, z.object({ quoteId: z.string().uuid(), reason: z.enum(Object.keys(FEEDBACK_REASONS) as [keyof typeof FEEDBACK_REASONS, ...Array<keyof typeof FEEDBACK_REASONS>]), note: z.string().trim().max(300).optional() }).strict());
+  const [quote] = await getDb().select({ leadId: quotes.leadId }).from(quotes).where(eq(quotes.id, body.quoteId));
+  if (!quote?.leadId) throw new PlatformError(404, "NOT_FOUND", "Proposta non trovata.");
+  const label = FEEDBACK_REASONS[body.reason];
+  await getDb().transaction(async (tx) => {
+    const inserted = await tx.insert(leadActivities).values({ leadId: quote.leadId!, kind: "feedback", channel: "web", direction: "inbound", purpose: "request", body: `Motivo indicato dal cliente: ${label}.${body.note ? ` Nota: ${body.note}` : ""}`, outcome: body.reason, eventKey: `feedback:${body.quoteId}:${body.reason}` }).onConflictDoNothing().returning({ id: leadActivities.id });
+    if (inserted.length) await emitEvent(tx, "lead.feedback", `${body.quoteId}:${body.reason}`, quote.leadId!, { leadId: quote.leadId, quoteId: body.quoteId, reason: label });
+  });
+  return json({ ok: true });
 }

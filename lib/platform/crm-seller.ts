@@ -22,28 +22,37 @@ import { defaultSellerRules, sellerRulesSchema } from "./crm-config";
 import { PIPELINE_LABELS, type PipelineState } from "./pipeline";
 import { dealAccess } from "./crm-deals";
 import { aiBlocker, approvedAiRules, callModel } from "./ai-client";
+import { CONSENT_LABELS, consentStates, promotionalAllowed, requestContactAllowed, type ConsentState, type ContactChannel } from "./consent";
 
 const DAY = 86400_000;
-type Bucket = { key: string; label: string; hint: string; deals: Array<{ id: string; title: string; contact: string; stage: string; nextAction: string | null; nextActionAt: Date | null; amount: number | null }> };
+type Consent = { label: ConsentState["label"]; text: string; promotional: ContactChannel[]; request: ContactChannel[] };
+type Bucket = { key: string; label: string; hint: string; deals: Array<{ id: string; title: string; contact: string; stage: string; nextAction: string | null; nextActionAt: Date | null; amount: number | null; lastActivityAt: Date; consent: Consent | null }> };
+const CHANNELS: ContactChannel[] = ["email", "phone", "whatsapp", "sms"];
+/** Cosa si può fare con questo contatto, dal registro dei consensi: la dashboard non autorizza nulla da sola. */
+function consentView(state: ConsentState | undefined): Consent | null {
+  if (!state) return null;
+  return { label: state.label, text: CONSENT_LABELS[state.label], promotional: CHANNELS.filter((c) => promotionalAllowed(state, c)), request: CHANNELS.filter((c) => requestContactAllowed(state, c)) };
+}
 
 export async function sellerHome(actor: Actor, now = new Date()) {
   demandAvailable(actor, "crm.read");
   const db = getDb();
-  const rows = await db.select({ deal: crmDeals, contact: crmContacts.name }).from(crmDeals).innerJoin(crmContacts, eq(crmContacts.id, crmDeals.contactId)).where(and(eq(crmDeals.ownerId, actor.id), eq(crmDeals.pipelineKey, DEFAULT_PIPELINE.key))).orderBy(crmDeals.nextActionAt).limit(500);
+  const rows = await db.select({ deal: crmDeals, contact: crmContacts.name, email: crmContacts.email }).from(crmDeals).innerJoin(crmContacts, eq(crmContacts.id, crmDeals.contactId)).where(and(eq(crmDeals.ownerId, actor.id), eq(crmDeals.pipelineKey, DEFAULT_PIPELINE.key))).orderBy(crmDeals.nextActionAt).limit(500);
   const pipeline = await pipelineFor(DEFAULT_PIPELINE.key);
   const rules = await readSetting("seller-rules", sellerRulesSchema, defaultSellerRules, db);
   const HOUR = 3600_000;
   const facts = await dealFacts(db, rows.map((r) => r.deal.id));
   const startToday = new Date(now); startToday.setHours(0, 0, 0, 0);
   const endToday = new Date(startToday.getTime() + DAY);
-  const list = rows.map(({ deal, contact }) => {
+  const consents = await consentStates(rows.map((r) => r.email).filter((e): e is string => Boolean(e)), db);
+  const list = rows.map(({ deal, contact, email }) => {
     const state = dealStage(deal, pipeline, facts);
     const q = facts.quotes.find((x) => x.quote.id === state.quoteId);
     const orders = q ? facts.orders.filter((o) => o.quoteId === q.quote.id) : [];
-    return { deal, contact, ...state, quote: q?.quote ?? null, expiresAt: q?.record.expiresAt ?? null, orders };
+    return { deal, contact, ...state, quote: q?.quote ?? null, expiresAt: q?.record.expiresAt ?? null, orders, consent: consentView(email ? consents.get(email.toLowerCase()) : undefined) };
   });
   const open = list.filter((d) => d.status === "open");
-  const card = (d: (typeof list)[number]) => ({ id: d.deal.id, title: d.deal.title, contact: d.contact, stage: PIPELINE_LABELS[d.stage as PipelineState] ?? d.stage, nextAction: d.deal.nextAction, nextActionAt: d.deal.nextActionAt, amount: d.quote?.prezzoTotale ?? null });
+  const card = (d: (typeof list)[number]) => ({ id: d.deal.id, title: d.deal.title, contact: d.contact, stage: PIPELINE_LABELS[d.stage as PipelineState] ?? d.stage, nextAction: d.deal.nextAction, nextActionAt: d.deal.nextActionAt, amount: d.quote?.prezzoTotale ?? null, lastActivityAt: d.deal.lastActivityAt ?? d.deal.updatedAt, consent: d.consent });
   const bucket = (key: string, label: string, hint: string, filter: (d: (typeof list)[number]) => boolean): Bucket => ({ key, label, hint, deals: open.filter(filter).map(card) });
   const quietSince = (d: (typeof list)[number]) => (d.deal.lastActivityAt ?? d.deal.updatedAt).getTime();
   const buckets: Bucket[] = [
@@ -70,7 +79,12 @@ export async function sellerHome(actor: Actor, now = new Date()) {
   const conflicts = await db.select({ quoteId: crmAttributions.quoteId, conflicts: crmAttributions.conflicts }).from(crmAttributions).where(and(eq(crmAttributions.current, true), eq(crmAttributions.status, "conflict"), sql`${crmAttributions.conflicts}::text like ${`%${actor.id}%`}`));
   return {
     buckets,
-    totals: { open: open.length, won: list.filter((d) => d.status === "won").length, lost: list.filter((d) => d.status === "lost").length },
+    totals: {
+      open: open.length, won: list.filter((d) => d.status === "won").length, lost: list.filter((d) => d.status === "lost").length,
+      /** Valore potenziale: imponibile delle proposte aperte, non un incasso. */
+      potentialValue: open.reduce((t, d) => t + Number(d.quote?.prezzoTotale ?? 0), 0),
+      byConsent: { marketing: open.filter((d) => d.consent?.label === "marketing").length, requestOnly: open.filter((d) => d.consent?.label === "solo_richiesta").length, revoked: open.filter((d) => d.consent?.label === "revocato").length, doNotContact: open.filter((d) => d.consent?.label === "non_contattare").length },
+    },
     commissions: {
       expected: { count: unpaid.length, valueCents: Math.round(unpaid.reduce((t, q) => t + Number(q.price ?? 0), 0) * 100), note: "Vendite a te attribuite ancora senza incasso: la provvigione matura solo con l'incasso verificato. Il valore è l'imponibile della proposta, non la provvigione." },
       accrued: { count: mine.filter((m) => m.c.status === "pending").length, cents: sum("pending") },

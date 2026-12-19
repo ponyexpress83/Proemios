@@ -12,7 +12,7 @@ import type { Route } from "next";
 type Money = { netCents: number; taxCents: number; grossCents: number };
 type Pkg = { tier: string; name: string; recommended: boolean; lineItems: Array<{ label: string; amount: number }>; includes: string[]; excludes: string[]; money: Money; depositMoney: Money; installments: Array<{ label: string; amountCents: number }> };
 type View = { kind: "quote" | "package"; name?: string; version?: number; accepted?: boolean; expiresAt?: string | null; linkExpiresAt: string; workTerms?: { deliveries?: string; revisions?: string; timing?: string; exclusions?: string[] } | null; vat: { mode: string; rateBps: number }; packages: Pkg[] };
-const eur = (c: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+const eur = (c: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(c / 100);
 
 export function PublicProposal({ token }: { token: string }) {
   const [view, setView] = useState<View | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [sent, setSent] = useState("");

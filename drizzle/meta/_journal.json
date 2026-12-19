@@ -120,6 +120,13 @@
       "when": 1797186420245,
       "tag": "0016_quote_request_details",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797359447387,
+      "tag": "0017_consent_records",
+      "breakpoints": true
     }
   ]
 }

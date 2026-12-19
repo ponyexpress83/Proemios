@@ -129,7 +129,7 @@ export default function StrumentiAiPage() {
       <section className="bg-notte text-carta su-notte py-16 sm:py-24">
         <Gabbia>
           <div className="mb-10">
-            <p className="apparato text-ottone">§ 02 · Abbonamento</p>
+            <p className="apparato text-corallo">§ 02 · Abbonamento</p>
             <Titolo as="h2" tono="notte" className="mt-5">
               I piani
             </Titolo>
@@ -155,7 +155,7 @@ export default function StrumentiAiPage() {
           <ul className="mt-8 grid gap-x-10 gap-y-1 sm:grid-cols-2">
             {IN_ARRIVO.map((v) => (
               <li key={v} className="border-filetto flex items-baseline gap-3 border-b py-3">
-                <span className="cifre text-ottone text-xs" aria-hidden>
+                <span className="cifre text-corallo text-xs" aria-hidden>
                   ○
                 </span>
                 <span className="prosa text-[1rem]">{v}</span>

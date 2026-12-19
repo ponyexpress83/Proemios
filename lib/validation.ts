@@ -13,9 +13,15 @@ export const emailSchema = z
 
 export const nomeSchema = z.string().min(2, "Scrivi il tuo nome.").max(200, "Nome troppo lungo.");
 
-export const consensoSchema = z.literal(true, {
-  errorMap: () => ({ message: "Serve il consenso al trattamento per proseguire." }),
-});
+/**
+ * Presa visione dell'informativa: non è un consenso e non blocca la richiesta.
+ * Per rispondere a una richiesta il trattamento si basa sulle misure
+ * precontrattuali (art. 6.1.b GDPR), non su un consenso generico. Il campo
+ * resta accettato per compatibilità con i client già pubblicati.
+ */
+export const consensoSchema = z.boolean().optional();
+/** Canale preferito per la risposta alla richiesta (non promozionale). */
+export const canalePreferitoSchema = z.enum(["email", "telefono", "whatsapp"]).optional();
 
 // ── Configuratore di preventivo ────────────────────────────────────────────
 
@@ -71,9 +77,13 @@ export const contattoPreventivoSchema = z.object({
   telefono: z.string().max(40).optional().or(z.literal("")),
   note: z.string().max(3000).optional().or(z.literal("")),
   consensoPrivacy: consensoSchema,
+  /** Comunicazioni promozionali via email: facoltative, mai preselezionate. */
   consensoMarketing: z.boolean().default(false),
+  /** Comunicazioni promozionali su WhatsApp: scelta separata, vale solo con un telefono. */
+  marketingWhatsapp: z.boolean().default(false),
   /** Richiesta esplicita di essere ricontattati: il telefono da solo non la implica. */
   ricontatto: z.boolean().default(false),
+  canalePreferito: canalePreferitoSchema,
 });
 
 /** Parametri di campagna della sessione: solo stringhe corte, sanificate ancora dal server. */
@@ -116,7 +126,12 @@ export const checkoutDemoSchema = z.object({
 export const gateAnalisiSchema = z.object({
   nome: nomeSchema,
   email: emailSchema,
-  consensoPrivacy: consensoSchema,
+  /**
+   * Non un consenso generico: la persona chiede espressamente che un estratto
+   * del suo testo sia analizzato con un fornitore AI, dopo aver letto come
+   * viene trattato (finalità G in docs/PRIVACY_DATA_MAP.md).
+   */
+  consensoPrivacy: z.literal(true, { errorMap: () => ({ message: "Conferma di aver letto come trattiamo l’estratto e di voler avviare l’analisi." }) }),
   consensoMarketing: z.boolean().default(false),
 });
 
@@ -130,8 +145,34 @@ export const contattoSchema = z.object({
     .string()
     .min(10, "Scrivi qualche riga in più: bastano due frasi sul progetto.")
     .max(4000),
+  /**
+   * «assistenza»: cliente con un progetto in corso, va all'area operativa.
+   * «consulenza»: richiesta di un incontro (tipo in `consulenza`), va al commerciale.
+   * «report-analisi»: chi ha usato l'analisi gratuita chiede il report via email.
+   * «promozione»: proposta di promozione per un libro (anche già pubblicato), va al commerciale.
+   */
+  motivo: z.enum(["assistenza", "consulenza", "report-analisi", "promozione"]).optional(),
+  /** Con motivo «promozione»: a che punto è il libro. */
+  statoLibro: z.enum(["pubblicato", "in-uscita", "da-pubblicare"]).optional(),
+  consulenza: z.enum(["conoscitivo", "editoriale", "manoscritto"]).optional(),
+  /** Solo numeri calcolati nel browser: il testo dell'estratto non viene mai inviato. */
+  statistiche: z
+    .object({
+      parole: z.number().int().min(0).max(10_000_000),
+      frasi: z.number().int().min(0).max(10_000_000),
+      parolePerFrase: z.number().min(0).max(10_000),
+      gulpease: z.number().min(0).max(100),
+      varietaLessicale: z.number().min(0).max(100),
+      avverbiMentePerMille: z.number().min(0).max(1000),
+      quotaDialogo: z.number().min(0).max(100),
+      quotaFrasiLunghe: z.number().min(0).max(100),
+    })
+    .strict()
+    .optional(),
   consensoPrivacy: consensoSchema,
   consensoMarketing: z.boolean().default(false),
+  marketingWhatsapp: z.boolean().default(false),
+  canalePreferito: canalePreferitoSchema,
   attribution: attributionSchema,
   sito: z.string().max(0).optional(),
 });

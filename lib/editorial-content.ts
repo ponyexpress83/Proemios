@@ -244,3 +244,46 @@ export const articles = [
     ],
   },
 ];
+
+/** Title per i motori di ricerca delle pagine servizio: cosa offre la pagina, in chiaro. */
+export const serviceSeoTitles: Record<string, string> = {
+  editing: "Editing professionale del manoscritto: romanzi e saggi",
+  ghostwriting: "Ghostwriting: scriviamo il tuo libro con la tua voce",
+  "correzione-bozze": "Correzione bozze: refusi, grammatica e punteggiatura",
+  impaginazione: "Impaginazione di libri per stampa ed ebook",
+  copertina: "Copertina del libro: progetto grafico per stampa e ebook",
+  pubblicazione: "Pubblicare un libro su Amazon KDP: ISBN e metadati",
+  promozione: "Promozione del libro: materiali e strategia di lancio",
+};
+
+/** Domande specifiche del servizio: compaiono in pagina e nei dati strutturati FAQPage. */
+export const serviceFaq: Record<string, [string, string][]> = {
+  editing: [
+    ["Che differenza c’è tra editing e correzione bozze?", "La correzione bozze sistema gli errori oggettivi senza toccare lo stile. L’editing lavora anche su ritmo, chiarezza, struttura e coerenza, con proposte che puoi accettare o rifiutare una per una."],
+    ["L’editing cambia la mia voce?", "No. Ogni intervento è una proposta motivata: la decisione resta tua, e lo scopo è rendere più chiaro quello che vuoi dire, non sostituirlo."],
+  ],
+  "correzione-bozze": [
+    ["Cosa corregge la correzione bozze?", "Refusi, accenti, errori grammaticali, punteggiatura sbagliata e uniformità tipografica (virgolette, trattini, maiuscole). Non interviene sullo stile né sulla struttura."],
+    ["Quando conviene la correzione bozze invece dell’editing?", "Quando il testo è già stato rivisto e serve un’ultima lettura prima della stampa. Se ci sono problemi di ritmo o struttura, ti suggeriamo l’editing prima di iniziare."],
+  ],
+  ghostwriting: [
+    ["Come funziona il ghostwriting?", "Partiamo da idee, materiali e interviste. Concordiamo indice e un campione di voce, poi scriviamo per fasi che approvi una alla volta."],
+    ["Chi firma il libro?", "Attribuzione, riservatezza e diritti d’utilizzo sono definiti per iscritto nel contratto prima di iniziare."],
+  ],
+};
+
+/** Domande comuni a tutte le pagine servizio (in pagina e in FAQPage). */
+export const sharedFAQ: [string, string][] = [
+  [
+    "Quanto costa il servizio?",
+    "Il preventivo dipende da lunghezza, stato del testo, tipo di intervento e consegne. Il configuratore usa i nostri listini reali e propone percorsi secondo i servizi selezionati. Possiamo verificarli insieme.",
+  ],
+  [
+    "Posso richiedere solo una fase?",
+    "Sì. Il percorso può iniziare da un singolo intervento, come editing o copertina. Valutiamo insieme le dipendenze tra le fasi per evitare di rifare il lavoro.",
+  ],
+  [
+    "Come vengono gestite le revisioni?",
+    "Il numero di passaggi, le modalità di feedback e le approvazioni vengono stabiliti nel preventivo. Ogni fase ha una consegna riconoscibile.",
+  ],
+];

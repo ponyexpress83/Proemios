@@ -10,6 +10,9 @@ import { ModuloAgenzia } from "@/components/moduli/modulo-agenzia";
 import { publicEnv, env } from "@/lib/env";
 import type { ServiceCatalog, VatPolicy } from "@/lib/service-catalog";
 import { analysisConfigured } from "@/lib/platform/analysis";
+import { authConfigured, mailConfigured } from "@/lib/platform/config";
+import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
+import { WhatsappInline } from "@/components/marketing/whatsapp-inline";
 export function QuotePage({ precompilato, catalog, vat }: { precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
   return (
     <section className="operative quote-operative">
@@ -22,8 +25,8 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
             il tuo <em>progetto?</em>
           </h1>
           <p>
-            Racconta il tuo progetto, a voce o per iscritto. Confronta tre percorsi e scopri i costi
-            prima di lasciare i tuoi contatti.
+            Rispondi a poche domande sul tuo libro e ottieni subito una stima indicativa, prima di
+            lasciare i tuoi contatti. Il preventivo definitivo arriva dopo aver visto il testo.
           </p>
         </div>
         <div className="operative-surface">
@@ -31,10 +34,13 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
           <Configuratore
             precompilato={precompilato}
             demoMode={demoAttiva()}
+            analysisReady={demoAttiva() || analysisConfigured()}
+            accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
             retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}
           />
+          <WhatsappInline pathname="/preventivo" testo="Hai un dubbio sul preventivo?" />
         </div>
       </div>
     </section>
@@ -59,16 +65,22 @@ export function AnalysisPage({ retention }: { retention: number }) {
         </div>
         <div className="operative-surface">
           <StatisticheLocali />
-          <h2 className="font-display text-inchiostro mt-12 mb-2 text-2xl font-medium">Una prima lettura automatica</h2>
-          <p className="prosa text-stampa mb-6 text-sm">Facoltativa e distinta dalle statistiche qui sopra: il testo viene inviato al servizio di analisi secondo l&rsquo;informativa, e richiede nome ed email.</p>
-          <FormDemoNotice analysis />
-          {demoAttiva() || analysisConfigured() ? <FlussoAnalisi giorniConservazione={retention} demoMode={demoAttiva()} /> : <div className="platform-card"><h2>Analisi in attivazione</h2><p>Il servizio sarà disponibile dopo la verifica dei fornitori e delle condizioni sui testi. Puoi già confrontare una stima senza caricare il manoscritto.</p><Link href="/preventivo" className="button">Scopri la stima →</Link><Link href="/contatti?motivo=editor">Parla con un editor →</Link></div>}
+          <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
+          {(demoAttiva() || analysisConfigured()) && (
+            <>
+              <h2 className="font-display text-inchiostro mt-12 mb-2 text-2xl font-medium">Una prima lettura automatica</h2>
+              <p className="prosa text-stampa mb-6 text-sm">Facoltativa e distinta dalle statistiche qui sopra: il testo viene inviato al servizio di analisi secondo l&rsquo;informativa, e richiede nome ed email.</p>
+              <FormDemoNotice analysis />
+              <FlussoAnalisi giorniConservazione={retention} demoMode={demoAttiva()} />
+            </>
+          )}
         </div>
       </div>
     </section>
   );
 }
-export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string }) {
+export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { motivo?: string; quote?: string; consulenze?: ConsultationCatalog; tipoConsulenza?: ConsultationKind }) {
+  const scelta = motivo === "consulenza" && tipoConsulenza ? consulenze?.items.find((i) => i.key === tipoConsulenza && i.active) : undefined;
   return (
     <section className="operative">
       <div className="form-layout container">
@@ -76,19 +88,56 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
           <Eyebrow>
             {motivo === "editor"
               ? "PARLA CON UN EDITOR"
-              : quote
+              : motivo === "assistenza"
+                ? "ASSISTENZA SUL TUO PROGETTO"
+                : motivo === "consulenza"
+                ? "CONSULENZE"
+                : quote
                 ? "PARLIAMO DEL TUO PREVENTIVO"
                 : "PARLIAMONE"}
           </Eyebrow>
-          <h1>
-            Ogni libro inizia
-            <br />
-            con un <em>dialogo.</em>
-          </h1>
-          <p className="intro">
-            Un’idea da mettere a fuoco, una domanda sul manoscritto o un progetto da avviare.
-            Raccontaci di cosa hai bisogno.
-          </p>
+          {scelta ? (
+            <h1>{scelta.title}</h1>
+          ) : motivo === "promozione" ? (
+            <h1>
+              Il tuo libro merita
+              <br />
+              i suoi <em>lettori.</em>
+            </h1>
+          ) : (
+            <h1>
+              Ogni libro inizia
+              <br />
+              con un <em>dialogo.</em>
+            </h1>
+          )}
+          {scelta && consulenze ? (
+            <div className="consult-chosen">
+              <p className="intro">{scelta.description}</p>
+              <dl>
+                <div><dt>Con chi</dt><dd>{scelta.who}</dd></div>
+                {scelta.duration && <div><dt>Durata</dt><dd>{scelta.duration}</dd></div>}
+                <div><dt>Costo</dt><dd>{consultationPriceLabel(scelta, consulenze)}</dd></div>
+              </dl>
+              <p className="consult-chosen__next">Ti scriviamo per concordare giorno e modalità. Nessun impegno finché non confermi.</p>
+            </div>
+          ) : motivo === "promozione" ? (
+            <p className="intro">
+              Promozione per libri già pubblicati, in uscita o ancora da pubblicare: materiali,
+              presentazione e primi lettori. Raccontaci il libro e cosa vorresti ottenere: ti
+              mandiamo una proposta su misura, senza impegno.
+            </p>
+          ) : motivo === "consulenza" ? (
+            <p className="intro">
+              Un professionista al tuo fianco. Scegli il tipo di incontro: ti scriviamo per
+              concordare giorno, modalità e, se previsto, il costo prima di confermare.
+            </p>
+          ) : (
+            <p className="intro">
+              Un’idea da mettere a fuoco, una domanda sul manoscritto o un progetto da avviare.
+              Raccontaci di cosa hai bisogno: il primo messaggio può essere breve.
+            </p>
+          )}
           {publicEnv.NEXT_PUBLIC_CALENDAR_URL && (
             <Link
               href={publicEnv.NEXT_PUBLIC_CALENDAR_URL}
@@ -101,7 +150,8 @@ export function ContactPage({ motivo, quote }: { motivo?: string; quote?: string
         </div>
         <div className="form-card">
           <FormDemoNotice />
-          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} />
+          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} consulenze={consulenze} tipoConsulenza={tipoConsulenza} />
+          <WhatsappInline pathname="/contatti" />
         </div>
       </div>
     </section>

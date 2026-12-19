@@ -7,14 +7,21 @@
 import { useState } from "react";
 import { api, useLoad, useRun, Tag, Card } from "./crm-views";
 
-type DealCard = { id: string; title: string; contact: string; stage: string; nextAction: string | null; nextActionAt: string | null; amount: number | null };
+type Channel = "email" | "phone" | "whatsapp" | "sms";
+type DealCard = { id: string; title: string; contact: string; stage: string; nextAction: string | null; nextActionAt: string | null; amount: number | null; lastActivityAt: string; consent: { label: "non_contattare" | "revocato" | "marketing" | "solo_richiesta"; text: string; promotional: Channel[]; request: Channel[] } | null };
+const CHANNEL_LABELS: Record<Channel, string> = { email: "email", phone: "telefono", whatsapp: "WhatsApp", sms: "SMS" };
+const CONSENT_CLASS = { marketing: "consent-ok", solo_richiesta: "consent-request", revocato: "consent-revoked", non_contattare: "consent-stop" } as const;
+function quiet(v: string) {
+  const days = Math.floor((Date.now() - new Date(v).getTime()) / 86400_000);
+  return days <= 0 ? "attività oggi" : days === 1 ? "ultima attività ieri" : `ultima attività ${days} giorni fa`;
+}
 type Home = {
   buckets: Array<{ key: string; label: string; hint: string; deals: DealCard[] }>;
-  totals: { open: number; won: number; lost: number };
+  totals: { open: number; won: number; lost: number; potentialValue: number; byConsent: { marketing: number; requestOnly: number; revoked: number; doNotContact: number } };
   commissions: { expected: { count: number; valueCents: number; note: string }; accrued: { count: number; cents: number }; held: Array<{ id: string; cents: number; reason: string; at: string }>; paid: { count: number; cents: number }; adjustments: { count: number; cents: number }; conflicts: Array<{ quoteId: string; detail: string }> };
   assistant: { enabled: boolean };
 };
-const eur = (c: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+const eur = (c: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(c / 100);
 const when = (v: string | null) => (v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "senza data");
 
 export function SellerHomeView() {
@@ -26,7 +33,8 @@ export function SellerHomeView() {
   const current = d.buckets.find((b) => b.key === open);
   return (
     <>
-      <p>{d.totals.open} trattative aperte · {d.totals.won} vinte · {d.totals.lost} perse. Le fasi vengono dai fatti (proposte, accettazioni, incassi), come nel Kanban.</p>
+      <p>{d.totals.open} trattative aperte per {d.totals.potentialValue.toLocaleString("it-IT")} € + IVA di valore potenziale · {d.totals.won} vinte · {d.totals.lost} perse. Le fasi vengono dai fatti (proposte, accettazioni, incassi), come nel Kanban.</p>
+      <p><small>Permessi dei contatti aperti: {d.totals.byConsent.marketing} con promozioni autorizzate · {d.totals.byConsent.requestOnly} solo sulla richiesta · {d.totals.byConsent.revoked} con consenso revocato · {d.totals.byConsent.doNotContact} da non contattare. Le offerte si inviano solo sui canali autorizzati: il sistema blocca le altre.</small></p>
       <div className="studio-indicators">
         {d.buckets.map((b) => (
           <button key={b.key} className={`studio-indicator seller-indicator${open === b.key ? " seller-indicator-on" : ""}`} aria-pressed={open === b.key} onClick={() => setOpen(open === b.key ? null : b.key)}>
@@ -38,7 +46,7 @@ export function SellerHomeView() {
         <Card title={current.label}>
           {!current.deals.length ? <p className="platform-empty">Niente qui.</p> : current.deals.map((x) => (
             <div className="platform-row" key={x.id}>
-              <span><strong><a href={`/spazio?tab=deals&deal=${x.id}`}>{x.title}</a></strong><small>{x.contact} · {x.stage}{x.amount ? ` · ${x.amount.toLocaleString("it-IT")} € + IVA` : ""}</small><small>{x.nextAction ? `Prossima azione: ${x.nextAction} (${when(x.nextActionAt)})` : "Nessuna prossima azione"}</small></span>
+              <span><strong><a href={`/spazio?tab=deals&deal=${x.id}`}>{x.title}</a></strong><small>{x.contact} · {x.stage}{x.amount ? ` · ${x.amount.toLocaleString("it-IT")} € + IVA` : ""}</small><small>{x.nextAction ? `Prossima azione: ${x.nextAction} (${when(x.nextActionAt)})` : "Nessuna prossima azione"} · {quiet(x.lastActivityAt)}</small>{x.consent ? <small><span className={`consent-badge ${CONSENT_CLASS[x.consent.label]}`}>{x.consent.text}</span>{x.consent.label !== "non_contattare" ? ` Sulla richiesta: ${x.consent.request.map((c) => CHANNEL_LABELS[c]).join(", ") || "nessun canale"}${x.consent.promotional.length ? ` · offerte: ${x.consent.promotional.map((c) => CHANNEL_LABELS[c]).join(", ")}` : " · nessuna offerta"}` : " Nessun contatto, nemmeno sulla richiesta."}</small> : null}</span>
             </div>
           ))}
         </Card>

@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { DashboardPreview } from "./dashboard-preview";
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="eyebrow">
-      <span />
-      {children}
-    </p>
-  );
+/**
+ * I sovratitoli in maiuscolo sono stati tolti con l'identità di dicembre 2026
+ * (erano uno dei segni "generati" dell'audit): il componente resta per
+ * compatibilità e non disegna nulla. Il contesto lo danno titolo e percorso.
+ */
+export function Eyebrow(_props: { children: ReactNode }) {
+  return null;
 }
 export function Dashboard({ hero = false, white = false }: { hero?: boolean; white?: boolean }) {
   return (

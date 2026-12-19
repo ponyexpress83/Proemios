@@ -27,9 +27,11 @@ export default function CookiePage() {
         <p>
           Il sito {BRAND.domain} è progettato per funzionare{" "}
           <strong>senza cookie di profilazione</strong> e senza strumenti di tracciamento
-          pubblicitario. Per questo non trovi un banner che ti chiede di accettare: non c&rsquo;è
-          nulla per cui sia richiesto il tuo consenso. Questa pagina spiega comunque, in modo
-          verificabile, cosa viene impostato sul tuo dispositivo e perché.
+          pubblicitario.{" "}
+          {ga4
+            ? "Le statistiche di Google Analytics si attivano solo se le accetti dal banner, che ti permette di rifiutare con un clic; prima della tua scelta lo script non viene caricato e puoi cambiare idea qui sotto in ogni momento."
+            : "Per questo non trovi un banner che ti chiede di accettare: non c’è nulla per cui sia richiesto il tuo consenso."}{" "}
+          Questa pagina spiega, in modo verificabile, cosa viene impostato sul tuo dispositivo e perché.
         </p>
       }
       sezioni={[

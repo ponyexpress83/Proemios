@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "@/components/editorial/link";
-import { ArrowRight, BookOpen, Check, Layers, PenLine } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Layers } from "lucide-react";
 import {
   Shell,
   Eyebrow,
@@ -14,7 +14,7 @@ import {
   Agency,
   BeforeAfter,
 } from "./proemios";
-import { services, paths, articles } from "@/lib/editorial-content";
+import { services, paths, articles, serviceFaq, sharedFAQ } from "@/lib/editorial-content";
 
 export const routeTitles: Record<string, string> = {
   servizi: "Servizi editoriali",
@@ -72,7 +72,7 @@ function Intro({
             <p className="intro">{description}</p>
             {cta && (
               <Link className="button" href={ctaHref}>
-                Parliamo del tuo progetto <ArrowRight size={18} />
+                {ctaHref.startsWith("/contatti") ? "Richiedi una proposta" : "Calcola il tuo preventivo"} <ArrowRight size={18} />
               </Link>
             )}
           </div>
@@ -94,22 +94,13 @@ function FAQ({ items }: { items: [string, string][] }) {
     </div>
   );
 }
-const sharedFAQ: [string, string][] = [
-  [
-    "Quanto costa il servizio?",
-    "Il preventivo dipende da lunghezza, stato del testo, tipo di intervento e consegne. Il configuratore usa i nostri listini reali e propone percorsi secondo i servizi selezionati. Possiamo verificarli insieme.",
-  ],
-  [
-    "Posso richiedere solo una fase?",
-    "Sì. Il percorso può iniziare da un singolo intervento, come editing o copertina. Valutiamo insieme le dipendenze tra le fasi per evitare di rifare il lavoro.",
-  ],
-  [
-    "Come vengono gestite le revisioni?",
-    "Il numero di passaggi, le modalità di feedback e le approvazioni vengono stabiliti nel preventivo. Ogni fase ha una consegna riconoscibile.",
-  ],
-];
+/** La promozione non ha un prezzo a listino: va a una richiesta commerciale dedicata. */
+export function serviceRequestHref(slug: string) {
+  return slug === "promozione" ? "/contatti?motivo=promozione" : "/preventivo?servizio=" + slug;
+}
 function ServicePage({ slug }: { slug: string }) {
   const s = services.find((x) => x.slug === slug)!;
+  const href = serviceRequestHref(slug);
   return (
     <Shell>
       <Intro
@@ -122,22 +113,20 @@ function ServicePage({ slug }: { slug: string }) {
         }
         description={s.description}
         crumb={"servizi/" + slug}
-        ctaHref={"/preventivo?servizio=" + slug}
+        ctaHref={href}
         aside={
           <>
-            <div className="big-icon">
-              <PenLine size={33} />
-            </div>
-            <h3>
+            <h2 className="inner-aside__title">
               Un lavoro definito.
               <br />
               Una voce rispettata.
-            </h3>
+            </h2>
             <p>
               Il perimetro si concorda prima. Le decisioni editoriali si condividono durante il
               percorso.
             </p>
-            <small>Preventivo basato sulle tariffe configurate</small>
+            <small>Prima di iniziare ricevi una proposta chiara, voce per voce.</small>
+            {slug === "editing" && <p className="margin-note">Ogni intervento è tracciato. Niente riscritture silenziose.</p>}
           </>
         }
       />
@@ -165,7 +154,7 @@ function ServicePage({ slug }: { slug: string }) {
               <h3>Cosa ricevi</h3>
               <p>{s.result}</p>
             </div>
-            <Link href={"/preventivo?servizio=" + s.slug} className="button">
+            <Link href={href} className="button">
               Richiedi una proposta <ArrowRight size={18} />
             </Link>
           </div>
@@ -175,7 +164,7 @@ function ServicePage({ slug }: { slug: string }) {
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <h2>Prima di iniziare.</h2>
-          <FAQ items={sharedFAQ} />
+          <FAQ items={[...(serviceFaq[slug] ?? []), ...sharedFAQ]} />
           <div className="related-links">
             {services
               .filter((x) => x.slug !== slug && x.group === s.group)
@@ -188,7 +177,7 @@ function ServicePage({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
-      <CTA />
+      <CTA href={href} />
     </Shell>
   );
 }
@@ -206,12 +195,13 @@ function PathPage({ slug }: { slug: string }) {
         }
         description={p.description}
         crumb={"percorsi/" + slug}
+        ctaHref={"/preventivo?percorso=" + p.slug}
         aside={
           <>
             <div className="big-icon">
               <BookOpen size={34} />
             </div>
-            <h3>Partiamo da dove sei.</h3>
+            <h2 className="inner-aside__title">Partiamo da dove sei.</h2>
             <p>
               Puoi avere un’idea, una bozza o un testo completo. Definiamo insieme il punto di
               partenza e le fasi che servono.
@@ -281,7 +271,7 @@ function PathPage({ slug }: { slug: string }) {
         </div>
       </section>
       <Platform />
-      <CTA />
+      <CTA href={"/preventivo?percorso=" + p.slug} />
     </Shell>
   );
 }
@@ -299,7 +289,8 @@ function BlogPage() {
           </>
         }
         description="Guide concrete per orientarti tra scrittura, revisione e produzione. Le domande giuste, al momento giusto."
-        crumb="blog"
+        aside={<p className="margin-note">Note di mestiere, non ricette per il bestseller.</p>}
+          crumb="blog"
         cta={false}
       />
       <section className="section">
@@ -376,9 +367,7 @@ export function InternalPage({ route }: { route: string }) {
           eyebrow="CURA, DALLA PRIMA ALL’ULTIMA PAGINA"
           title={
             <>
-              Tutto ciò che serve.
-              <br />
-              <em>Solo ciò che serve.</em>
+              Ogni pagina ha bisogno di un <em>mestiere preciso.</em>
             </>
           }
           description="Scrittura, revisione, design e pubblicazione: scegli un intervento o costruisci un percorso completo. Prima capiamo il testo, poi definiamo il lavoro."
@@ -388,7 +377,7 @@ export function InternalPage({ route }: { route: string }) {
               <div className="big-icon">
                 <Layers size={33} />
               </div>
-              <h3>Una filiera, un progetto.</h3>
+              <h2 className="inner-aside__title">Una filiera, un progetto.</h2>
               <p>
                 Ogni servizio ha una funzione precisa. Li colleghiamo quando serve, senza aggiungere
                 passaggi inutili.
@@ -451,12 +440,13 @@ export function InternalPage({ route }: { route: string }) {
           eyebrow="IL METODO PROEMIOS"
           title={
             <>
-              Un percorso chiaro.
+              Il libro si costruisce.
               <br />
-              <em>Dall’inizio alla fine.</em>
+              <em>Il percorso si rende visibile.</em>
             </>
           }
           description="Definiamo il lavoro, condividiamo le tappe e rendiamo visibile ogni passaggio. Tu sai cosa sta succedendo, chi se ne occupa e cosa devi approvare."
+          aside={<p className="margin-note">Le stime automatiche e i preventivi definitivi sono due strumenti diversi. Il primo ti orienta; il secondo stabilisce l’incarico.</p>}
           crumb={route}
         />
         <section className="section">
@@ -536,10 +526,7 @@ export function InternalPage({ route }: { route: string }) {
           crumb={route}
           aside={
             <>
-              <div className="big-icon">
-                <Layers size={34} />
-              </div>
-              <h3>Una collaborazione da costruire.</h3>
+              <h2 className="inner-aside__title">Una collaborazione da costruire.</h2>
               <p>
                 Brand, accessi, scambio dei file e approvazioni vengono definiti nel progetto
                 white-label.
@@ -605,6 +592,7 @@ export function InternalPage({ route }: { route: string }) {
             </>
           }
           description="Proemios nasce dall’idea di unire il lavoro editoriale a un percorso più chiaro. Le persone si occupano del libro; gli strumenti aiutano a organizzare file, revisioni e decisioni."
+          aside={<p className="margin-note">Non promettiamo un bestseller. Promettiamo di lavorarci bene.</p>}
           crumb={route}
         />
         <Team />

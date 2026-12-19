@@ -5,8 +5,8 @@ import type { MaterialAmount } from "@/config/pricing";
 
 export const TIPI_PROGETTO: { valore: ProjectType; label: string; nota: string }[] = [
   { valore: "romanzo", label: "Romanzo", nota: "Narrativa, racconti" },
-  { valore: "saggio", label: "Saggio o manuale", nota: "Non-fiction, divulgazione" },
-  { valore: "memoir", label: "Memoir", nota: "Storia di vita, autobiografia" },
+  { valore: "saggio", label: "Saggio, manuale o altro", nota: "Non-fiction, divulgazione, altri generi" },
+  { valore: "memoir", label: "Memoir, biografia o autobiografia", nota: "Una storia di vita, tua o di un’altra persona" },
   {
     valore: "libro-professionale",
     label: "Libro professionale",

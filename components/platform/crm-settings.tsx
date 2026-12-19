@@ -15,7 +15,7 @@ type Change = { path: string; from: unknown; to: unknown };
 const show = (v: unknown) => (v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 38) || "voce";
 const nextVersion = (v: string) => { const m = /(.*-v)(\d+)$/.exec(v); return m ? `${m[1]}${Number(m[2]) + 1}` : `${v}-v2`; };
-const cents = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n / 100);
+const cents = (n: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(n / 100);
 const STATUS: Record<string, { label: string; tone?: "ok" | "warn" }> = { configured: { label: "Configurata", tone: "ok" }, todo: { label: "Da completare", tone: "warn" }, not_needed: { label: "Non necessaria" }, error: { label: "Errore da risolvere", tone: "warn" }, verified: { label: "Verificata", tone: "ok" }, not_configured: { label: "Non configurata" } };
 const StateTag = ({ s }: { s: string }) => <Tag tone={STATUS[s]?.tone}>{STATUS[s]?.label ?? s}</Tag>;
 
@@ -601,7 +601,7 @@ function HistorySection() {
   const h = useLoad<{ history: Array<{ key: string; version: string; approvedBy: string | null; createdAt: string; changes?: Change[] }> }>(`crm/settings/history?key=${key}`);
   return (
     <Card title="Storico delle regole">
-      <label>Regola<select value={key} onChange={(e) => setKey(e.target.value)}>{["assignment-rules", "attribution-rules", "catalog", "pipelines", "loss-reasons", "brand", "crm-flows", "ops-rules", "ai-rules", "cost-rules", "revision-rules", "seller-rules", "lead-score-rules", "service-catalog"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
+      <label>Regola<select value={key} onChange={(e) => setKey(e.target.value)}>{["assignment-rules", "attribution-rules", "catalog", "pipelines", "loss-reasons", "brand", "crm-flows", "ops-rules", "ai-rules", "cost-rules", "revision-rules", "seller-rules", "lead-score-rules", "service-catalog", "retention-rules", "consultation-catalog"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
       {h.data?.history.length ? h.data.history.map((x) => <details key={x.version}><summary>{x.version} · {new Date(x.createdAt).toLocaleString("it-IT")} · {x.approvedBy ?? "—"}</summary><ul>{x.changes?.map((c, i) => <li key={i}><code>{c.path}</code>: {show(c.from)} → {show(c.to)}</li>)}</ul></details>) : <p className="platform-empty">Nessuna versione approvata: sono in uso i valori proposti.</p>}
     </Card>
   );

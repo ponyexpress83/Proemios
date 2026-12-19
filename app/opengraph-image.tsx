@@ -1,13 +1,14 @@
 import { ImageResponse } from "next/og";
 import { BRAND } from "@/config/brand";
+import { BRAND_MARK } from "@/lib/brand-mark";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = `${BRAND.name} — ${BRAND.payoff}`;
 
 /**
- * Immagine Open Graph: composta come la copertina di un libro.
- * Avorio, corallo e navy, coerenti con il sito pubblico.
+ * Immagine Open Graph con l'identità di dicembre 2026: campo blu notte,
+ * monogramma (pilcrow con la pancia rossa) e il titolo della homepage.
  */
 export default function OgImage() {
   return new ImageResponse(
@@ -16,70 +17,30 @@ export default function OgImage() {
         width: "100%",
         height: "100%",
         display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        background: "#FAF8F5",
+        position: "relative",
+        background: "#131936",
         padding: "72px 80px",
         fontFamily: "Georgia, serif",
+        color: "#FAF8F5",
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        <div style={{ display: "flex", fontSize: 40, fontWeight: 600, color: "#131936" }}>
-          <span style={{ color: "#F16650" }}>P</span>
-          <span>roemios</span>
+      <svg
+        width="420"
+        height="420"
+        viewBox={BRAND_MARK.viewBox}
+        style={{ position: "absolute", right: 60, top: 105 }}
+      >
+        <path d={BRAND_MARK.stems} fill="#2B3462" />
+        <path d={BRAND_MARK.bowl} fill="#F16650" />
+      </svg>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 700 }}>
+        <div style={{ display: "flex", fontSize: 40, letterSpacing: -0.5 }}>Proemios</div>
+        <div style={{ display: "flex", fontSize: 70, lineHeight: 1.05, letterSpacing: -1.5 }}>
+          La cura di una casa editrice, per il tuo libro.
         </div>
-        <div
-          style={{
-            display: "flex",
-            height: 2,
-            background: "#131936",
-            opacity: 0.28,
-            marginTop: 14,
-            width: 220,
-          }}
-        />
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        <div
-          style={{
-            display: "flex",
-            fontSize: 72,
-            lineHeight: 1.08,
-            color: "#131936",
-            maxWidth: 900,
-          }}
-        >
-          Dai forma alla tua storia.
+        <div style={{ display: "flex", fontSize: 24, color: "#B5BAD3", fontFamily: "sans-serif" }}>
+          Correzione, editing, scrittura e pubblicazione · {BRAND.domain}
         </div>
-        <div
-          style={{
-            display: "flex",
-            marginTop: 28,
-            fontSize: 26,
-            color: "#626477",
-            maxWidth: 820,
-            lineHeight: 1.5,
-          }}
-        >
-          Editing, impaginazione, copertina, EPUB, ISBN e pubblicazione su Amazon. Un interlocutore
-          solo, dal manoscritto al libro pronto.
-        </div>
-      </div>
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div
-          style={{
-            display: "flex",
-            fontSize: 18,
-            letterSpacing: 4,
-            textTransform: "uppercase",
-            color: "#BD4637",
-          }}
-        >
-          {BRAND.payoff}
-        </div>
-        <div style={{ display: "flex", fontSize: 18, color: "#626477" }}>{BRAND.domain}</div>
       </div>
     </div>,
     size,

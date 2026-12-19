@@ -27,7 +27,7 @@ export function Processo({
             <p
               className={cx(
                 "cifre text-2xl font-medium",
-                tono === "notte" ? "text-ottone" : "text-alloro",
+                tono === "notte" ? "text-corallo" : "text-alloro",
               )}
             >
               {String(i + 1).padStart(2, "0")}
@@ -69,7 +69,7 @@ export function ElencoIncluso({
       {voci.map((v, i) => (
         <li key={i} className="flex gap-3">
           <span
-            className={cx("mt-2 h-px w-4 shrink-0", tono === "notte" ? "bg-ottone" : "bg-alloro")}
+            className={cx("mt-2 h-px w-4 shrink-0", tono === "notte" ? "bg-corallo" : "bg-alloro")}
             aria-hidden
           />
           <span className={cx("prosa", tono === "notte" && "text-carta/80")}>{v}</span>

@@ -42,7 +42,7 @@ export const quoteStatusEnum = pgEnum("quote_status", [
   "lost",
 ]);
 
-export type ContactPreferences = { email: boolean; phone: boolean; whatsapp: boolean; sms: boolean; note?: string | null };
+export type ContactPreferences = { email: boolean; phone: boolean; whatsapp: boolean; sms: boolean; note?: string | null; /** Canale preferito indicato dalla persona per la risposta. */ preferred?: "email" | "phone" | "whatsapp" };
 export const leads = pgTable(
   "leads",
   {

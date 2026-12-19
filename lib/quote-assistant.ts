@@ -67,7 +67,7 @@ export function briefFromText(text: string): Partial<PricingInput> {
   }
   const patterns: [ServiceKey, RegExp][] = [
     ["editing", /\bediting\b|editare/i],
-    ["proofreading", /correzione (?:delle )?bozze|refusi/i],
+    ["proofreading", /correzione (?:delle |di |della )?bozze|refusi/i],
     ["layout", /impaginazione|impaginare/i],
     ["epub", /\bepub\b|\bebook\b/i],
     ["cover", /copertina/i],

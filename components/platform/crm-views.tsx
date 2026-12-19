@@ -42,7 +42,7 @@ export function useRun(after?: () => void) {
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "senza data");
 const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const euro = (n: number | null | undefined) => (n == null ? "—" : `€ ${n.toLocaleString("it-IT")}`);
-const cents = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n / 100);
+const cents = (n: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(n / 100);
 const SOURCE: Record<string, string> = { form: "modulo del sito", campaign: "campagna", social: "social", manual: "inserimento del team", seller: "portato da un venditore", marketplace: "marketplace", partner: "partner", api: "integrazione API", preventivo: "preventivo dal sito", contatto: "modulo contatti", agenzie: "agenzie", import: "importazione", analisi: "analisi del manoscritto" };
 const stageName = (k: string) => (PIPELINE_LABELS as Record<string, string>)[k] ?? k;
 const sourceName = (k: string | null | undefined) => (k ? SOURCE[k] ?? k : "sconosciuta");

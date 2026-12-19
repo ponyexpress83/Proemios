@@ -680,3 +680,36 @@ export const funnelEvents = pgTable("platform_funnel_events", {
   meta: jsonb("meta"),
   createdAt: created(),
 }, t => [index("funnel_name_idx").on(t.name, t.createdAt)]);
+/**
+ * Registro dei consensi e delle scelte di contatto: una riga per ogni scelta,
+ * mai aggiornata né cancellata (anche le revoche e le opposizioni sono righe
+ * nuove). Lo stato vale per persona (email), non per singola richiesta: la
+ * riga più recente per finalità e canale decide. `channel = "all"` vale per
+ * tutti i canali di quella finalità (revoca generale, opposizione).
+ */
+export const consentRecords = pgTable(
+  "platform_consent_records",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    email: text("email").notNull(),
+    leadId: uuid("lead_id"),
+    userId: text("user_id"),
+    /** contact_request · marketing · profiling · cookies_analytics · cookies_ads */
+    purpose: text("purpose").notNull(),
+    /** email · whatsapp · phone · sms · web · all */
+    channel: text("channel").notNull(),
+    /** granted · declined · revoked · opposed */
+    status: text("status").notNull(),
+    noticeVersion: text("notice_version").notNull(),
+    textVersion: text("text_version").notNull(),
+    /** Testo mostrato alla persona nel momento della scelta. */
+    textShown: text("text_shown"),
+    /** Punto di raccolta: preventivo, contatto, analisi, preferenze, team, brevo… */
+    source: text("source").notNull(),
+    actorId: text("actor_id").references(() => user.id),
+    /** Prova proporzionata (es. riferimento a una richiesta scritta registrata dal team). */
+    evidence: text("evidence"),
+    createdAt: created(),
+  },
+  (t) => [index("consent_email_idx").on(t.email, t.purpose, t.channel, t.createdAt), index("consent_lead_idx").on(t.leadId)],
+);

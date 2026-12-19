@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Script from "next/script";
-import { readConsent, writeConsent, trackEvent, type ConsentState } from "@/lib/analytics";
+import { readConsent, writeConsent, trackEvent, onConsentChange, type ConsentState } from "@/lib/analytics";
 
 /**
  * GA4 con Consent Mode v2 in modalità di base: lo script si carica solo
@@ -10,7 +10,7 @@ import { readConsent, writeConsent, trackEvent, type ConsentState } from "@/lib/
  */
 export function Analytics({ measurementId }: { measurementId?: string }) {
   const [consent, setConsent] = useState<ConsentState | null | undefined>(undefined);
-  useEffect(() => { setConsent(readConsent()); }, []);
+  useEffect(() => { setConsent(readConsent()); return onConsentChange(setConsent); }, []);
   if (!measurementId || !/^G-[A-Z0-9]{4,20}$/.test(measurementId) || consent === undefined) return null;
   const decide = (analytics: boolean) => setConsent(writeConsent(analytics));
   return (
@@ -41,7 +41,7 @@ export function PurchaseEvent({ orderId, valueCents, kind }: { orderId: string; 
 /** Revoca o modifica del consenso dalla pagina Cookie. */
 export function ConsentControls() {
   const [consent, setConsent] = useState<ConsentState | null | undefined>(undefined);
-  useEffect(() => { setConsent(readConsent()); }, []);
+  useEffect(() => { setConsent(readConsent()); return onConsentChange(setConsent); }, []);
   if (consent === undefined) return null;
   return (
     <p>

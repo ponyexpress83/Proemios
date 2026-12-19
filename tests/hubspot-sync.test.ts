@@ -213,4 +213,15 @@ describe("HubSpot: dettagli del preventivo", () => {
       await db.update(schema.quotes).set({ requestDetails: null }).where(eq(schema.quotes.id, quoteId));
     }
   });
+  it("una revoca arriva in HubSpot e un evento vecchio non riporta indietro il consenso", async () => {
+    const t0 = new Date("2026-11-20T09:00:00Z");
+    // Revoca registrata in Proemios (registro dei consensi), poi un evento più vecchio della revoca.
+    await db.insert(platform.consentRecords).values({ email: "marta.rossi@example.test", leadId, purpose: "marketing", channel: "all", status: "revoked", noticeVersion: "test", textVersion: "test", source: "preferenze" });
+    await emit("consent.changed", `${leadId}:revoca`, { leadId, purpose: "marketing", channel: "all", status: "revoked" }, t0);
+    await emit("lead.created", `${leadId}:vecchio`, { leadId, dealId, source: "preventivatore" }, new Date(t0.getTime() + 1000));
+    const hs = fakeHubSpot();
+    expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 2, failed: 0 });
+    const contact = hs.s.contacts.get("marta.rossi@example.test")!;
+    expect(contact.properties).toMatchObject({ proemios_consenso_marketing: "revocato", proemios_marketing_email: "revocato", proemios_marketing_whatsapp: "revocato", proemios_stato_consensi: "Consenso promozionale revocato" });
+  });
 });

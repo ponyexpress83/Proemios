@@ -10,7 +10,7 @@ import { hasPermission, type Grant, type Role } from "@/lib/platform/permissions
 import { api, useLoad, useRun, Tag, Card } from "./crm-views";
 
 type Profile = { id: string; name: string; roles: Role[]; grants: Grant[]; staff: boolean };
-const eur = (c: number | null | undefined) => (c == null ? "—" : new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c / 100));
+const eur = (c: number | null | undefined) => (c == null ? "—" : new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(c / 100));
 const usd = (micros: number | null | undefined) => (micros == null ? "—" : `${(micros / 1_000_000).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} $`);
 const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "—");

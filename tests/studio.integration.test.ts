@@ -229,6 +229,8 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     const humanOnly = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
     expect(humanOnly.status).toBe(409); expect((await humanOnly.json()).code).toBe("HUMAN_ONLY");
     expect(await db.select().from(docs.aiJobs)).toHaveLength(0);
+    // La stessa scelta arriva alla scheda del progetto che vede la persona assegnata.
+    expect((await data(await call("editor", `projects/${projectId}`))).humanOnly).toBe(true);
     await db.update(schema.quotes).set({ requestDetails: { processing: "ai_assisted" } }).where(eq(schema.quotes.id, quoteId));
   });
   it("processes in chunks, retries a dropped connection without repeating work, stores structured proposals and notifies the editor", async () => {

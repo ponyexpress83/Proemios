@@ -8,7 +8,9 @@
  * - quote.accepted → fase «contratto accettato», importo, servizio e pacchetto;
  * - payment.confirmed → acconto: trattativa vinta con le righe e attività per la
  *   produzione; saldo e rate: incasso registrato sulla trattativa;
- * - project.handoff_ready → progetto e stato della produzione sulla trattativa.
+ * - project.handoff_ready → progetto e stato della produzione sulla trattativa;
+ * - consent.changed → permessi di contatto sul contatto (letti dal registro);
+ * - lead.feedback → motivo indicato dal cliente sulla trattativa.
  *
  * Al primo avvio parte da «adesso» (HUBSPOT_SYNC_FROM per recuperare il
  * passato): i dati di prova già nel database non finiscono in HubSpot. Nelle
@@ -24,7 +26,8 @@ import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
-import { euroCents, GENRES, JOURNEY_LABELS, PROCESSING, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { CONSENT_LABELS, consentState, promotionalAllowed, requestContactAllowed } from "./consent";
 import {
   HubSpotError,
   createDeal,
@@ -43,7 +46,7 @@ import {
   type HubSpotFetch,
 } from "./hubspot";
 
-export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "project.handoff_ready"] as const;
+export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "project.handoff_ready", "consent.changed", "lead.feedback"] as const;
 const STATE_KEY = "hubspot-sync";
 const MAX_ATTEMPTS = 5;
 
@@ -126,6 +129,8 @@ async function handleEvent(ctx: Ctx, event: Event) {
   if (event.type === "quote.accepted") return quoteAccepted(ctx, String(p.quoteId), (p.tier as string | null) ?? null);
   if (event.type === "payment.confirmed") return paymentConfirmed(ctx, String(p.quoteId), String(p.kind), Number(p.sequence ?? 1), Number(p.amountCents ?? 0));
   if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null, (p.opsStatus as string | null) ?? null);
+  if (event.type === "consent.changed") return consentChanged(ctx, String(p.leadId));
+  if (event.type === "lead.feedback") return leadFeedback(ctx, String(p.leadId), String(p.reason ?? ""));
 }
 
 function splitName(full: string) {
@@ -144,7 +149,42 @@ async function contactFor(ctx: Ctx, lead: typeof leads.$inferSelect, source?: st
   const origin = first ? source ?? lead.sourceKind ?? lead.fonte : null;
   // Provenienza della prima visita: solo alla nuova richiesta, mai sovrascritta dopo.
   const a = first ? ((lead.attribution ?? {}) as LeadAttribution) : {};
-  return upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable({ firstname, lastname, phone: lead.telefono, proemios_origine: origin, proemios_lead_id: lead.id, proemios_utm_source: a.utmSource, proemios_utm_medium: a.utmMedium, proemios_utm_campaign: a.utmCampaign, proemios_landing: a.landingPath, proemios_consenso_marketing: lead.consensoMarketing ? "sì" : lead.marketingRevokedAt ? "revocato" : "no" }, ctx.available.contacts));
+  return upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable({ firstname, lastname, phone: lead.telefono, proemios_origine: origin, proemios_lead_id: lead.id, proemios_utm_source: a.utmSource, proemios_utm_medium: a.utmMedium, proemios_utm_campaign: a.utmCampaign, proemios_landing: a.landingPath, ...(await consentProps(lead)) }, ctx.available.contacts));
+}
+/**
+ * Permessi letti dal registro al momento dell'invio, mai dal contenuto
+ * dell'evento: un evento vecchio non può riportare in HubSpot un consenso
+ * che nel frattempo è stato revocato.
+ */
+async function consentProps(lead: typeof leads.$inferSelect) {
+  const state = await consentState(lead.email);
+  const yes = (v: boolean) => (v ? "sì" : "no");
+  const promo = (c: "email" | "whatsapp") => (promotionalAllowed(state, c) ? "sì" : state.marketing[c] === "revoked" || state.marketing[c] === "opposed" ? "revocato" : "no");
+  const preferred = lead.contactPreferences?.preferred;
+  return {
+    proemios_consenso_marketing: promo("email"),
+    proemios_stato_consensi: CONSENT_LABELS[state.label],
+    proemios_marketing_email: promo("email"),
+    proemios_marketing_whatsapp: promo("whatsapp"),
+    proemios_ricontatto_telefono: yes(requestContactAllowed(state, "phone")),
+    proemios_opposizione: yes(state.opposed),
+    proemios_non_contattare: yes(state.doNotContact),
+    proemios_canale_preferito: preferred ? { email: "email", phone: "telefono", whatsapp: "WhatsApp" }[preferred] : null,
+    proemios_consensi_aggiornati: state.lastChangeAt,
+  };
+}
+async function consentChanged(ctx: Ctx, leadId: string) {
+  const [lead] = await getDb().select().from(leads).where(eq(leads.id, leadId));
+  if (!lead) return;
+  await upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable(await consentProps(lead), ctx.available.contacts));
+}
+/** Motivo indicato volontariamente dal cliente: sulla trattativa, senza cambiarne la fase. */
+async function leadFeedback(ctx: Ctx, leadId: string, reason: string) {
+  const [lead] = await getDb().select().from(leads).where(eq(leads.id, leadId));
+  if (!lead) return;
+  const contactId = await contactFor(ctx, lead);
+  const deal = await ensureDeal(ctx, lead, lead.dealId ?? null, contactId);
+  await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_motivo_mancato_acquisto: reason.slice(0, 300) }, ctx.available.deals), null);
 }
 /** Punteggio aggiornato: cambia quando il cliente accetta o avvia il pagamento. */
 function scoreProps(lead: typeof leads.$inferSelect) {
@@ -174,6 +214,8 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
       proemios_genere: request.genre ? GENRES[request.genre] : null,
       proemios_lavorazione: PROCESSING[request.processing],
       proemios_percorso: JOURNEY_LABELS[request.journey],
+      proemios_budget: request.budget ? BUDGET_LABELS[request.budget] : null,
+      proemios_tempi_partenza: request.timing ? TIMING_LABELS[request.timing] : null,
     } : {}),
     proemios_quote_id: quote?.id,
     ...scoreProps(lead),

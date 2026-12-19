@@ -1,6 +1,49 @@
 import { euro, numero } from "@/lib/format";
 import type { QuoteResult } from "@/lib/pricing";
-import { euroCents, vatLabel, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { euroCents, vatLabel, withVat, type QuoteRequestDetails, type VatPolicy } from "@/lib/service-catalog";
+
+type Pacchetto = QuoteResult["packages"][number];
+
+/**
+ * Voci del pacchetto con gli aggiustamenti del motore (sconto volume, urgenza,
+ * minimo di progetto) come righe proprie, così la somma torna con il totale.
+ * Solo presentazione: gli importi vengono tutti dal server.
+ */
+export function vociPacchetto(p: Pacchetto): { key: string; label: string; amount: number }[] {
+  const voci: { key: string; label: string; amount: number }[] = [...p.lineItems];
+  if (p.volumeDiscount > 0) voci.push({ key: "sconto-volume", label: "Sconto volume", amount: -p.volumeDiscount });
+  if (p.rushSurcharge > 0) voci.push({ key: "urgenza", label: "Maggiorazione per consegna prioritaria", amount: p.rushSurcharge });
+  const resto = Math.round(p.total - (p.subtotal - p.volumeDiscount + p.rushSurcharge));
+  if (resto > 0) voci.push({ key: "minimo", label: "Adeguamento al minimo di progetto", amount: resto });
+  return voci;
+}
+
+/**
+ * Gli importi di un pacchetto come li paga il cliente: imponibile, IVA,
+ * totale, acconto da pagare ora e saldo, tutti con l'IVA calcolata come al
+ * checkout (stessa formula di `moneyBreakdown`), così la stima non mostra un
+ * acconto senza IVA accanto a un totale con IVA.
+ */
+export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
+  const tot = withVat(Math.round(p.total * 100), vat), acc = withVat(Math.round(p.deposit * 100), vat);
+  const iva = vat.vatMode === "exempt" ? "" : " IVA inclusa";
+  const righe: [string, string, boolean?][] = [
+    ...(vat.vatMode === "exempt" ? [] : ([["Imponibile", euroCents(tot.netCents)], [vatLabel(vat), euroCents(tot.taxCents)]] as [string, string][])),
+    [`Totale${iva}`, euroCents(tot.grossCents), true],
+    [`Acconto da pagare ora${iva}`, euroCents(acc.grossCents), true],
+    [`Saldo alla consegna${iva}`, euroCents(tot.grossCents - acc.grossCents)],
+  ];
+  return (
+    <dl className="mt-3 space-y-1 text-sm" data-testid="importi">
+      {righe.map(([k, v, forte]) => (
+        <div key={k} className="flex items-baseline justify-between gap-3">
+          <dt className={forte ? "font-ui text-inchiostro font-medium" : "font-lettura text-stampa"}>{k}</dt>
+          <dd className={(forte ? "text-inchiostro " : "text-stampa ") + "cifre whitespace-nowrap"}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** Riepilogo trasparente del percorso consigliato: voci, servizi aggiuntivi, imponibile, IVA, totale e come si procede. */
 export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails; consigliato: QuoteResult["packages"][number] }) {
@@ -10,7 +53,7 @@ export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails
       <p className="apparato text-ottone">Riepilogo dei costi · percorso {consigliato.name}</p>
       <table className="mt-3 w-full text-sm">
         <tbody>
-          {consigliato.lineItems.map((li) => <tr key={li.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{li.label}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{euro(li.amount)}</td></tr>)}
+          {vociPacchetto(consigliato).map((li) => <tr key={li.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{li.label}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{euro(li.amount)}</td></tr>)}
           {righe.map((l) => <tr key={l.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{l.name}{l.unit === "per_cartella" && l.unitPriceCents !== null ? ` (${numero(l.quantity)} cartelle × ${euroCents(l.unitPriceCents)})` : ""}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}</td></tr>)}
         </tbody>
         <tfoot>

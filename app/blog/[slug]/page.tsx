@@ -22,7 +22,8 @@ import { AZIONI } from "@/config/copy";
 import { metadatiPagina, JsonLd, articleJsonLd, breadcrumbJsonLd } from "@/lib/seo";
 
 export function generateStaticParams() {
-  return Array.from(new Set([...slugArticoli(),...editorialArticles.map(a=>a.slug)])).map((slug) => ({ slug }));
+  // Le tracce di lavoro (`pubblicato: false`) non diventano pagine pubbliche.
+  return Array.from(new Set([...slugArticoli().filter((s) => getArticolo(s)?.pubblicato),...editorialArticles.map(a=>a.slug)])).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -70,7 +71,8 @@ export default async function ArticoloPage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   if(editorialArticles.some(a=>a.slug===slug))return <InternalPage route={'blog/'+slug}/>;
   const articolo = getArticolo(slug);
-  if (!articolo) notFound();
+  // Una guida ancora in redazione non si mostra al pubblico: niente pagine «Da scrivere».
+  if (!articolo || !articolo.pubblicato) notFound();
 
   const servizio = articolo.servizioCollegato ? getService(articolo.servizioCollegato) : undefined;
 

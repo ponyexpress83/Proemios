@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import { BRAND } from "@/config/brand";
 import { UI } from "@/config/copy";
 import { SiteChrome } from "@/components/editorial/site-chrome";
+import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { SessionAttribution } from "@/components/marketing/session-attribution";
 import { Analytics } from "@/components/marketing/analytics";
 import { publicEnv } from "@/lib/env";
@@ -18,6 +19,13 @@ import "./experience.css";
 import "./refinements.css";
 import "./platform.css";
 import "./author-real.css";
+import "./modern.css";
+import "./design-system.css";
+import "./home.css";
+import "./area-autore.css";
+import "./identita.css";
+import "./arte.css";
+import "./pagine.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),
@@ -48,6 +56,8 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
+export const viewport: Viewport = { themeColor: "#131936" };
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 
 
@@ -56,7 +66,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link
           rel="preload"
-          href="/fonts/editorial.woff2"
+          href="/fonts/brand/bodoni-moda-latin-standard-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/brand/schibsted-grotesk-latin-wght-normal.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
@@ -73,7 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FasciaDemo />
         <SessionAttribution />
         <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
-        <SiteChrome analysisReady={analysisConfigured()}>{children}</SiteChrome>
+        <SiteChrome analysisReady={analysisConfigured()} accountsReady={authConfigured() && mailConfigured()}>{children}</SiteChrome>
       </body>
     </html>
   );

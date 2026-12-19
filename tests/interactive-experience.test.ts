@@ -36,13 +36,13 @@ describe("pacchetti e servizi richiesti", () => {
   it("il servizio singolo dell’assistente arriva al configuratore come acquisto singolo", () => {
     const single = new URL(
       quoteWizardUrl({ projectType: "romanzo", textState: "finito-da-revisionare", wordCount: 50000, singleService: "proofreading", requestedServices: [] }),
-      "https://proemios.it",
+      "https://proemios.io",
     );
     expect(single.searchParams.get("servizi")).toBe("proofreading");
     expect(single.searchParams.get("singolo")).toBe("1");
     const full = new URL(
       quoteWizardUrl({ projectType: "romanzo", textState: "finito-da-revisionare", wordCount: 50000, requestedServices: ["cover"] }),
-      "https://proemios.it",
+      "https://proemios.io",
     );
     expect(full.searchParams.get("singolo")).toBe("0");
   });
@@ -103,7 +103,7 @@ describe("assistente guidato", () => {
         requestedServices: ["editing", "cover"],
         urgency: "prioritaria",
       }),
-      "https://proemios.it",
+      "https://proemios.io",
     );
     expect(url.searchParams.get("stato")).toBe("solo-materiali");
     expect(url.searchParams.get("servizi")).toBe("editing,cover");

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "./link";
 import { Logo } from "./brand";
@@ -8,13 +9,24 @@ import { services, paths } from "@/lib/editorial-content";
 const nav: [string, string][] = [
   ["Servizi", "/servizi"],
   ["Percorsi", "/percorsi"],
-  ["Come funziona", "/come-funziona"],
-  ["Per professionisti", "/percorsi/libro-professionale"],
-  ["Per agenzie", "/per-agenzie"],
-  ["Guide", "/blog"],
+  ["Analisi gratuita", "/analisi-manoscritto"],
+  ["Il nostro metodo", "/come-funziona"],
+  ["Guide e risorse", "/blog"],
 ];
-export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
+/** Nel menu del telefono, sotto le voci principali: consulenze e servizi per aziende. */
+const secondary: [string, string][] = [
+  ["Consulenze", "/contatti?motivo=consulenza"],
+  ["Per agenzie e aziende", "/per-agenzie"],
+  ["Contatti", "/contatti"],
+];
+/**
+ * `analysisReady` riguarda solo la lettura AI: le statistiche gratuite nel browser sono sempre disponibili, quindi il link resta.
+ * `accountsReady`: l'area autori compare solo quando accesso ed email funzionano davvero.
+ */
+export function Header({ accountsReady = false }: { analysisReady?: boolean; accountsReady?: boolean }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const current = (h: string) => (pathname === h || pathname.startsWith(h + "/") ? ("page" as const) : undefined);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -36,26 +48,24 @@ export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
   }, []);
   return (
     <>
-      <a href="#contenuto" className="skip">
-        Salta al contenuto
-      </a>
       <header className={"header " + (scroll ? "scrolled" : "")}>
         <div className="nav-wrap">
           <Logo />
           <nav aria-label="Navigazione principale" className="desktop-nav">
             {nav.map(([n, h]) => (
-              <Link key={h} href={h}>
+              <Link key={h} href={h} aria-current={current(h)}>
                 {n}
               </Link>
             ))}
           </nav>
           <div className="nav-actions">
-            {analysisReady ? <Link href="/analisi-manoscritto" className="login-link">Analisi gratuita</Link> : null}
-            <Link href="/accedi" className="login-link">
-              Area autori
-            </Link>
-            <Link className="button small" href="/preventivo">
-              Richiedi preventivo <ArrowRight size={15} />
+            {accountsReady && (
+              <Link href="/accedi" className="login-link">
+                Area autori
+              </Link>
+            )}
+            <Link className="button small header-cta" href="/preventivo">
+              Calcola il preventivo <ArrowRight size={15} aria-hidden />
             </Link>
             <button
               ref={menuButton}
@@ -72,41 +82,51 @@ export function Header({ analysisReady = false }: { analysisReady?: boolean }) {
         {open && (
           <nav id="mobile-nav" className="mobile-nav" aria-label="Menu mobile">
             {nav.map(([n, h]) => (
-              <Link key={h} href={h} onClick={() => setOpen(false)}>
+              <Link key={h} href={h} aria-current={current(h)} onClick={() => setOpen(false)}>
                 {n}
                 <ArrowRight size={18} />
               </Link>
             ))}
-            {analysisReady ? <Link href="/analisi-manoscritto" onClick={() => setOpen(false)}>
-              Analisi del testo →
-            </Link> : null}
             <Link href="/preventivo" className="button" onClick={() => setOpen(false)}>
-              Richiedi preventivo <ArrowRight size={18} />
+              Calcola il preventivo <ArrowRight size={18} aria-hidden />
             </Link>
-            <Link href="/accedi" onClick={() => setOpen(false)}>
-              Area autori
+            <Link href="/analisi-manoscritto" className="button secondary" onClick={() => setOpen(false)}>
+              Analizza il tuo testo
             </Link>
+            <div className="mobile-nav__secondary">
+              {secondary.map(([n, h]) => (
+                <Link key={h} href={h} onClick={() => setOpen(false)}>
+                  {n}
+                </Link>
+              ))}
+              {accountsReady && (
+                <Link href="/accedi" onClick={() => setOpen(false)}>
+                  Area autori
+                </Link>
+              )}
+            </div>
           </nav>
         )}
       </header>
     </>
   );
 }
-export function Footer() {
+export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
   const cols = [
     ["Servizi", ...services.map((s) => [s.title, "/servizi/" + s.slug])],
     ["Percorsi", ...paths.map((p) => [p.title, "/percorsi/" + p.slug])],
     [
       "Azienda",
       ["Chi siamo", "/chi-siamo"],
+      ["Consulenze", "/contatti?motivo=consulenza"],
       ["Per agenzie", "/per-agenzie"],
       ["Contatti", "/contatti"],
     ],
     [
       "Risorse",
-      ["Come funziona", "/come-funziona"],
+      ["Il nostro metodo", "/come-funziona"],
       ["Guide editoriali", "/blog"],
-      ["Analisi manoscritto", "/analisi-manoscritto"],
+      ["Analisi gratuita del testo", "/analisi-manoscritto"],
     ],
     ["Legale", ["Privacy", "/privacy"], ["Termini", "/termini"], ["Cookie", "/cookie"]],
   ];
@@ -121,9 +141,15 @@ export function Footer() {
               Costi chiari. Scelte condivise. La tua voce, sempre.
             </p>
           </div>
-          <Link href="/accedi" className="text-link">
-            Accedi all’area autori <ArrowRight size={18} />
-          </Link>
+          {accountsReady ? (
+            <Link href="/accedi" className="text-link">
+              Accedi all’area autori <ArrowRight size={18} />
+            </Link>
+          ) : (
+            <Link href="/preventivo" className="text-link">
+              Calcola il tuo preventivo <ArrowRight size={18} />
+            </Link>
+          )}
         </div>
         <div className="footer-columns">
           {cols.map((c) => (
@@ -141,6 +167,11 @@ export function Footer() {
           <span>© {new Date().getFullYear()} Proemios</span>
           <span>Una storia alla volta.</span>
           <span>Un servizio di Smart Content S.r.l.s.</span>
+          {accountsReady ? (
+            <span className="footer-riservato">
+              <Link href="/accesso-team">Accesso team</Link> · <Link href="/accesso-partner">Accesso partner</Link>
+            </span>
+          ) : null}
           <Link href="/preventivo">
             Iniziamo dal tuo progetto <ArrowRight size={16} />
           </Link>

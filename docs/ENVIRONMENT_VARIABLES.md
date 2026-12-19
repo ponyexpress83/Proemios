@@ -10,13 +10,15 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 |---|---|---|
 | `DATABASE_URL` | Postgres | database diverso tra beta e produzione; stringa con pooler |
 | `BETTER_AUTH_SECRET` | firma delle sessioni | casuale, almeno 32 caratteri, diverso per ambiente |
-| `APP_URL` | origine dei link nelle email | HTTPS; in produzione `https://proemios.it` |
-| `NEXT_PUBLIC_SITE_URL` | dominio canonico | sempre `https://proemios.it` |
+| `APP_URL` | origine dei link nelle email | HTTPS; in produzione `https://proemios.io` |
+| `NEXT_PUBLIC_SITE_URL` | dominio canonico | sempre `https://proemios.io`; un valore con un altro dominio viene ignorato |
 | `PROEMIOS_OWNER_EMAIL` | primo proprietario | la tua email verificata |
 | `STRIPE_SECRET_KEY` | pagamenti | `sk_test_` in beta, `sk_live_` solo in produzione |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | pagamenti | `pk_test_` / `pk_live_` |
 | `STRIPE_WEBHOOK_SECRET` | firma del webhook | uno per endpoint |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_INTERNAL` | email | dominio di invio verificato |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_INTERNAL` | email | dominio di invio verificato; `EMAIL_INTERNAL` riceve le notifiche generali (pagamenti, fatture, recesso) e fa da riserva per le altre aree |
+| `EMAIL_SALES` | email | notifiche commerciali: richieste di preventivo, contatti, agenzie, proposte accettate o da definire; se assente vale `EMAIL_INTERNAL` |
+| `EMAIL_OPERATIONS` | email | richieste di assistenza dalla pagina contatti (`/contatti?motivo=assistenza`, collegata da `/aiuto`); se assente vale `EMAIL_INTERNAL`. Gli eventi dentro la piattaforma (revisioni, messaggi, consegne) vanno alle persone assegnate al progetto, non a questa casella |
 | `BLOB_READ_WRITE_TOKEN` | file privati | store Blob privato |
 | `CRON_SECRET` | lavori pianificati | casuale; lo usa anche il pianificatore esterno |
 
@@ -52,6 +54,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `PROEMIOS_PRODUCTION_READY` | 0 | 1 apre l'indicizzazione: solo a checklist completata |
 | `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | vuoto | GA4 dopo il consenso; prima va aggiornata la pagina cookie |
 | `NEXT_PUBLIC_CALENDAR_URL` | vuoto | link per prenotare una chiamata |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | vuoto | sostituisce il numero WhatsApp Business confermato in `config/brand.ts` (solo cifre con prefisso); `off` spegne il pulsante. Il clic non crea contatti |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | vuoto | Google Docs |
 | `BREVO_API_KEY`, `BREVO_LIST_ID`, `BREVO_WEBHOOK_SECRET` | vuoto | campagne |
 

@@ -16,7 +16,7 @@ import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   if (indicizzazioneBloccata()) return [];
-  const now = new Date("2026-10-06");
+  // Nessuna data inventata: lastModified compare solo dove è nota (data di pubblicazione degli articoli).
 
   const statiche: {
     path: string;
@@ -43,7 +43,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const voci: MetadataRoute.Sitemap = statiche.map((s) => ({
     url: assoluto(s.path),
-    lastModified: now,
     changeFrequency: s.frequenza,
     priority: s.priorita,
   }));
@@ -51,7 +50,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   for (const slug of new Set([...SERVICE_SLUGS, ...editorialServices.map((s) => s.slug)])) {
     voci.push({
       url: assoluto(`/servizi/${slug}`),
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.8,
     });
@@ -61,7 +59,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   for (const articolo of tuttiGliArticoli().filter((a) => a.pubblicato)) {
     voci.push({
       url: assoluto(`/blog/${articolo.slug}`),
-      lastModified: articolo.dataPubblicazione ? new Date(articolo.dataPubblicazione) : now,
+      ...(articolo.dataPubblicazione ? { lastModified: new Date(articolo.dataPubblicazione) } : {}),
       changeFrequency: "monthly",
       priority: 0.6,
     });
@@ -74,9 +72,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ])
     voci.push({
       url: assoluto(path),
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.7,
     });
-  return voci;
+  // Una sola voce per indirizzo (gli articoli possono comparire in due elenchi).
+  const visti = new Set<string>();
+  return voci.filter((v) => (visti.has(v.url) ? false : (visti.add(v.url), true)));
 }
