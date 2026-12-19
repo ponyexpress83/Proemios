@@ -25,8 +25,8 @@ Legenda degli esiti: **PASS** provato davvero · **FAIL** provato e non funziona
 | Ricarica e Indietro/Avanti del browser nel preventivatore | PASS (dopo correzione) | prova Playwright in locale; nessun dato personale salvato nel browser |
 | Servizio singolo non forzato nei pacchetti | PASS con nota | «Solo un servizio» dà una sola proposta; nel «Percorso completo» con un solo servizio compare l'avviso con il passaggio al servizio singolo. Il motore dei pacchetti non è stato cambiato |
 | Dettatura facoltativa, senza messaggi tecnici | PASS | pulsante solo se il browser la supporta; chiusura dopo 12 s di silenzio |
-| Calamo: 29/30/100/1.000/8.000/9.500 parole, TXT, DOCX, file non valido | PASS | nessuna parola del testo nelle richieste di rete né nella memoria del browser |
-| Calamo: modulo del report manda solo numeri e contatti | PASS | corpo della richiesta controllato |
+| Kalamos: 29/30/100/1.000/8.000/9.500 parole, TXT, DOCX, file non valido | PASS | nessuna parola del testo nelle richieste di rete né nella memoria del browser |
+| Kalamos: modulo del report manda solo numeri e contatti | PASS | corpo della richiesta controllato |
 | Salvataggio di una richiesta (preventivo, contatto, report) sull'anteprima | BLOCKED | l'anteprima non ha database: risponde 503 con messaggio chiaro, nessun falso «inviato» |
 | Notifica della richiesta a Edgar | BLOCKED | Resend: dominio `proemios.io` non verificato; chiave e `EMAIL_*` non impostate su Vercel |
 | HubSpot (contatto, trattativa, proprietario, UTM, consensi, doppioni) | BLOCKED | il connettore disponibile è collegato a un altro portale; nessun test scritto lì. Verificato solo con il simulatore |
@@ -142,7 +142,7 @@ File `tests/consent.integration.test.ts` (14 casi che coprono i 20 punti) e `tes
 | 6 | WhatsApp promozionale bloccato anche a mano | superato |
 | 7 | Revoca prima di un invio programmato | superato |
 | 8 | Invio annullato | superato |
-| 9 | Statistiche Calamo senza registrazione | superato |
+| 9 | Statistiche Kalamos senza registrazione | superato |
 | 10 | Il testo non lascia il browser (nessuna chiamata di rete) | superato |
 | 11 | Report personalizzato: richiesta esplicita | superato (verifica dello schema; il flusso completo con AI ha i suoi test) |
 | 12 | Lead salvato senza doppioni, eventi per HubSpot | superato |

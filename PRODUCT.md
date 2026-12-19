@@ -23,7 +23,7 @@ Next.js 15 (App Router, React 19, TypeScript), CSS globale a strati (`app/*.css`
 
 ## Product Purpose
 
-Portare un autore da «ho un testo» o «ho un'idea» a un libro pubblicato, con persone competenti e un percorso chiaro. Le due azioni che aprono il rapporto sono «Calcola il tuo preventivo» e «Analizza il tuo testo» (Calamo, analisi statistica gratuita nel browser).
+Portare un autore da «ho un testo» o «ho un'idea» a un libro pubblicato, con persone competenti e un percorso chiaro. Le due azioni che aprono il rapporto sono «Calcola il tuo preventivo» e «Analizza il tuo testo» (Kalamos, analisi statistica gratuita nel browser).
 
 ## Positioning
 
@@ -37,7 +37,7 @@ Sito pubblico (persuadere e orientare), preventivatore e checkout (completare un
 
 - Nessun prezzo pubblico nella homepage; i prezzi li calcola solo il server nel preventivatore. Listino, acconto e percentuali non si toccano senza autorizzazione.
 - Il pagamento vale solo dal webhook Stripe firmato; il contratto precede il pagamento.
-- Calamo misura il testo nel browser: non è una valutazione editoriale né una verifica dell'uso di AI.
+- Kalamos misura il testo nel browser: non è una valutazione editoriale né una verifica dell'uso di AI.
 - Le consulenze non mostrano importi finché il catalogo non è approvato.
 - WhatsApp solo con il numero confermato.
 - Niente recensioni, testimonianze, clienti, pubblicazioni, premi o dati aziendali inventati.

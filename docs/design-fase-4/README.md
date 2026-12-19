@@ -18,8 +18,8 @@ Le pagine `/varianti/*` hanno `noindex` e rispondono 404 quando `VERCEL_ENV=prod
 ## Cosa cambia rispetto alla homepage attuale
 
 - **Apertura scura in tutte e tre**, con il libro **fotografato** (volume rilegato in tela corallo, `public/images/editorial-hero.webp`) al posto del libro disegnato in CSS. Il volume esce dal pannello; le sei fasi, la pausa e il clic sul libro che apre il preventivo restano quelli di oggi.
-- **Sezioni alternate** scure, chiare e colorate, mai un solo fondo: carta con grana per correzione e servizi, tre fasce di colore per i percorsi, prugna per Calamo, notte (A), petrolio (B) o corallo (C) per il preventivo, petrolio o verde bosco per il metodo, chiaro con foto per le consulenze, carta e inchiostro per le domande, notte o prugna per la chiusura.
-- **Impaginazione editoriale asimmetrica**: titolo e foto da una parte, contenuto dall'altra; la tabella di Calamo si sovrappone alla foto del pennino; la foto dei caratteri resta ferma mentre scorre il catalogo; numero di sezione come un folio (romano in B).
+- **Sezioni alternate** scure, chiare e colorate, mai un solo fondo: carta con grana per correzione e servizi, tre fasce di colore per i percorsi, prugna per Kalamos, notte (A), petrolio (B) o corallo (C) per il preventivo, petrolio o verde bosco per il metodo, chiaro con foto per le consulenze, carta e inchiostro per le domande, notte o prugna per la chiusura.
+- **Impaginazione editoriale asimmetrica**: titolo e foto da una parte, contenuto dall'altra; la tabella di Kalamos si sovrappone alla foto del pennino; la foto dei caratteri resta ferma mentre scorre il catalogo; numero di sezione come un folio (romano in B).
 - **Fotografie vere** al posto delle forme: bozza corretta a mano da Balzac, pennino, caratteri mobili, schermata reale dell'area autore.
 
 ## Immagini

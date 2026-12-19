@@ -136,14 +136,14 @@ function Paths() {
   );
 }
 
-function Calamo({ v }: { v?: Variante }) {
+function Kalamos({ v }: { v?: Variante }) {
   const rows = calamoRows();
   return (
     <section className="hp-section hp-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
       <div className="hp-wrap hp-calamo__grid">
         <div className="hp-calamo__copy">
           <h2 id="hp-calamo-title" className="hp-title hp-title--light">Il tuo manoscritto è pronto per il prossimo passo?</h2>
-          <p><strong className="hp-calamo__name">Calamo</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
+          <p><strong className="hp-calamo__name">Kalamos</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
           <ol className="hp-steps">
             <li><span><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</span></li>
             <li><span><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</span></li>
@@ -155,7 +155,7 @@ function Calamo({ v }: { v?: Variante }) {
         {v && <Foto id="penna" className="hp-v-foto--calamo" sizes="(max-width: 900px) 100vw, 40vw" />}
         {rows.length > 0 && (
           <figure className="hp-specimen">
-            <figcaption>Le misure del paragrafo qui sopra, calcolate da Calamo</figcaption>
+            <figcaption>Le misure del paragrafo qui sopra, calcolate da Kalamos</figcaption>
             <dl>
               {rows.map(([k, v]) => (
                 <div key={k}>
@@ -331,7 +331,7 @@ export function HomePage({ variante }: { variante?: Variante } = {}) {
       <Hero v={v} />
       <Pencils v={v} />
       <Paths />
-      <Calamo v={v} />
+      <Kalamos v={v} />
       <Services v={v} />
       <QuoteSection />
       <Method v={v} />

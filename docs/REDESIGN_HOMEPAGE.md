@@ -11,7 +11,7 @@ Immagini: `editor-desk.webp` ed `editorial-hero.webp` sono nel repository dal 05
 | Sezione «Prezzi di partenza» con tariffe calcolate in pagina | Sezione «Ogni libro è diverso. Anche il suo preventivo.»: fattori del prezzo, pulsante «Scopri quanto costa il tuo progetto» → `/preventivo`, assistente «Descrivilo a parole». Nessun importo nell'HTML |
 | Header «Preventivo» | Header «Calcola il preventivo» → `/preventivo` (anche nel menu mobile) |
 | Hero: «Calcola il preventivo» + «Parla con un editor» | Hero: «Calcola il tuo preventivo» → `/preventivo` · «Analizza il tuo testo» → `/analisi-manoscritto` |
-| Analisi gratuita poco visibile | Sezione Calamo «Il tuo manoscritto è pronto per il prossimo passo?» |
+| Analisi gratuita poco visibile | Sezione Kalamos «Il tuo manoscritto è pronto per il prossimo passo?» |
 | Nessuna consulenza | Sezione «Un professionista al tuo fianco.» con colloquio conoscitivo gratuito, consulenza editoriale, sessione sul manoscritto |
 | Oggetti inclinati, rotazioni, gradienti sui titoli | Composizione piatta e allineata, colori pieni, nessuna rotazione decorativa |
 
@@ -23,7 +23,7 @@ I prezzi nel database, nel motore (`lib/pricing.ts`) e nel listino (`config/pric
 2. **Percorsi**: libro finito, materiali da trasformare, singolo servizio → preventivatore con lo stato già scelto.
 3. **Dimostrazione**: lo stesso paragrafo con correzione di bozze (solo errori oggettivi: accenti, concordanze, refusi) e con editing (anche lo stile). Legenda «barrato = tolto · sottolineato = aggiunto»; per i lettori di schermo le modifiche sono annunciate come «tolto/aggiunto». Nota «Testo dimostrativo».
 4. **Servizi**: indice numerato dai contenuti esistenti.
-5. **Calamo** (`#analisi-gratuita`): analisi gratuita nel browser, poi report via email solo se lo chiede l'autore.
+5. **Kalamos** (`#analisi-gratuita`): analisi gratuita nel browser, poi report via email solo se lo chiede l'autore.
 6. **Preventivo senza prezzi** (`.hp-quote`).
 7. **Metodo e fiducia**: foto, fasi di lavoro, garanzie già presenti nel contratto.
 8. **Portfolio**: non incluso. Non esiste materiale autentico approvato; non si inventano copertine, clienti o recensioni.
@@ -34,7 +34,7 @@ I prezzi nel database, nel motore (`lib/pricing.ts`) e nel listino (`config/pric
 
 Carta `#f8f5ef`, inchiostro `#202331`, corallo `#f16650` (testo su chiaro `#b23e2a` per il contrasto), bordeaux `#692f40`, salvia `#b9c9ba`, sabbia `#e5d6c1`, bianco. Titoli serif, testo sans, scala tipografica, spaziature `--ds-s1…s9`, larghezza 1240px, raggi 6/14px. Le variabili storiche del sito pubblico sono rimappate sui token, quindi anche le altre pagine pubbliche prendono la nuova palette. Le rotazioni decorative ereditate sono neutralizzate; resta solo il libro 3D funzionale (`.book-volume`). `app/home.css` contiene solo classi `.hp` e nessuna `rotate`, `skew` o `clip-path` (verificato da test).
 
-## Calamo (analisi gratuita)
+## Kalamos (analisi gratuita)
 
 - Le statistiche si calcolano nel browser; il testo non lascia il dispositivo.
 - «Ricevi il report via email» chiede nome ed email solo in quel momento e invia al server **soltanto i numeri** (`statistiche` con schema `strict`: un campo `testo` viene rifiutato con 422).
@@ -62,7 +62,7 @@ Numero confermato dal titolare il 15/12/2026 (+39 320 536 1486), salvato in `con
 | D hero «Analizza il tuo testo» | idem | superato |
 | E secondario → `/analisi-manoscritto` | idem | superato |
 | F «Parla con un editor» non è il secondario dell'hero | idem | superato |
-| G sezione Calamo | idem | superato |
+| G sezione Kalamos | idem | superato |
 | H percorso consulenza fino al modulo | idem + browser locale | superato |
 | I preventivatore salva con i prezzi del motore | `tests/home-leads.integration.test.ts` | superato |
 | J richiesta salvata con evento `lead.created` | idem (HubSpot simulato: l'evento è quello che la sincronizzazione legge) | superato in test; HubSpot reale non verificato |

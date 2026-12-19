@@ -38,7 +38,7 @@ const checks = [
   ["C · hero «Calcola il tuo preventivo»", /href="\/preventivo"[^>]*>Calcola il tuo preventivo/.test(hero)],
   ["D/E · hero «Analizza il tuo testo» → /analisi-manoscritto", /href="\/analisi-manoscritto"[^>]*>Analizza il tuo testo/.test(hero)],
   ["F · niente «Parla con un editor»", !home.html.includes("Parla con un editor")],
-  ["G · sezione Calamo", home.html.includes('id="analisi-gratuita"')],
+  ["G · sezione Kalamos", home.html.includes('id="analisi-gratuita"')],
   ["H · sezione consulenze", home.html.includes('id="consulenze"') && home.html.includes("motivo=consulenza")],
   ["H · pagina di richiesta consulenza", consult.status === 200 && consult.html.includes("Che incontro ti serve?")],
   ["canonical su proemios.io", /<link rel="canonical" href="https:\/\/proemios\.io"/.test(home.html)],

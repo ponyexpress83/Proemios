@@ -69,7 +69,7 @@ La pagina dichiara che sono misure statistiche, che non sono una valutazione edi
 
 L'analisi automatica con Claude resta separata, facoltativa e spenta finché non è configurata (`ANALYSIS_ENABLED`, `ANALYSIS_POLICY_APPROVED` e le altre condizioni in `ENVIRONMENT_VARIABLES.md`).
 
-**Calamo AI (repository `Kalamos-AI`).** Contiene la candidatura PLAI e un prototipo senza inferenza reale: nessun motore riusabile. Riusabile è l'idea del doppio livello (statistiche locali subito, lettura editoriale dopo), che è ciò che questa pagina realizza.
+**Kalamos AI (repository `Kalamos-AI`).** Contiene la candidatura PLAI e un prototipo senza inferenza reale: nessun motore riusabile. Riusabile è l'idea del doppio livello (statistiche locali subito, lettura editoriale dopo), che è ciò che questa pagina realizza.
 
 ## Predisposto per dopo, non realizzato
 

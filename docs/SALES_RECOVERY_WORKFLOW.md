@@ -9,7 +9,7 @@
 | Preventivatore | no (stima prima dei dati) | richiesta, preventivo, scelte di contatto, budget e tempi facoltativi | Edgar (`EMAIL_SALES`), CRM, HubSpot |
 | Contatti | no | richiesta, scelte | Edgar; «assistenza» ad Alberto (`EMAIL_OPERATIONS`) |
 | Agenzie (B2B) | no | richiesta dell'agenzia | Edgar |
-| Statistiche gratuite (Calamo) | no | **nulla**: tutto nel browser | — |
+| Statistiche gratuite (Kalamos) | no | **nulla**: tutto nel browser | — |
 | Analisi con AI e report | sì (account) | estratto, report | area autore |
 | Lista d'attesa strumenti AI | no | email e piano | team |
 | WhatsApp Business, landing, guide, download | **non presenti nel codice** | — | da progettare con gli stessi moduli e lo stesso registro |

@@ -4,8 +4,8 @@
  * stessi percorsi della homepage pubblica (testi in ./home-copy): cambia la
  * rappresentazione.
  *
- * - Apertura: tre oggetti fotografici (bozze corrette a mano, libro
- *   impaginato, volume finito) che si accendono con le sei fasi.
+ * - Apertura: un solo oggetto fotografico, il libro impaginato aperto, perché
+ *   lo sguardo resti sui pulsanti.
  * - Segni dell'editor (sottolineatura, parentesi, richiamo) come firma,
  *   usati in pochi punti e tracciati quando entrano in vista.
  * - Correzione o editing su un foglio vero, con le correzioni sopra la riga.
@@ -25,7 +25,6 @@ import { HOME_FAQ } from "@/lib/home-faq";
 import { defaultConsultationCatalog, consultationPriceLabel } from "@/lib/consultations";
 import { AssistantLauncher } from "./assistant-launcher";
 import { RossoBlu } from "./rosso-blu";
-import { HeroStudio } from "./hero-studio";
 import { AnteprimaPreventivo, AreaAutoreDemo } from "./arte-client";
 import { FOTO } from "./varianti-foto";
 import { DEMO_TEXT, HERO, PENCILS_LEAD, PATHS, FAMIGLIA, SERVICE_BLURB, QUOTE_FACTORS, TRUST, calamoRows } from "./home-copy";
@@ -72,7 +71,17 @@ function Hero() {
           </ul>
         </div>
         <div className="ar-hero__art">
-          <HeroStudio scena />
+          <figure className="ar-hero__libro">
+            <Image
+              src="/images/fase5/pagina-impaginata.webp"
+              alt="Un libro aperto con le pagine composte su due colonne"
+              width={925}
+              height={650}
+              sizes="(max-width: 1024px) 90vw, 46vw"
+              priority
+            />
+            <figcaption>Foto di Dr. Marcus Gossler · CC BY-SA 3.0, Wikimedia Commons (scontornata)</figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -139,7 +148,7 @@ function Paths() {
   );
 }
 
-function Calamo() {
+function Kalamos() {
   const rows = calamoRows();
   return (
     <section className="ar-sez ar-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
@@ -147,7 +156,7 @@ function Calamo() {
         <div className="ar-calamo__copy">
           <p className="ar-num">03</p>
           <h2 id="hp-calamo-title" className="ar-title">Il tuo manoscritto è pronto per il prossimo passo?</h2>
-          <p><strong className="ar-calamo__nome">Calamo</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
+          <p><strong className="ar-calamo__nome">Kalamos</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
           <ol className="ar-passi">
             <li><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</li>
             <li><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</li>
@@ -159,7 +168,7 @@ function Calamo() {
         {rows.length > 0 && (
           <figure className="ar-strumento">
             <div className="ar-strumento__barra" aria-hidden="true">
-              <span>Calamo</span>
+              <span>Kalamos</span>
               <span>analisi nel browser</span>
             </div>
             <div className="ar-strumento__corpo">
@@ -173,7 +182,7 @@ function Calamo() {
                 ))}
               </dl>
             </div>
-            <figcaption>Le misure del paragrafo dimostrativo, calcolate da Calamo con lo stesso motore dello strumento.</figcaption>
+            <figcaption>Le misure del paragrafo dimostrativo, calcolate da Kalamos con lo stesso motore dello strumento.</figcaption>
           </figure>
         )}
       </div>
@@ -192,10 +201,10 @@ function Services() {
         </header>
         <div className="ar-rivista">
           <figure className="ar-rivista__copertina">
-            <Image src="/images/fase5/pagina-impaginata.webp" alt="Un libro aperto con le pagine composte su due colonne e il taglio rosso" width={925} height={650} sizes="(max-width: 760px) 100vw, 40vw" />
+            <Image src="/images/editorial-hero.webp" alt="Un volume rilegato corallo accanto a una pila di fogli scritti a mano" width={1000} height={1000} sizes="(max-width: 760px) 100vw, 40vw" />
             <figcaption>
               <span>Dal testo al libro</span>
-              <small>Foto di Dr. Marcus Gossler · CC BY-SA 3.0, Wikimedia Commons (scontornata)</small>
+              <small>Immagine illustrativa dell’archivio del progetto, non un libro pubblicato</small>
             </figcaption>
           </figure>
           <ul className="ar-rivista__voci">
@@ -361,7 +370,7 @@ export function ArteHomePage() {
       <Hero />
       <Pencils />
       <Paths />
-      <Calamo />
+      <Kalamos />
       <Services />
       <QuoteSection />
       <Method />

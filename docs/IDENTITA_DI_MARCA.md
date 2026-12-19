@@ -38,7 +38,7 @@ Nessuno usa libri aperti, piume, penne o scintille.
 ## Regole
 
 - Niente sovratitoli in maiuscolo, corsivi colorati, numerazioni decorative, gradienti, foto di repertorio o libri inventati.
-- Il testo dimostrativo della homepage è dichiarato come tale; le misure di Calamo sono calcolate davvero da `lib/local-stats.ts`.
+- Il testo dimostrativo della homepage è dichiarato come tale; le misure di Kalamos sono calcolate davvero da `lib/local-stats.ts`.
 - Un solo movimento d'autore (comparsa del monogramma all'apertura), disattivato con «riduci movimento».
 - Pressione dei pulsanti `scale(0.98)`, hover solo su dispositivi con puntatore.
 
@@ -87,7 +87,7 @@ Tavola: `docs/design-fase-3/00-tavolozza.png`.
 
 ### Dove vive ciascun colore
 
-- **Homepage**: apertura avorio con il manoscritto che diventa libro (copertina corallo con il monogramma, blocco di pagine); Calamo su prugna; catalogo con il punto di famiglia; preventivo su corallo con testo blu notte; metodo su pesca tenue; consulenze su lilla tenue; chiusura blu notte. Sezioni vicine non hanno mai lo stesso fondo.
+- **Homepage**: apertura avorio con il manoscritto che diventa libro (copertina corallo con il monogramma, blocco di pagine); Kalamos su prugna; catalogo con il punto di famiglia; preventivo su corallo con testo blu notte; metodo su pesca tenue; consulenze su lilla tenue; chiusura blu notte. Sezioni vicine non hanno mai lo stesso fondo.
 - **Famiglie di servizi**: testo (correzione di bozze, editing, ghostwriting) = lilla · forma (impaginazione, copertina) = pesca · uscita (pubblicazione, promozione) = salvia. Valgono nel catalogo della homepage e nella pagina Servizi.
 - **Aree della piattaforma** (`data-area` in `components/platform/workspace.tsx`): direzione corallo, commerciale pesca, operativa salvia, editoriale lilla, affiliati prugna rosata. Il colore segna solo la voce attiva, il filetto della testata e il bordo delle schede. Le tabelle e i dati non cambiano: le dashboard restano strumenti di lavoro.
 - **Stati**: salvia per pronto, pagato e approvato; pesca per in attesa e stima; lilla per informativo; corallo scuro su rosa per scaduto o da guardare.

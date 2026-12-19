@@ -59,7 +59,7 @@ export const TRUST = [
   { title: "Un referente", text: "Editor, grafici e specialisti di pubblicazione, coordinati da una persona." },
 ] as const;
 
-/** Le misure del paragrafo dimostrativo, calcolate con lo stesso motore di Calamo. */
+/** Le misure del paragrafo dimostrativo, calcolate con lo stesso motore di Kalamos. */
 export function calamoRows(): [string, string][] {
   const result = localStats(DEMO_TEXT);
   const s = result.ok ? result.stats : null;

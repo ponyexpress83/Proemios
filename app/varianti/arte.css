@@ -10,8 +10,6 @@
    luce e tratto.
    ───────────────────────────────────────────────────────────────────────── */
 
-@property --lx { syntax: "<percentage>"; inherits: true; initial-value: 30%; }
-@property --ly { syntax: "<percentage>"; inherits: true; initial-value: 34%; }
 
 .hp-arte {
   --a-notte: #131936;
@@ -154,6 +152,17 @@ body:has(.hp-arte) .proemios-public .footer {
   background: rgb(248 245 239 / 0.06);
   color: var(--a-carta);
 }
+/* Pulsanti grandi: sono il punto d'arrivo di ogni sezione. */
+.hp-arte .hp-btn {
+  min-height: 62px;
+  padding: 0 34px;
+  font-size: 1.12rem;
+}
+.hp-arte :is(.ar-hero__actions, .ar-final__actions) .hp-btn {
+  min-height: 68px;
+  padding: 0 36px;
+  font-size: 1.2rem;
+}
 .hp-arte .hp-btn--primary {
   box-shadow: 0 14px 30px -16px rgb(241 102 80 / 0.7);
 }
@@ -187,8 +196,7 @@ body:has(.hp-arte) .proemios-public .footer {
   overflow: visible;
   pointer-events: none;
 }
-.hp-arte :is(.ar-sotto, .ar-parentesi) path,
-.hp-arte .hp-segno {
+.hp-arte :is(.ar-sotto, .ar-parentesi) path {
   fill: none;
   stroke: var(--a-corallo);
   stroke-linecap: round;
@@ -254,8 +262,8 @@ body:has(.hp-arte) .proemios-public .footer {
 .hp-arte .ar-hero__grid {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: clamp(28px, 5vw, 80px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 64px);
   align-items: center;
 }
 .hp-arte .ar-hero__lead {
@@ -288,206 +296,31 @@ body:has(.hp-arte) .proemios-public .footer {
   color: var(--a-salvia);
 }
 
-/* Il pannello «Un libro prende forma» diventa un tavolo, non una scheda. */
-.hp-arte .hp-studio {
-  min-height: 0;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  overflow: visible;
-  gap: 14px;
-  color: var(--a-nebbia);
-}
-.hp-arte .hp-studio::before {
-  content: none;
-}
-.hp-arte .hp-studio__head {
+/* Un solo oggetto: il libro impaginato, sotto una luce calda. Lo sguardo resta sui pulsanti. */
+.hp-arte .ar-hero__libro {
   position: relative;
-  z-index: 2;
+  margin: 0;
 }
-.hp-arte .hp-studio__head > span {
-  color: rgb(248 245 239 / 0.7);
-  letter-spacing: 0.18em;
-}
-.hp-arte .hp-studio__body {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-}
-.hp-arte .hp-studio__book {
-  order: -1;
-  padding: 0;
-  gap: 0;
-}
-@media (hover: hover) and (pointer: fine) {
-  .hp-arte .hp-studio__book:hover {
-    transform: none;
-  }
-}
-.hp-arte .hp-studio__slide {
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 18px;
-  row-gap: 4px;
-  align-items: baseline;
-  padding: 14px 0 0;
-  border-top: 1px solid var(--a-filetto-scuro);
-}
-.hp-arte .hp-studio__icon {
-  display: none;
-}
-.hp-arte .hp-studio__step {
-  grid-row: 1 / 3;
-  color: var(--a-corallo);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-.hp-arte .hp-studio__title {
-  font-size: clamp(1.4rem, 2vw, 1.85rem);
-  color: var(--a-carta);
-}
-.hp-arte .hp-studio__detail {
-  grid-column: 2;
-  max-width: 30rem;
-  color: var(--a-nebbia);
-}
-.hp-arte .hp-studio__output {
-  grid-column: 2;
-  color: var(--a-salvia);
-}
-.hp-arte .hp-studio__output svg {
-  color: var(--a-salvia);
-}
-.hp-arte .hp-studio__steps button {
-  border-radius: 0;
-}
-.hp-arte .hp-studio__steps button[aria-pressed="true"] {
-  background: rgb(248 245 239 / 0.05);
-}
-.hp-arte .hp-scena__crediti {
-  margin: 4px 0 0;
-  font-size: 0.7rem;
-  line-height: 1.45;
-  color: rgb(248 245 239 / 0.62);
-}
-
-/* La scena: tre oggetti fotografici sullo stesso tavolo. */
-.hp-arte .hp-scena {
-  --px: 0;
-  --py: 0;
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-}
-.hp-arte .hp-scena__luce {
+.hp-arte .ar-hero__libro::before {
+  content: "";
   position: absolute;
-  inset: -12% -8%;
-  background: radial-gradient(42% 46% at var(--lx) var(--ly), rgb(255 214 170 / 0.26), rgb(241 102 80 / 0.06) 46%, transparent 72%);
-  transition: --lx 1200ms var(--a-ease), --ly 1200ms var(--a-ease);
+  inset: -14% -10%;
+  background: radial-gradient(46% 50% at 50% 56%, rgb(255 214 170 / 0.22), rgb(241 102 80 / 0.06) 50%, transparent 74%);
   pointer-events: none;
 }
-.hp-arte .hp-scena[data-strato="pagine"] { --lx: 46%; --ly: 72%; }
-.hp-arte .hp-scena[data-strato="libro"] { --lx: 74%; --ly: 42%; }
-.hp-arte .hp-scena__strato {
-  --d: 10;
-  position: absolute;
-  display: block;
-  transform: translate3d(calc(var(--px) * var(--d) * -1px), calc(var(--py) * var(--d) * -1px), 0);
-  scale: 0.96;
-  filter: brightness(0.5) saturate(0.7);
-  transition:
-    transform 500ms var(--a-ease),
-    scale 1100ms var(--a-ease),
-    filter 1100ms var(--a-ease);
-}
-.hp-arte .hp-scena__strato img {
+.hp-arte .ar-hero__libro img {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 30px 34px rgb(0 0 0 / 0.5));
+  filter: drop-shadow(0 34px 38px rgb(0 0 0 / 0.5));
 }
-.hp-arte .hp-scena__strato--manoscritto {
-  --d: 10;
-  left: 3%;
-  top: 0;
-  width: 34%;
-  z-index: 1;
-}
-.hp-arte .hp-scena__strato--pagine {
-  --d: 18;
-  left: 16%;
-  bottom: 0;
-  width: 58%;
-  z-index: 2;
-}
-.hp-arte .hp-scena__strato--libro {
-  --d: 28;
-  right: 1%;
-  top: 6%;
-  width: 40%;
-  z-index: 3;
-}
-.hp-arte .hp-scena[data-strato="manoscritto"] .hp-scena__strato--manoscritto,
-.hp-arte .hp-scena[data-strato="pagine"] .hp-scena__strato--pagine,
-.hp-arte .hp-scena[data-strato="libro"] .hp-scena__strato--libro {
-  z-index: 4;
-  scale: 1.04;
-  filter: none;
-}
-.hp-arte .hp-scena__segni {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.hp-arte .hp-segno {
-  stroke-width: 3.2;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 900ms var(--a-ease) 350ms;
-}
-.hp-arte .hp-scena[data-fase="1"] :is(.hp-segno--cerchio, .hp-segno--richiamo),
-.hp-arte .hp-scena[data-fase="2"] .hp-segno {
-  stroke-dashoffset: 0;
-}
-.hp-arte .hp-scena[data-fase="1"] .hp-segno--richiamo {
-  transition-delay: 1100ms;
-}
-.hp-arte .hp-studio__cue {
-  position: absolute;
-  right: 2%;
-  bottom: 4%;
-  z-index: 6;
-  background: rgb(248 245 239 / 0.96);
-}
-@media (prefers-reduced-motion: reduce) {
-  .hp-arte .hp-scena__strato,
-  .hp-arte .hp-segno,
-  .hp-arte .hp-scena__luce {
-    transition: none;
-  }
-}
-/* Allo scorrimento il manoscritto arretra e il libro viene avanti. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .hp-arte .hp-scena__strato--manoscritto {
-      animation: ar-arretra linear both;
-      animation-timeline: view();
-      animation-range: exit 0% exit 100%;
-    }
-    .hp-arte .hp-scena__strato--libro {
-      animation: ar-avanza linear both;
-      animation-timeline: view();
-      animation-range: exit 0% exit 100%;
-    }
-  }
-}
-@keyframes ar-arretra {
-  to { translate: -6% -14%; opacity: 0.4; }
-}
-@keyframes ar-avanza {
-  to { translate: -10% -6%; }
+.hp-arte .ar-hero__libro figcaption {
+  position: relative;
+  margin-top: 10px;
+  text-align: right;
+  font-size: 0.7rem;
+  color: rgb(248 245 239 / 0.62);
 }
 
 /* ══ 01 Correggere non è editare: un foglio vero ════════════════════════ */
@@ -719,7 +552,7 @@ body:has(.hp-arte) .proemios-public .footer {
   outline-offset: 4px;
 }
 
-/* ══ 03 Calamo: un ambiente scuro, lo strumento in primo piano ══════════ */
+/* ══ 03 Kalamos: un ambiente scuro, lo strumento in primo piano ══════════ */
 .hp-arte .ar-calamo {
   --s-bg: var(--a-inchiostro);
   --s-ink: var(--a-carta);
@@ -1574,23 +1407,6 @@ body:has(.hp-arte) .proemios-public .footer {
   .hp-arte .ar-final__actions {
     display: grid;
     width: 100%;
-  }
-  .hp-arte .hp-studio__steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .hp-arte .hp-studio__slide {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hp-arte .hp-studio__step {
-    grid-row: auto;
-  }
-  .hp-arte :is(.hp-studio__detail, .hp-studio__output) {
-    grid-column: 1;
-  }
-  .hp-arte .hp-studio__cue {
-    position: static;
-    margin-top: 10px;
-    justify-self: start;
   }
   .hp-arte .hp-rb__sheet {
     grid-template-columns: minmax(0, 1fr);

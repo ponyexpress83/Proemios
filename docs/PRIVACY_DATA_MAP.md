@@ -23,7 +23,7 @@ Pubblicità (Google Ads, Meta Pixel/CAPI, OpenAI Ads): **non presenti nel codice
 1. **Preventivatore** (`/preventivo`): la stima si vede prima di lasciare dati; poi nome ed email (telefono facoltativo). Scelte facoltative: canale preferito (email · telefonata · WhatsApp, questi ultimi solo con un numero), promozioni via email, promozioni su WhatsApp (solo con un numero), budget e tempi. Salvati: `leads`, `quotes`, registro consensi. Email al cliente (con link alle preferenze) e a Edgar (area commerciale).
 2. **Contatti** (`/contatti`): stesse scelte; «assistenza» va ad Alberto (area operativa).
 3. **Agenzie**, **lista d'attesa**: nota informativa, nessuna casella obbligatoria, nessuna promozione.
-4. **Statistiche gratuite** (Calamo AI, `components/analisi/statistiche-locali.tsx`): il testo resta nel browser, nessuna registrazione, nessuna chiamata di rete (verificato in test).
+4. **Statistiche gratuite** (Kalamos AI, `components/analisi/statistiche-locali.tsx`): il testo resta nel browser, nessuna registrazione, nessuna chiamata di rete (verificato in test).
 5. **Analisi con AI**: richiede l'account; l'estratto va al fornitore AI solo per il report.
 6. **CRM interno → HubSpot**: dagli eventi `crm_events` (`lead.created`, `quote.accepted`, `payment.confirmed`, `project.handoff_ready`, `consent.changed`, `lead.feedback`). In HubSpot vanno nome, email, telefono, origine, UTM, dati commerciali del preventivo, stato dei permessi. **Mai** il manoscritto, l'estratto o il testo delle note.
 7. **Brevo** (predisposto, non attivo): solo contatti con consenso promozionale email, nome e origine.

@@ -8,7 +8,7 @@ Esiti dettagliati e prove in `LAUNCH_REPORT.md`. Regola: una voce si spunta solo
 
 - [x] Sito pubblico rifatto, senza listino nell'HTML, controllato da 360 a 1920 px (S)
 - [x] Preventivatore collaudato su 10 scenari; riepilogo, ricarica e Indietro corretti (S)
-- [x] Calamo locale collaudato; il testo non lascia il browser (S)
+- [x] Kalamos locale collaudato; il testo non lascia il browser (S)
 - [x] Consulenze e WhatsApp senza importi né falsi «inviato» (S)
 - [x] SEO tecnico e dati strutturati; indicizzazione ancora bloccata (S)
 - [ ] Token Vercel con accesso al team (T)

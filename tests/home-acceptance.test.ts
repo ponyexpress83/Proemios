@@ -66,7 +66,7 @@ describe("redesign della homepage", () => {
     expect(hero).not.toContain("Parla con un editor");
     expect(home).not.toContain("Parla con un editor");
   });
-  it("G · Calamo ha una sezione dedicata con la sua CTA", () => {
+  it("G · Kalamos ha una sezione dedicata con la sua CTA", () => {
     expect(home).toContain('id="analisi-gratuita"');
     expect(home).toContain("Il tuo manoscritto è pronto per il");
     const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("hp-quote"));
