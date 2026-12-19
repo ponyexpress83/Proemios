@@ -153,6 +153,7 @@ type ProjectDetail = {
   tasks: Task[];
   members: Array<{ id: string; name: string }>;
   approvals: Array<{ fileId: string; decision: string }>;
+  humanOnly?: boolean;
 };
 type QuoteDetail = {
   quote: Quote & { input: PricingInput; requestDetails?: QuoteRequestDetails | null };
@@ -1143,6 +1144,11 @@ function ProjectView({ id, user }: { id: string; user: Profile }) {
         <p>
           Il team: {detail.members.map((m) => m.name).join(", ") || "In attesa di assegnazione"}
         </p>
+        {detail.humanOnly ? (
+          <p className="platform-notice" role="note">
+            <strong>Solo lavorazione umana.</strong> Il cliente l’ha chiesta nel preventivo: niente strumenti di AI generativa su questo progetto, per tutte le persone assegnate.
+          </p>
+        ) : null}
         {allowed("file.deliver") ? (
           <form
             className="platform-inline"

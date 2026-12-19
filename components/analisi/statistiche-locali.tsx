@@ -39,7 +39,7 @@ export function StatisticheLocali() {
       <h2 id="stat-titolo" className="font-display text-inchiostro mt-2 text-2xl font-medium">Le statistiche del tuo estratto</h2>
       <p className="prosa text-stampa mt-2 text-sm">Incolla da {LOCAL_MIN_WORDS} a {MAX} parole, oppure scegli un file. Il calcolo avviene sul tuo dispositivo: il testo non viene inviato, non viene salvato e non lo legge nessuna intelligenza artificiale.</p>
       <div className="mt-5 space-y-4">
-        <Campo id="stat-testo" label="Il tuo estratto" hint={words ? `${numero(words)} parole` : "Un capitolo o qualche pagina bastano."}>{(p) => <AreaTesto {...p} tono="carta" rows={8} value={text} onChange={(e) => { setText(e.target.value); setMessage(""); }} />}</Campo>
+        <Campo id="stat-testo" label="Il tuo estratto" hint={words ? (words < LOCAL_MIN_WORDS ? `${numero(words)} parole: ne servono almeno ${LOCAL_MIN_WORDS}` : `${numero(words)} parole`) : `Almeno ${LOCAL_MIN_WORDS} parole: un capitolo o qualche pagina bastano.`}>{(p) => <AreaTesto {...p} tono="carta" rows={8} value={text} onChange={(e) => { setText(e.target.value); setMessage(""); }} />}</Campo>
         <Campo id="stat-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo. I PDF non si leggono qui: incolla il testo.">{(p) => <input {...p} type="file" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full text-sm" onChange={(e) => leggi(e.target.files?.[0])} />}</Campo>
         <Bottone variante="primario" onClick={() => calcola()} disabled={!text.trim()}>Calcola le statistiche</Bottone>
         {message && <p className="glossa text-stampa" role="status">{message}</p>}

@@ -167,6 +167,11 @@ export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
           <span>© {new Date().getFullYear()} Proemios</span>
           <span>Una storia alla volta.</span>
           <span>Un servizio di Smart Content S.r.l.s.</span>
+          {accountsReady ? (
+            <span className="footer-riservato">
+              <Link href="/accesso-team">Accesso team</Link> · <Link href="/accesso-partner">Accesso partner</Link>
+            </span>
+          ) : null}
           <Link href="/preventivo">
             Iniziamo dal tuo progetto <ArrowRight size={16} />
           </Link>

@@ -33,6 +33,7 @@ import { enqueueMail } from "./mail";
 import { appOrigin } from "./config";
 import { assertBalanceForFinalDelivery } from "./final-delivery";
 import { impaginaEmail, esc } from "@/lib/email";
+import { humanOnlyProject } from "./documents/ai-engine";
 
 const projectBody = z
   .object({
@@ -224,6 +225,8 @@ export async function projectDetail(request: Request, actor: Actor, id: string) 
       approvals: projectApprovals,
       tasks: projectTasks,
       members,
+      // La scelta del cliente nel preventivo segue il progetto fino a chi ci lavora.
+      humanOnly: await humanOnlyProject(access.project.quoteId),
     });
   }
   if (request.method !== "PATCH") throw notFound();
