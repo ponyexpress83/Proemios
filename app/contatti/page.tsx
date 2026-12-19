@@ -28,7 +28,7 @@ export default async function ContattiPage({
   searchParams: Promise<{ motivo?: string; quote?: string; tipo?: string }>;
 }) {
   const sp = await searchParams;
-  const motivo = sp.motivo === "editor" || sp.motivo === "assistenza" || sp.motivo === "consulenza" ? sp.motivo : undefined;
+  const motivo = sp.motivo === "editor" || sp.motivo === "assistenza" || sp.motivo === "consulenza" || sp.motivo === "promozione" ? sp.motivo : undefined;
   const quote =
     sp.quote && /^(demo-[a-z]+-\d+|[0-9a-f-]{36})$/.test(sp.quote) ? sp.quote : undefined;
   const tipo = CONSULTATION_KINDS.includes(sp.tipo as ConsultationKind) ? (sp.tipo as ConsultationKind) : undefined;

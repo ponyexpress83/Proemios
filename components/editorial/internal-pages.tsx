@@ -72,7 +72,7 @@ function Intro({
             <p className="intro">{description}</p>
             {cta && (
               <Link className="button" href={ctaHref}>
-                Calcola il tuo preventivo <ArrowRight size={18} />
+                {ctaHref.startsWith("/contatti") ? "Richiedi una proposta" : "Calcola il tuo preventivo"} <ArrowRight size={18} />
               </Link>
             )}
           </div>
@@ -94,8 +94,13 @@ function FAQ({ items }: { items: [string, string][] }) {
     </div>
   );
 }
+/** La promozione non ha un prezzo a listino: va a una richiesta commerciale dedicata. */
+export function serviceRequestHref(slug: string) {
+  return slug === "promozione" ? "/contatti?motivo=promozione" : "/preventivo?servizio=" + slug;
+}
 function ServicePage({ slug }: { slug: string }) {
   const s = services.find((x) => x.slug === slug)!;
+  const href = serviceRequestHref(slug);
   return (
     <Shell>
       <Intro
@@ -108,7 +113,7 @@ function ServicePage({ slug }: { slug: string }) {
         }
         description={s.description}
         crumb={"servizi/" + slug}
-        ctaHref={"/preventivo?servizio=" + slug}
+        ctaHref={href}
         aside={
           <>
             <h2 className="inner-aside__title">
@@ -149,7 +154,7 @@ function ServicePage({ slug }: { slug: string }) {
               <h3>Cosa ricevi</h3>
               <p>{s.result}</p>
             </div>
-            <Link href={"/preventivo?servizio=" + s.slug} className="button">
+            <Link href={href} className="button">
               Richiedi una proposta <ArrowRight size={18} />
             </Link>
           </div>
@@ -172,7 +177,7 @@ function ServicePage({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
-      <CTA />
+      <CTA href={href} />
     </Shell>
   );
 }
@@ -190,6 +195,7 @@ function PathPage({ slug }: { slug: string }) {
         }
         description={p.description}
         crumb={"percorsi/" + slug}
+        ctaHref={"/preventivo?percorso=" + p.slug}
         aside={
           <>
             <div className="big-icon">
@@ -265,7 +271,7 @@ function PathPage({ slug }: { slug: string }) {
         </div>
       </section>
       <Platform />
-      <CTA />
+      <CTA href={"/preventivo?percorso=" + p.slug} />
     </Shell>
   );
 }

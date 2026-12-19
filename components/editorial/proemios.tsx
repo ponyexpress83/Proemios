@@ -46,7 +46,8 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
   return <>{children}</>;
 }
-export function CTA() {
+/** Chiusura delle pagine interne: `href` porta con sé il servizio o il percorso della pagina. */
+export function CTA({ href = "/preventivo" }: { href?: string }) {
   return (
     <section className="quote-section">
       <div className="quote-inner container">
@@ -63,8 +64,8 @@ export function CTA() {
           </p>
         </div>
         <div className="quote-actions">
-          <Link href="/preventivo" className="button">
-            Calcola il preventivo <ArrowRight size={20} />
+          <Link href={href} className="button">
+            {href.startsWith("/contatti") ? "Richiedi una proposta" : "Calcola il preventivo"} <ArrowRight size={20} />
           </Link>
           <Link href="/contatti" className="text-link">
             Parla con noi <ArrowRight size={18} />

@@ -48,6 +48,7 @@ export function sourceKindOf(attribution: LeadAttribution | null): "campaign" | 
 import { protectMailHtml } from "./mail";
 import { formChoices, preferencesFooter, recordChoices } from "./consent";
 import { CONSULTATION_LABELS } from "@/lib/consultations";
+const PROMO_LABELS = { pubblicato: "libro già pubblicato", "in-uscita": "libro in uscita", "da-pubblicare": "libro ancora da pubblicare" } as const;
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /** Il venditore assegnato lo sa subito: notifica nello spazio e email con il link. */
@@ -271,7 +272,8 @@ export async function publicContact(request: Request, agency = false) {
   const preferred = !agency && contact.success ? contact.data.canalePreferito : undefined;
   const consulenza = !agency && contact.success && contact.data.motivo === "consulenza" ? (contact.data.consulenza ?? "conoscitivo") : null;
   const stats = !agency && contact.success && contact.data.motivo === "report-analisi" ? (contact.data.statistiche ?? null) : null;
-  const topic = consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : "";
+  const promozione = !agency && contact.success && contact.data.motivo === "promozione";
+  const topic = consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : promozione ? `Richiesta di promozione del libro (${PROMO_LABELS[contact.data.statoLibro ?? "pubblicato"]}).\n` : "";
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const suppliedKey = request.headers.get("idempotency-key");
   if (suppliedKey && !z.string().uuid().safeParse(suppliedKey).success) throw new PlatformError(400, "INVALID_KEY", "Richiesta non valida.");
@@ -301,11 +303,11 @@ export async function publicContact(request: Request, agency = false) {
         note: topic + message,
       })
       .returning();
-    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : consulenza ? "consulenza" : stats ? "analisi-gratuita" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
+    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : consulenza ? "consulenza" : promozione ? "promozione" : stats ? "analisi-gratuita" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
-    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
+    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
     await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,
@@ -314,7 +316,7 @@ export async function publicContact(request: Request, agency = false) {
         html: impaginaEmail(
           stats ? "Il report del tuo estratto" : "Richiesta ricevuta",
           stats
-            ? `<p>Ciao ${esc(name)}, ecco le statistiche calcolate nel tuo browser. Il testo non ci è stato inviato.</p>${statsTable(stats)}<p>Sono misure, non una valutazione editoriale. Se vuoi un parere professionale o una stima, rispondi a questa email oppure <a href="${esc(appOrigin())}/preventivo?parole=${stats.parole}">calcola il preventivo</a>.</p>${preferencesFooter(lead!.id)}`
+            ? `<p>Ciao ${esc(name)}, ecco le statistiche calcolate nel tuo browser. Il testo non ci è stato inviato.</p>${statsTable(stats)}<p>Sono misure, non una valutazione editoriale. Se vuoi un parere professionale o una stima, rispondi a questa email oppure <a href="${esc(appOrigin())}/preventivo">calcola il preventivo</a> indicando la lunghezza del libro completo.</p>${preferencesFooter(lead!.id)}`
             : `<p>Ciao ${esc(name)}, abbiamo registrato ${consulenza ? `la tua richiesta di ${esc(CONSULTATION_LABELS[consulenza].toLowerCase())}. Ti scriviamo per concordare giorno e modalità` : "il tuo messaggio. Il team ti risponderà appena possibile"}.</p>${preferencesFooter(lead!.id)}`,
         ),
       },

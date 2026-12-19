@@ -34,6 +34,7 @@ export function ModuloContatto({
   const [demoResponse, setDemoResponse] = useState(demoMode);
   const [scelte, setScelte] = useState<SceltaContatto>(sceltaIniziale);
   const [telefono, setTelefono] = useState("");
+  const [statoLibro, setStatoLibro] = useState<"pubblicato" | "in-uscita" | "da-pubblicare">("pubblicato");
 
   async function invia(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -53,6 +54,7 @@ export function ModuloContatto({
           telefono: String(fd.get("telefono") ?? ""),
           ...(motivo === "assistenza" ? { motivo: "assistenza" } : {}),
           ...(motivo === "consulenza" && tipo ? { motivo: "consulenza", consulenza: tipo } : {}),
+          ...(motivo === "promozione" ? { motivo: "promozione", statoLibro } : {}),
           messaggio: `${motivo === "editor" ? "Richiesta: confronto con un editor.\n" : motivo === "assistenza" ? "Richiesta di assistenza su un progetto in corso.\n" : ""}${quote ? `Riferimento preventivo: ${quote}.\n` : ""}${String(fd.get("messaggio") ?? "")}`,
           ...scelteDaInviare(scelte, telefono.trim().length > 0),
           sito: String(fd.get("sito") ?? ""),
@@ -115,14 +117,33 @@ export function ModuloContatto({
         </fieldset>
       )}
 
+      {motivo === "promozione" && (
+        <fieldset className="consult-choice">
+          <legend className="font-ui text-inchiostro text-sm font-medium">Il tuo libro è…</legend>
+          {([
+            ["pubblicato", "Già pubblicato", "In vendita, da far conoscere a più lettori"],
+            ["in-uscita", "In uscita", "Pronto o quasi, vuoi preparare il lancio"],
+            ["da-pubblicare", "Ancora da pubblicare", "Vuoi pensare alla promozione fin da ora"],
+          ] as const).map(([v, t, d]) => (
+            <label key={v} className={"consult-option" + (statoLibro === v ? " is-selected" : "")}>
+              <input type="radio" name="statoLibro" value={v} checked={statoLibro === v} onChange={() => setStatoLibro(v)} />
+              <span>
+                <strong>{t}</strong>
+                <small>{d}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
       <Campo id="ct-tel" label="Telefono" hint="Facoltativo">
         {(p) => <Input {...p} name="telefono" type="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />}
       </Campo>
 
       <Campo
         id="ct-msg"
-        label="Il tuo progetto"
-        hint="A che punto sei e cosa ti serve. Bastano due frasi."
+        label={motivo === "promozione" ? "Il tuo libro" : "Il tuo progetto"}
+        hint={motivo === "promozione" ? "Titolo, genere, dove si trova (se è in vendita) e cosa vorresti ottenere." : "A che punto sei e cosa ti serve. Bastano due frasi."}
         obbligatorio
       >
         {(p) => (
@@ -155,7 +176,7 @@ export function ModuloContatto({
       )}
 
       <Bottone type="submit" misura="grande" disabled={stato === "invio"}>
-        {stato === "invio" ? UI.caricamento : motivo === "consulenza" ? "Richiedi la consulenza" : "Invia il messaggio"}
+        {stato === "invio" ? UI.caricamento : motivo === "consulenza" ? "Richiedi la consulenza" : motivo === "promozione" ? "Richiedi una proposta di promozione" : "Invia il messaggio"}
       </Bottone>
     </form>
   );

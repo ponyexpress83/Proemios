@@ -9,7 +9,7 @@ import { Campo, Input, AreaTesto } from "@/components/ui/campi";
 import { Filetto, cx } from "@/components/ui/primitivi";
 import { RisultatoPreventivo } from "./risultato";
 import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "@/components/moduli/scelte-contatto";
-import { Costi } from "./costi";
+import { Costi, Importi } from "./costi";
 import { VoiceBrief } from "./voice-brief";
 import { TIPI_PROGETTO, STATI_TESTO, QUANTITA_MATERIALE, PRESET_PAROLE, SERVIZI, TEMPI } from "./opzioni";
 import { computeQuote, type ProjectType, type TextState, type ServiceKey, type QuoteResult } from "@/lib/pricing";
@@ -392,7 +392,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
                   <div key={p.tier} className={cx("rounded-scheda border p-5", p.recommended ? "border-ottone bg-carta-alta" : "border-filetto bg-carta-alta")}>
                     <p className="font-display text-inchiostro text-xl">{p.name}</p>
                     <p className="cifre text-inchiostro mt-2 text-2xl">{euro(p.total)}</p>
-                    <p className="apparato text-stampa mt-1">acconto {euro(p.deposit)}{vat.vatMode === "excluded" ? ` · totale con IVA ${euroCents(withVat(Math.round(p.total * 100), vat).grossCents)}` : vat.vatMode === "included" ? " · IVA inclusa" : ""}</p>
+                    <Importi p={p} vat={vat} />
                     <ul className="mt-3 space-y-1">{p.lineItems.map((li) => <li key={li.key} className="font-lettura text-stampa text-sm">{li.label}</li>)}</ul>
                   </div>
                 ))}
@@ -427,7 +427,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             <Bottone variante="primario" misura="grande" onClick={calcola} disabled={invio || !anteprima}>{invio ? UI.caricamento : "Salva la proposta e continua →"}</Bottone>
           </div>
         </div>
-        <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} />
+        <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} singolo={s.soloServizio} />
       </div>
     );
   }
@@ -539,6 +539,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
               )}
               <section aria-labelledby="pv-extra-lavorazione">
                 <h3 id="pv-extra-lavorazione" className="font-display text-inchiostro text-lg">Come preferisci che lavoriamo sul testo?</h3>
+                <p className="glossa text-stampa mt-1">Non cambia il prezzo della stima. La scelta resta registrata sul progetto e la seguono tutte le persone che ci lavorano, fino alla consegna.</p>
                 <div className="mt-3 grid gap-3">{(Object.keys(PROCESSING) as Array<QuoteDetails["processing"]>).map((k) => <Opzione key={k} scelta={s.lavorazione === k} label={PROCESSING[k]} nota={PROCESSING_NOTES[k]} onClick={() => agg("lavorazione", k)} />)}</div>
               </section>
               {editingAsked && (
@@ -562,12 +563,12 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           <Bottone variante="primario" misura="grande" onClick={() => answer(current)} disabled={!valid(current) || analysisBusy}>{editing && firstMissing === null ? "Salva la modifica →" : `${UI.avanti} →`}</Bottone>
         </div>
       </div>
-      <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} />
+      <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} singolo={s.soloServizio} />
     </div>
   );
 }
 
-function Riepilogo({ anteprima, demoMode, statoTesto, dettagli }: { anteprima: QuoteResult | null; demoMode: boolean; statoTesto: TextState | null; dettagli: QuoteRequestDetails | null }) {
+function Riepilogo({ anteprima, demoMode, statoTesto, dettagli, singolo = false }: { anteprima: QuoteResult | null; demoMode: boolean; statoTesto: TextState | null; dettagli: QuoteRequestDetails | null; singolo?: boolean }) {
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
       <div className="rounded-scheda border-filetto bg-carta-alta border p-6">
@@ -593,7 +594,7 @@ function Riepilogo({ anteprima, demoMode, statoTesto, dettagli }: { anteprima: Q
             {dettagli && (
               <dl className="mb-3 space-y-1 text-xs">
                 {dettagli.extrasSummary.lines.length > 0 && <div className="flex justify-between gap-3"><dt className="apparato text-stampa">Servizi aggiuntivi</dt><dd className="cifre text-stampa">{dettagli.totals.extrasCents ? euroCents(dettagli.totals.extrasCents) : "su preventivo"}</dd></div>}
-                <div className="flex justify-between gap-3"><dt className="apparato text-stampa">{dettagli.vat.vatMode === "exempt" ? "Totale consigliato" : "Consigliato, IVA inclusa"}</dt><dd className="cifre text-inchiostro">{euroCents(dettagli.totals.grossCents)}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="apparato text-stampa">{`${singolo ? "Totale del servizio" : "Totale del percorso consigliato"}${dettagli.vat.vatMode === "exempt" ? "" : ", IVA inclusa"}`}</dt><dd className="cifre text-inchiostro">{euroCents(dettagli.totals.grossCents)}</dd></div>
               </dl>
             )}
             <dl className="flex justify-between text-xs"><dt className="apparato text-stampa">Pagine stimate</dt><dd className="cifre text-stampa">{numero(anteprima.estimatedPages)}</dd></dl>

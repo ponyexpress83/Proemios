@@ -1,7 +1,8 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Fase 5 «The Art of Publishing» — proposta di homepage (solo /varianti/d).
-   Tutto sotto `.hp-arte` o sotto il body di quella pagina: la homepage
-   pubblica e il resto del sito non sono toccati.
+   «The Art of Publishing» — identità del sito pubblico (dalla proposta D,
+   approvata il 19 dicembre 2026). I colori stanno su :root e valgono per
+   tutte le pagine; la composizione della homepage resta sotto `.hp-arte`;
+   le pagine interne sono in app/pagine.css.
 
    Tavolozza (proporzioni indicative): fondi scuri ~40% (blu notte,
    inchiostro), carta ~30%, bordeaux e prugna ~12%, salvia ~10%, corallo ~8%
@@ -11,7 +12,7 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 
-.hp-arte {
+:root {
   --a-notte: #131936;
   --a-inchiostro: #202331;
   --a-corallo: #f16650;
@@ -29,29 +30,47 @@
   --a-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --a-grana: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .26 0 0 0 0 .18 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --a-grana-scura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.hp-arte {
   background: var(--a-carta);
   color: var(--a-inchiostro);
 }
 
-/* ── Intestazione e piè di pagina di questa pagina ─────────────────────── */
-body:has(.hp-arte) .proemios-public .header,
-body:has(.hp-arte) .proemios-public .header.scrolled {
+/* ── Intestazione e piè di pagina, su tutte le pagine pubbliche ─────────────────────── */
+.proemios-public .header,
+.proemios-public .header.scrolled {
   background: rgb(19 25 54 / 0.94);
   border-bottom-color: rgb(255 255 255 / 0.08);
 }
-body:has(.hp-arte) .proemios-public .header :is(.logo, .logo *, .login-link, .menu-toggle) {
+.proemios-public .header :is(.logo, .logo *, .login-link, .menu-toggle) {
   color: var(--pm-avorio);
 }
-body:has(.hp-arte) .proemios-public .header .desktop-nav a {
+.proemios-public .header .desktop-nav a {
   color: rgb(250 248 245 / 0.74);
 }
-body:has(.hp-arte) .proemios-public .header .desktop-nav a:hover {
+.proemios-public .header .desktop-nav a:hover,
+.proemios-public .header .desktop-nav a[aria-current="page"] {
   color: var(--pm-avorio);
 }
-body:has(.hp-arte) .proemios-public .header .menu-toggle {
+.proemios-public .header .desktop-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--a-corallo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+/* Barra fissa del telefono: nei colori della casa, nascosta a menu aperto. */
+.proemios-public .mobile-cta {
+  background: var(--a-notte);
+  border-top-color: rgb(255 255 255 / 0.1);
+  color: var(--a-nebbia);
+}
+body:has(#mobile-nav) .proemios-public .mobile-cta {
+  display: none;
+}
+.proemios-public .header .menu-toggle {
   border-color: rgb(250 248 245 / 0.3);
 }
-body:has(.hp-arte) .proemios-public .footer {
+.proemios-public .footer {
   background: #0e1229;
 }
 
@@ -517,7 +536,7 @@ body:has(.hp-arte) .proemios-public .footer {
   display: grid;
   align-content: start;
   gap: 12px;
-  padding: 26px 26px 64px;
+  padding: 26px 26px 28px;
 }
 .hp-arte .ar-path__n {
   font-family: var(--ds-serif);
@@ -532,19 +551,28 @@ body:has(.hp-arte) .proemios-public .footer {
   line-height: 1.08;
   color: var(--t-ink);
 }
-.hp-arte .ar-path__freccia {
-  position: absolute;
-  left: 26px;
-  bottom: 24px;
+.hp-arte .ar-path__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 18px;
+  font: 650 1.02rem/1.2 var(--ds-sans);
   color: var(--t-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--a-corallo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.hp-arte .ar-path__cta svg {
   transition: translate 300ms var(--a-ease);
 }
 @media (hover: hover) and (pointer: fine) {
   .hp-arte .ar-path:hover .ar-path__foto img {
     scale: 1.05;
   }
-  .hp-arte .ar-path:hover .ar-path__freccia {
-    translate: 6px -6px;
+  .hp-arte .ar-path:hover .ar-path__cta svg {
+    translate: 4px -4px;
   }
 }
 .hp-arte .ar-path:focus-visible {
@@ -1398,7 +1426,31 @@ body:has(.hp-arte) .proemios-public .footer {
     font-size: clamp(2rem, 9vw, 2.5rem);
   }
   .hp-arte .ar-hero {
-    padding-top: 36px;
+    padding-top: 20px;
+  }
+  .hp-arte .ar-sez {
+    padding-block: 56px;
+  }
+  .hp-arte .ar-head--riga {
+    margin-bottom: 28px;
+  }
+  /* Telefono: le foto illustrative lasciano spazio al contenuto. */
+  .hp-arte .ar-path__foto {
+    aspect-ratio: 16 / 7;
+  }
+  .hp-arte :is(.ar-rivista__copertina, .ar-consult__foto) {
+    display: none;
+  }
+  /* Sul telefono il libro apre la schermata, piccolo, sopra il titolo. */
+  .hp-arte .ar-hero__art {
+    order: -1;
+    width: min(78%, 300px);
+    margin: 0 auto;
+  }
+  .hp-arte .ar-hero__libro figcaption {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 0.62rem;
   }
   .hp-arte .ar-hero__actions .hp-btn,
   .hp-arte .ar-final__actions .hp-btn {

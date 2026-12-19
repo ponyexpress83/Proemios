@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "./link";
 import { Logo } from "./brand";
@@ -24,6 +25,8 @@ const secondary: [string, string][] = [
  */
 export function Header({ accountsReady = false }: { analysisReady?: boolean; accountsReady?: boolean }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const current = (h: string) => (pathname === h || pathname.startsWith(h + "/") ? ("page" as const) : undefined);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -50,7 +53,7 @@ export function Header({ accountsReady = false }: { analysisReady?: boolean; acc
           <Logo />
           <nav aria-label="Navigazione principale" className="desktop-nav">
             {nav.map(([n, h]) => (
-              <Link key={h} href={h}>
+              <Link key={h} href={h} aria-current={current(h)}>
                 {n}
               </Link>
             ))}
@@ -79,7 +82,7 @@ export function Header({ accountsReady = false }: { analysisReady?: boolean; acc
         {open && (
           <nav id="mobile-nav" className="mobile-nav" aria-label="Menu mobile">
             {nav.map(([n, h]) => (
-              <Link key={h} href={h} onClick={() => setOpen(false)}>
+              <Link key={h} href={h} aria-current={current(h)} onClick={() => setOpen(false)}>
                 {n}
                 <ArrowRight size={18} />
               </Link>

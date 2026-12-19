@@ -82,7 +82,7 @@ export function BeforeAfter() {
             Tecnologia editoriale e supervisione professionale lavorano insieme. La decisione finale
             resta sempre umana.
           </p>
-          <Link href="/servizi/editing" className="text-link">
+          <Link href="/come-funziona" className="text-link">
             Il lavoro dietro ogni pagina <ArrowRight size={18} />
           </Link>
         </div>

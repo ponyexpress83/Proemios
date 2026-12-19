@@ -66,7 +66,7 @@ export function StatisticheLocali() {
           </div>
           <ReportEmail stats={stats} />
           <div className="mt-6 flex flex-wrap gap-3">
-            <BottoneLink href={`/preventivo${stats.troncato ? "" : `?parole=${stats.length.words}`}` as Route}>Calcola il preventivo →</BottoneLink>
+            <BottoneLink href={"/preventivo" as Route}>Calcola il preventivo →</BottoneLink>
             <BottoneLink href={"/contatti?motivo=consulenza&tipo=manoscritto" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>
           </div>
         </div>

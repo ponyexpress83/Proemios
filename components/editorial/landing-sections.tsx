@@ -65,16 +65,26 @@ export function Faq() {
     </section>
   );
 }
-/** CTA fissa su schermi piccoli: non copre i controlli grazie al margine sul corpo della pagina. */
+/**
+ * CTA fissa su schermi piccoli: non copre i controlli grazie al margine sul
+ * corpo della pagina, e compare solo quando i pulsanti dell'apertura e della
+ * chiusura non sono in vista (niente doppioni sullo schermo).
+ */
 export function MobileCta({ hidden = false }: { hidden?: boolean }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 720px)");
-    const update = () => setVisible(media.matches);
+    const onScreen = new Set<Element>();
+    const update = () => setVisible(media.matches && onScreen.size === 0);
+    const io = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target);
+      update();
+    }) : null;
+    document.querySelectorAll('[data-testid="hero-actions"], .ar-final, .quote-section').forEach((el) => io?.observe(el));
     update();
     media.addEventListener("change", update);
     document.body.classList.toggle("has-mobile-cta", media.matches);
-    return () => { media.removeEventListener("change", update); document.body.classList.remove("has-mobile-cta"); };
+    return () => { io?.disconnect(); media.removeEventListener("change", update); document.body.classList.remove("has-mobile-cta"); };
   }, []);
   if (!visible || hidden) return null;
   return (

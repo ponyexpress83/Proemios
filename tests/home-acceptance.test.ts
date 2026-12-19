@@ -13,14 +13,15 @@ import { euro } from "@/lib/format";
 vi.mock("next/image", () => ({ default: (props: { src: string; alt: string }) => createElement("img", { src: props.src, alt: props.alt }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
-const { HomePage } = await import("@/components/home/home-page");
+const { ArteHomePage } = await import("@/components/home/arte");
 const { Header } = await import("@/components/editorial/chrome");
 const { ModuloContatto } = await import("@/components/moduli/modulo-contatto");
 const { defaultConsultationCatalog } = await import("@/lib/consultations");
 
-const home = renderToStaticMarkup(createElement(HomePage));
-const hero = home.slice(home.indexOf('class="hp-hero"'), home.indexOf('class="hp-section hp-paths"'));
-const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'), hero.indexOf("hp-hero__facts"));
+// La homepage pubblica è la proposta D «The Art of Publishing» (app/page.tsx).
+const home = renderToStaticMarkup(createElement(ArteHomePage));
+const hero = home.slice(home.indexOf('class="ar-hero"'), home.indexOf('class="ar-sez ar-pencils"'));
+const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'), hero.indexOf("ar-hero__facts"));
 const header = renderToStaticMarkup(createElement(Header, {}));
 
 /** Le sei voci della vecchia sezione «Prezzi di partenza», calcolate dal listino com'era fatta. */
@@ -69,7 +70,7 @@ describe("redesign della homepage", () => {
   it("G · Kalamos ha una sezione dedicata con la sua CTA", () => {
     expect(home).toContain('id="analisi-gratuita"');
     expect(home).toContain("Il tuo manoscritto è pronto per il");
-    const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("hp-quote"));
+    const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("ar-quote"));
     expect(section).toMatch(/href="\/analisi-manoscritto"/);
     expect(section).toContain("non viene inviato né salvato");
   });

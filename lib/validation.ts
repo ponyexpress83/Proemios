@@ -149,8 +149,11 @@ export const contattoSchema = z.object({
    * «assistenza»: cliente con un progetto in corso, va all'area operativa.
    * «consulenza»: richiesta di un incontro (tipo in `consulenza`), va al commerciale.
    * «report-analisi»: chi ha usato l'analisi gratuita chiede il report via email.
+   * «promozione»: proposta di promozione per un libro (anche già pubblicato), va al commerciale.
    */
-  motivo: z.enum(["assistenza", "consulenza", "report-analisi"]).optional(),
+  motivo: z.enum(["assistenza", "consulenza", "report-analisi", "promozione"]).optional(),
+  /** Con motivo «promozione»: a che punto è il libro. */
+  statoLibro: z.enum(["pubblicato", "in-uscita", "da-pubblicare"]).optional(),
   consulenza: z.enum(["conoscitivo", "editoriale", "manoscritto"]).optional(),
   /** Solo numeri calcolati nel browser: il testo dell'estratto non viene mai inviato. */
   statistiche: z

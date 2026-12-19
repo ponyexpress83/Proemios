@@ -98,6 +98,12 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { mot
           </Eyebrow>
           {scelta ? (
             <h1>{scelta.title}</h1>
+          ) : motivo === "promozione" ? (
+            <h1>
+              Il tuo libro merita
+              <br />
+              i suoi <em>lettori.</em>
+            </h1>
           ) : (
             <h1>
               Ogni libro inizia
@@ -115,6 +121,12 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { mot
               </dl>
               <p className="consult-chosen__next">Ti scriviamo per concordare giorno e modalità. Nessun impegno finché non confermi.</p>
             </div>
+          ) : motivo === "promozione" ? (
+            <p className="intro">
+              Promozione per libri già pubblicati, in uscita o ancora da pubblicare: materiali,
+              presentazione e primi lettori. Raccontaci il libro e cosa vorresti ottenere: ti
+              mandiamo una proposta su misura, senza impegno.
+            </p>
           ) : motivo === "consulenza" ? (
             <p className="intro">
               Un professionista al tuo fianco. Scegli il tipo di incontro: ti scriviamo per

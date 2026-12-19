@@ -112,6 +112,7 @@ function Pencils() {
 }
 
 const PATH_FOTO = ["manoscrittoDettaglio", "penna", "caratteri"] as const;
+const PATH_CTA = ["Calcola per il tuo libro", "Parti dalla tua idea", "Scegli il servizio"];
 const PATH_TONO = ["bordeaux", "salvia", "sabbia"] as const;
 
 function Paths() {
@@ -135,7 +136,7 @@ function Paths() {
                     <span className="ar-path__n" aria-hidden="true">{["I", "II", "III"][i]}</span>
                     <strong>{title}</strong>
                     <span>{text}</span>
-                    <ArrowUpRight size={22} aria-hidden className="ar-path__freccia" />
+                    <span className="ar-path__cta">{PATH_CTA[i]} <ArrowUpRight size={18} aria-hidden /></span>
                   </span>
                 </Link>
                 <small className="ar-credito">{f.credit}</small>

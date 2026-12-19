@@ -35,7 +35,7 @@ export default async function Page({ params }: { params: Promise<{ v: string }> 
               {k.toUpperCase()}
             </Link>
           ))}
-          <Link href="/">Homepage attuale</Link>
+          <Link href="/">Homepage pubblica (D)</Link>
           <Link href="/varianti">Logo e fonti</Link>
         </nav>
       </div>
