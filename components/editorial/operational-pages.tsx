@@ -20,9 +20,7 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
         <div className="operative-intro">
           <Eyebrow>IL TUO LIBRO COMINCIA QUI</Eyebrow>
           <h1>
-            Quanto costa
-            <br />
-            il tuo <em>progetto?</em>
+            Quanto costa il tuo <em>progetto?</em>
           </h1>
           <p>
             Rispondi a poche domande sul tuo libro e ottieni subito una stima indicativa, prima di

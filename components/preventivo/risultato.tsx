@@ -24,6 +24,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
   // Sotto la soglia e per i progetti standard non serve una videocall: basta la verifica di fattibilità.
   const direct = dettagli?.journey === "direct";
   const consigliato = esito.packages.find((p) => p.recommended);
+  const pacchetti = esito.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i);
   const ritorno = (tier: string) => `/area-autore/conferma/${quoteId}?pacchetto=${tier}`;
   const registration = (tier: string) => `/registrati?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
   const login = (tier: string) => `/accedi?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
@@ -48,8 +49,8 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
         <BottoneLink href={`/contatti?quote=${encodeURIComponent(quoteId)}`} variante={offer || direct ? "secondario" : "primario"} className="mt-5 shrink-0 sm:mt-0">Richiedi una call</BottoneLink>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3" role="group" aria-label="I pacchetti">
-        {esito.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i).map((p) => (
+      <div className={cx("grid gap-5", pacchetti.length >= 3 ? "lg:grid-cols-3" : pacchetti.length === 2 ? "lg:grid-cols-2" : "")} role="group" aria-label="I pacchetti">
+        {pacchetti.map((p) => (
           <div key={p.tier} className={cx("rounded-scheda flex flex-col border p-6", chosen === p.tier ? "border-ottone bg-carta-alta ring-ottone/25 ring-1" : "border-filetto bg-carta-alta")}>
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="font-display text-inchiostro text-2xl font-medium">{p.name}</h3>
@@ -57,7 +58,10 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
             </div>
             <p className="prosa text-stampa mt-2 text-[0.95rem]">{p.headline}</p>
             <Filetto className="my-5" tono="carta" />
-            <p className="cifre text-inchiostro text-3xl font-medium">{euro(p.total)}</p>
+            {/* Per il cliente la cifra principale è quella che paga: il totale con IVA, quando l'IVA è nota. */}
+            {dettagli ? (
+              <p className="text-inchiostro"><span className="cifre text-3xl font-medium">{euroCents(withVat(Math.round(p.total * 100), dettagli.vat).grossCents)}</span>{dettagli.vat.vatMode !== "exempt" && <span className="apparato text-stampa ml-2">IVA inclusa</span>}</p>
+            ) : <p className="cifre text-inchiostro text-3xl font-medium">{euro(p.total)}</p>}
             {dettagli ? <Importi p={p} vat={dettagli.vat} /> : <p className="apparato text-stampa mt-2">Acconto {euro(p.deposit)}, saldo a consegna. IVA esclusa: il totale con IVA lo vedi prima di confermare.</p>}
             <Filetto className="my-5" tono="carta" />
             <p className="apparato text-ottone">{PREVENTIVO.incluso}</p>

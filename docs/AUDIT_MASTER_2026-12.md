@@ -1,0 +1,93 @@
+# Proemios: audit e baseline del master prompt (20 dicembre 2026)
+
+Branch `claude/proemios-complete-v1-w78xtx` (PR 35, bozza). Non è stato fatto nessun merge, nessuna migrazione su dati reali, nessun pagamento, fattura o email reale. Prezzi e `DEPOSIT_RATE` non sono cambiati.
+
+Legenda: **scritto** (nel codice) · **configurato** (variabili presenti) · **funzionante** (provato in un ambiente) · **verificato e2e** (provato dall'inizio alla fine con il servizio reale o in sandbox).
+
+## 1. Baseline (prima delle modifiche di questo commit)
+
+| Controllo | Esito |
+|---|---|
+| `npx tsc --noEmit` | pulito |
+| `npm run lint` | 0 errori nel progetto, 4 avvisi (variabili inutilizzate in `components/preventivo/*`, un'espressione in `components/editorial/landing-sections.tsx`). Gli errori che `eslint .` mostra in locale vengono solo da `.claude/skills/` installate nella sessione: la cartella è esclusa da git e non entra nella CI |
+| `npx vitest run` | 334/334, compresi i test di integrazione su PGlite |
+| `npm run build` | riuscita |
+| Collaudo nel browser `scripts/collaudo-sito.mjs` (build di produzione in locale, Postgres di prova, posta su cartella) | 34 PASS · 0 FAIL · 2 NOT TESTED (F35 pagamento, F36 HubSpot: coperti solo da test con servizi **simulati**) |
+| Navigazione di tutte le pagine pubbliche raggiungibili dai link (54 indirizzi, 1440 e 390 px) | tutte 200, nessun errore JavaScript o di idratazione, nessuna richiesta fallita, nessuno scorrimento orizzontale, un solo `h1` per pagina, `noindex` voluto finché `PROEMIOS_PRODUCTION_READY` non è attivo |
+| `npm audit --omit=dev` | 6 vulnerabilità (5 alte, 1 media): vedi P1-3 |
+
+## 2. Cosa c'è e in che stato
+
+| Area | Stato |
+|---|---|
+| Sito pubblico, homepage D, servizi, percorsi, preventivatore, Kalamos, contatti, guide | scritto · funzionante in locale · collaudato nel browser (F01–F27) |
+| Registrazione, verifica email, accesso, recupero password, uscita, ruoli | scritto · funzionante in locale con posta di prova (F28–F33) · **sull'anteprima Vercel mostra «in attivazione»** perché mancano le variabili |
+| Pagamento acconto (Stripe), webhook, progetto, fattura (Fatture in Cloud) | scritto · verificato solo con eventi firmati **simulati** · mai provato in sandbox Stripe |
+| Email (Resend) | scritto · funzionante solo su cartella di prova · dominio da verificare |
+| HubSpot | scritto · verificato con HubSpot **simulato** |
+| File (Vercel Blob) | scritto · funzionante su cartella locale |
+| AI editoriale e analisi AI | scritto, spento per scelta (`EDITORIAL_AI_ENABLED`, `ANALYSIS_ENABLED`) |
+| PayPal | non esiste un'integrazione diretta: da non pubblicizzare |
+| Server MCP | scritto, sola lettura, dietro `MCP_ENABLED` |
+
+Dettaglio delle integrazioni e dei passi esterni in `docs/RELEASE_REPORT_LANCIO.md` §5.
+
+## 3. Problemi, per priorità
+
+### P0, bloccano il lancio commerciale
+
+1. **Anteprima senza ambiente di prova.** Accessi, email, pagamenti e HubSpot non funzionano sull'anteprima: mancano `DATABASE_URL` (ramo Neon di prova), `BETTER_AUTH_SECRET`, chiavi Stripe **test** e segreto del webhook, `RESEND_API_KEY`. Dalla sessione l'anteprima non è raggiungibile (il proxy blocca `*.vercel.app`). Serve un'azione del titolare.
+2. **Percorso pagato mai provato in sandbox.** Preventivo → proposta → acconto → webhook → progetto → area autore è verificato solo con Stripe simulato. Non si può dichiarare funzionante.
+
+### P1, commerciali, operativi o di sicurezza
+
+1. **Homepage troppo lunga:** 11.420 px su desktop, 15.161 px su telefono (390). Il master prompt chiede di ridurla senza perdere informazioni.
+2. **Pagine servizio sullo stesso schema:** le sette pagine hanno la stessa struttura e quasi la stessa altezza (2.880–3.730 px). Manca l'elemento distintivo per servizio (esempi di correzioni, livelli di editing, formati di copertina, passi della pubblicazione, canali di promozione senza risultati garantiti).
+3. **Dipendenze vulnerabili:** `postcss` dentro `next` (alta), `zod` < 4.6.6 (consumo di memoria con collezioni molto grandi, alta), catena `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` → `zod` (alta), `next` (media). Le correzioni proposte da npm sono aggiornamenti maggiori (`next` 16, `zod` 4): vanno fatti in un passo dedicato con build e collaudo completi, non insieme al redesign.
+4. **Percorsi mancanti** rispetto al master prompt: «Ho scritto con supporto AI» e «Ho pubblicato ma non vendo» non hanno una pagina (per il secondo esiste solo la richiesta di promozione `/contatti?motivo=promozione`). Gli altri quattro bisogni sono coperti dai percorsi esistenti.
+5. **Magazine:** «Guide e risorse» ha 3 guide pubblicate. Le 12 schede in `content/blog/` sono tracce da scrivere (`pubblicato: false`), giustamente nascoste. Mancano categorie, ricerca, autori e data nell'indice. Il master prompt parla di `proemios.it/blog`, ma il dominio è `proemios.io`: la rivista resta su `/blog` del dominio principale.
+6. **Tipografia da decidere:** Bodoni Moda ha aste molto sottili; ai corpi piccoli e medi (titoli dei riquadri, sottotitoli, numeri dei passi) si legge peggio, soprattutto su schermi chiari. Confronto in §4.
+
+### P2, usabilità
+
+1. ~~Preventivatore: la prima domanda era sotto la piega su desktop~~ **Risolto in questo commit:** l'apertura ha un titolo su una riga e margini ridotti; a 1440×900 «Che tipo di libro vuoi realizzare?» sta a 793 px (prima sotto i 900).
+2. ~~Riquadro del prezzo troppo stretto con un solo servizio~~ **Risolto:** con un pacchetto il riquadro prende tutta la larghezza utile (con due, due colonne); prima era un terzo della colonna e le etichette andavano a capo.
+3. ~~La cifra grande era l'imponibile~~ **Risolto:** la cifra principale è il totale IVA inclusa, con l'etichetta; imponibile, IVA, acconto e saldo restano sotto. Gli importi non cambiano (caso di riferimento: 1.877,00 € imponibile, 2.289,94 € IVA inclusa, acconto 916,22 €, saldo 1.373,72 €).
+4. ~~Il pulsante di caricamento di Kalamos e del preventivatore seguiva la lingua del browser («Choose file»)~~ **Risolto:** nuovo `InputFile` in `components/ui/campi.tsx` con «Scegli un file» / «Nessun file scelto»; l'input resta raggiungibile da tastiera e dai lettori di schermo. Il caricamento dell'analisi professionale era già in italiano.
+5. Preventivatore su telefono: la prima domanda a scelta sta a 995 px (schermo di 844); in prima schermata c'è il riquadro «Raccontaci il tuo libro», che è già un modo di cominciare. Da rivedere con il passo sul preventivatore.
+6. Nella colonna «La tua stima» la riga del servizio mostra l'imponibile accanto al totale IVA inclusa: da uniformare.
+7. Area autore: il caricamento del manoscritto usa ancora il pulsante nativo; barra laterale nei toni della fase 3, non della D.
+8. CLS intermittente su `/analisi-manoscritto` da telefono (arrivo del font).
+
+### P3, estetici o evolutivi
+
+1. Avvisi di lint: da 4 a 1 (le variabili inutilizzate del preventivatore ora servono per il totale IVA inclusa); resta un'espressione senza effetto in `components/editorial/landing-sections.tsx`.
+2. `depcheck` segnala `tailwindcss`, `postcss`, `prettier` come inutilizzati: falsi positivi (usati da configurazione). `playwright` non è in `package.json` ma gli script di collaudo lo usano dall'installazione di sistema: da dichiarare se il collaudo entra nella CI.
+
+## 4. Tipografia: confronto
+
+Schermate: `docs/audit-master/tipografia-confronto.jpg` (homepage, editing e preventivatore a 1440; homepage a 390). Prova fatta solo nel browser sostituendo `--ds-serif` e `--ds-sans`: il sito non è cambiato.
+
+| | Attuale | Prova 1 | Prova 2 |
+|---|---|---|---|
+| Titoli e testo editoriale | Bodoni Moda | Source Serif 4 (con dimensione ottica) | Literata |
+| Interfaccia | Schibsted Grotesk | Manrope | Manrope |
+| Lettura | contrasto forte, aste sottili: elegante nei titoli grandi, debole sotto i 24 px | aste più piene, si legge bene anche nei sottotitoli e nel preventivatore | più libresca e calda, corsivo molto marcato |
+| Carattere | il più «da copertina» | il più sobrio e da studio editoriale | il più vicino alla pagina stampata |
+
+Proposta: **Source Serif 4 per titoli e testo, Manrope per interfaccia, preventivatore e dashboard**, con Bodoni Moda solo per il logotipo e per pochi titoli molto grandi (apertura della homepage). Corsivo solo nelle citazioni e nelle parole evidenziate, non nei titoli funzionali. Entrambi i caratteri sono liberi (SIL OFL) e verrebbero ospitati in `public/fonts/brand/` come gli attuali, senza servizi esterni. Da applicare solo dopo l'approvazione.
+
+## 5. Kalamos: cosa si calcola davvero
+
+Dal browser (`lib/local-stats.ts`, `lib/metrics.ts`): parole, frasi, lettere, parole per frase, indice Gulpease, pagine stimate, quota di frasi oltre 35 parole, frase più lunga, varietà lessicale, parole ripetute (con frequenza per mille), avverbi in «-mente» per mille, quota di dialogo. **Non** si calcolano oggi: distribuzione completa della lunghezza delle frasi, frequenza di tutte le parole. Si possono aggiungere con le stesse regole deterministiche; nessun indicatore va mostrato prima di essere calcolato.
+
+## 6. Cosa resta del master prompt, in ordine proposto
+
+1. Tipografia approvata → applicazione su token e scala (H1–H3, sottotitoli, testo, etichette, pulsanti, prezzi, stati).
+2. Homepage più corta, con la struttura del §6 del prompt e il comparatore conservato.
+3. Pagine servizio differenziate e due percorsi mancanti.
+4. Preventivatore: telefono, colonna di riepilogo, tre esiti distinti (simulazione, «Richiedi il preventivo definitivo», acquisto diretto).
+5. Kalamos: risultati visivi e richiesta del report separata dai consensi.
+6. Magazine: indice con categorie, ricerca e autori; nessun articolo o autore inventato.
+7. Area autore: verifica delle voci del §23 (testo del prompt interrotto a «Non trasformarla in un CRM complesso dal punto di vista»).
+8. Aggiornamenti di sicurezza (`next`, `zod`, `@vercel/blob`) in un passo a sé.

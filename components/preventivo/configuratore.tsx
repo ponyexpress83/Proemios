@@ -5,7 +5,7 @@ import { trackEvent, type ConversionEvent } from "@/lib/analytics";
 import { contattoPreventivoSchema } from "@/lib/validation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bottone } from "@/components/ui/bottone";
-import { Campo, Input, AreaTesto } from "@/components/ui/campi";
+import { Campo, InputFile, Input, AreaTesto } from "@/components/ui/campi";
 import { Filetto, cx } from "@/components/ui/primitivi";
 import { RisultatoPreventivo } from "./risultato";
 import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "@/components/moduli/scelte-contatto";
@@ -157,6 +157,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
     if (!pricingInput) return null;
     try { return computeQuote(pricingInput); } catch { return null; }
   }, [pricingInput]);
+  const pacchettiAnteprima = anteprima ? anteprima.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i) : [];
   const pathKind = pricingInput ? purchasePath(pricingInput) : null;
   const editingAsked = s.servizi.includes("editing") || (!s.soloServizio && manuscript && s.statoTesto !== "finito-revisionato");
   const scelte: QuoteDetails = useMemo(() => ({ extras: s.extras, processing: s.lavorazione, lengthUnit: s.unita, ...(s.genere ? { genre: s.genere } : {}), ...(s.livelloEditing && editingAsked ? { editingLevel: s.livelloEditing } : {}), ...(s.budget ? { budget: s.budget } : {}), ...(s.tempiProgetto ? { timing: s.tempiProgetto } : {}) }), [s.extras, s.lavorazione, s.unita, s.genere, s.livelloEditing, editingAsked, s.budget, s.tempiProgetto]);
@@ -387,11 +388,12 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
                     ? "Per questo progetto il team costruisce con te una proposta per fasi: questa è una stima di partenza."
                     : "Stima dal listino per i dati inseriti. Dopo la verifica del testo il team la conferma: se il lavoro è meno di quanto stimato, il prezzo scende."}
               </p>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {anteprima.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i).map((p) => (
+              <div className={cx("grid gap-4", pacchettiAnteprima.length >= 3 ? "sm:grid-cols-3" : pacchettiAnteprima.length === 2 ? "sm:grid-cols-2" : "max-w-xl")}>
+                {pacchettiAnteprima.map((p) => (
                   <div key={p.tier} className={cx("rounded-scheda border p-5", p.recommended ? "border-ottone bg-carta-alta" : "border-filetto bg-carta-alta")}>
                     <p className="font-display text-inchiostro text-xl">{p.name}</p>
-                    <p className="cifre text-inchiostro mt-2 text-2xl">{euro(p.total)}</p>
+                    {/* La cifra principale è quella che il cliente paga: il totale con IVA. */}
+                    <p className="text-inchiostro mt-2"><span className="cifre text-2xl">{euroCents(withVat(Math.round(p.total * 100), vat).grossCents)}</span>{vat.vatMode !== "exempt" && <span className="apparato text-stampa ml-2">IVA inclusa</span>}</p>
                     <Importi p={p} vat={vat} />
                     <ul className="mt-3 space-y-1">{p.lineItems.map((li) => <li key={li.key} className="font-lettura text-stampa text-sm">{li.label}</li>)}</ul>
                   </div>
@@ -475,7 +477,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
                   <summary>Conta le parole dal testo o dal file</summary>
                   <div className="mt-4 space-y-4">
                     <Campo id="pv-incolla" label="Incolla il testo" hint="Resta nel tuo browser: serve solo a contare.">{(p) => <AreaTesto {...p} tono="carta" rows={4} value={pasted} onChange={(e) => { setPasted(e.target.value); const length = measureText(e.target.value); if (length.words > 0) { agg("parole", length.words); setLenText(null); setMeasured(length); setCountNote(`${describeLength(length)} nel testo incollato.`); } }} />}</Campo>
-                    <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="I PDF non si leggono qui: incolla il testo o scrivi il numero.">{(p) => <input {...p} type="file" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full text-sm" onChange={(e) => countFile(e.target.files?.[0])} />}</Campo>
+                    <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="I PDF non si leggono qui: incolla il testo o scrivi il numero.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={countFile} />}</Campo>
                     {countNote && <p className="glossa text-stampa" role="status">{countNote}</p>}
                   </div>
                 </details>

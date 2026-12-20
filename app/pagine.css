@@ -137,6 +137,14 @@
 .proemios-public .operative-intro h1 {
   color: var(--a-carta);
 }
+/* Preventivatore: apertura bassa, la prima domanda deve stare nella prima schermata. */
+.proemios-public .quote-operative .operative-intro {
+  padding: clamp(24px, 3vw, 40px) 0 clamp(20px, 2.5vw, 32px);
+  margin-bottom: clamp(16px, 2vw, 28px);
+}
+.proemios-public .quote-operative .operative-intro h1 {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+}
 .proemios-public .operative-intro h1 em {
   color: var(--a-carta);
   text-decoration: underline;

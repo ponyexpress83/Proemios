@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cx } from "./primitivi";
 
 /**
@@ -124,5 +124,47 @@ export function Consenso({
         {children}
       </span>
     </label>
+  );
+}
+
+/** Scelta del file con testi in italiano: il pulsante nativo segue la lingua del browser. */
+export function InputFile({
+  id,
+  accept,
+  onFile,
+  ...aria
+}: {
+  id: string;
+  accept: string;
+  onFile: (file: File | undefined) => void;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+}) {
+  const [nome, setNome] = useState("");
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <input
+        {...aria}
+        id={id}
+        type="file"
+        accept={accept}
+        className="peer sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          setNome(f?.name ?? "");
+          onFile(f);
+        }}
+      />
+      <label
+        htmlFor={id}
+        aria-hidden
+        className="font-ui border-inchiostro text-inchiostro peer-focus-visible:outline-alloro cursor-pointer rounded-campo border px-4 py-2 text-sm font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
+      >
+        Scegli un file
+      </label>
+      <span className="text-stampa text-sm" aria-live="polite">
+        {nome || "Nessun file scelto"}
+      </span>
+    </div>
   );
 }
