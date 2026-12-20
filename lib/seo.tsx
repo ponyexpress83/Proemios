@@ -61,8 +61,10 @@ export function metadatiPagina({
       siteName: BRAND.name,
       title: titoloCompleto,
       description: descrizione,
+      // Un openGraph di pagina sostituisce quello ereditato: senza questa riga si perde l'immagine di app/opengraph-image.
+      images: [assoluto("/opengraph-image")],
     },
-    twitter: { card: "summary_large_image", title: titoloCompleto, description: descrizione },
+    twitter: { card: "summary_large_image", title: titoloCompleto, description: descrizione, images: [assoluto("/opengraph-image")] },
   };
 }
 
