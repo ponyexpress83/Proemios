@@ -12,8 +12,15 @@ La matita rosso-blu dell'editor italiano: il **rosso** segna la correzione (e l'
 
 ## Caratteri (licenza OFL, ospitati in `public/fonts/brand/`)
 
-- **Bodoni Moda** («Editorial»): titoli. Bodoni è nato a Parma; asse ottico 6–96.
-- **Schibsted Grotesk** («Interface»): testo e interfaccia, nato per un editore di giornali.
+Dal 20 dicembre 2026 (master prompt, approvato dal titolare; confronto in `docs/audit-master/tipografia-confronto.jpg`):
+
+- **Source Serif 4** («Editorial»): titoli, testo editoriale, citazioni. Asse ottico, quindi regge sia i titoli grandi sia i corpi piccoli.
+- **Manrope** («Interface»): interfaccia, menu, pulsanti, preventivatore, dashboard.
+- **Bodoni Moda** («Marchio»): solo il logotipo e i titoli molto grandi della homepage (`.ar-display`). Bodoni è nato a Parma.
+- Corsivo solo su una parola evidenziata o nelle citazioni, mai su un titolo funzionale intero (`.inner-hero h1 em` è diritto, solo colorato).
+- Le email usano caratteri di sistema (Georgia per i titoli): i programmi di posta non caricano i font del sito.
+
+Prima: Bodoni Moda per i titoli e Schibsted Grotesk per il testo; il Bodoni aveva aste troppo sottili ai corpi medi e piccoli.
 
 ## Colori (`app/design-system.css`, token `--pm-*`)
 

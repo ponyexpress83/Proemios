@@ -104,7 +104,7 @@ export function impaginaEmail(titolo: string, corpo: string): string {
       <span style="display:inline-block;vertical-align:middle;margin-left:10px;font-family:'Bodoni 72',Didot,Georgia,serif;font-size:22px;letter-spacing:-0.01em;color:#FAF8F5;">${BRAND.name}</span>
     </div>
     <div style="background:#FFFDFA;padding:32px 28px;border:1px solid rgba(19,25,54,0.12);border-top:0;border-radius:0 0 10px 10px;">
-      <h1 style="font-family:'Bodoni 72',Didot,Georgia,serif;font-size:28px;line-height:1.15;font-weight:500;color:#131936;margin:0 0 18px;">${titolo}</h1>
+      <h1 style="font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.15;font-weight:500;color:#131936;margin:0 0 18px;">${titolo}</h1>
       <div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.65;color:#1A1F3A;">
         ${corpo}
       </div>

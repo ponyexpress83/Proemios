@@ -43,9 +43,10 @@
   font-weight: 500;
   letter-spacing: -0.025em;
 }
+/* Il secondo verso del titolo è funzionale: colore, non corsivo. */
 .proemios-public .inner-hero h1 em {
   color: #f3c9bf;
-  font-style: italic;
+  font-style: normal;
 }
 .proemios-public .inner-hero .intro {
   color: var(--a-nebbia);

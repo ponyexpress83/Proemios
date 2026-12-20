@@ -27,8 +27,9 @@
      Grigio notte   #545872   testo secondario (6.6:1 su avorio)
      Nebbia         #B5BAD3   testo secondario su blu notte (9.0:1)
 
-   Tipografia: Editorial = Bodoni Moda (titoli, citazioni), Interface =
-   Schibsted Grotesk (interfaccia, testo corrente).
+   Tipografia: Editorial = Source Serif 4 (titoli, testo editoriale, citazioni),
+   Interface = Manrope (interfaccia, preventivatore, dashboard), Marchio =
+   Bodoni Moda (solo logotipo e titoli molto grandi della homepage).
    Breakpoint: 640px telefono · 900px tablet · 1200px desktop
    ───────────────────────────────────────────────────────────────────────── */
 
@@ -98,7 +99,7 @@
   --ds-border-strong: var(--pm-filetto-forte);
   --ds-focus: var(--pm-blu);
 
-  --ds-serif: Editorial, "Bodoni 72", Didot, Georgia, serif;
+  --ds-serif: Editorial, "Source Serif 4", Georgia, serif;
   --ds-sans: Interface, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --ds-text-xs: 0.8rem;
   --ds-text-sm: 0.92rem;

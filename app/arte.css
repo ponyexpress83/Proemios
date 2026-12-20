@@ -77,7 +77,7 @@ body:has(#mobile-nav) .proemios-public .mobile-cta {
 /* ── Tipografia e pezzi comuni ─────────────────────────────────────────── */
 .hp-arte .ar-display {
   margin: 0;
-  font-family: var(--ds-serif);
+  font-family: Marchio, var(--ds-serif);
   font-weight: 500;
   font-size: clamp(3rem, 6.6vw, 6.2rem);
   line-height: 0.98;
@@ -1543,4 +1543,12 @@ body:has(#mobile-nav) .proemios-public .mobile-cta {
   .hp-arte .ar-fiducia {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Il logotipo resta in Bodoni Moda («Marchio»): testi e interfaccia usano Source Serif 4 e Manrope. */
+.logo > span,
+.platform-brand > span,
+.proemios-public .logo > span,
+.platform-shell .platform-brand span {
+  font-family: Marchio, "Bodoni 72", Didot, Georgia, serif;
 }

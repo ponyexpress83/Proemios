@@ -46,7 +46,7 @@ Dettaglio delle integrazioni e dei passi esterni in `docs/RELEASE_REPORT_LANCIO.
 3. **Dipendenze vulnerabili:** `postcss` dentro `next` (alta), `zod` < 4.6.6 (consumo di memoria con collezioni molto grandi, alta), catena `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` → `zod` (alta), `next` (media). Le correzioni proposte da npm sono aggiornamenti maggiori (`next` 16, `zod` 4): vanno fatti in un passo dedicato con build e collaudo completi, non insieme al redesign.
 4. **Percorsi mancanti** rispetto al master prompt: «Ho scritto con supporto AI» e «Ho pubblicato ma non vendo» non hanno una pagina (per il secondo esiste solo la richiesta di promozione `/contatti?motivo=promozione`). Gli altri quattro bisogni sono coperti dai percorsi esistenti.
 5. **Magazine:** «Guide e risorse» ha 3 guide pubblicate. Le 12 schede in `content/blog/` sono tracce da scrivere (`pubblicato: false`), giustamente nascoste. Mancano categorie, ricerca, autori e data nell'indice. Il master prompt parla di `proemios.it/blog`, ma il dominio è `proemios.io`: la rivista resta su `/blog` del dominio principale.
-6. **Tipografia da decidere:** Bodoni Moda ha aste molto sottili; ai corpi piccoli e medi (titoli dei riquadri, sottotitoli, numeri dei passi) si legge peggio, soprattutto su schermi chiari. Confronto in §4.
+6. **Tipografia (risolto, vedi §4):** Bodoni Moda ha aste molto sottili; ai corpi piccoli e medi (titoli dei riquadri, sottotitoli, numeri dei passi) si legge peggio, soprattutto su schermi chiari. Confronto in §4.
 
 ### P2, usabilità
 
@@ -75,7 +75,7 @@ Schermate: `docs/audit-master/tipografia-confronto.jpg` (homepage, editing e pre
 | Lettura | contrasto forte, aste sottili: elegante nei titoli grandi, debole sotto i 24 px | aste più piene, si legge bene anche nei sottotitoli e nel preventivatore | più libresca e calda, corsivo molto marcato |
 | Carattere | il più «da copertina» | il più sobrio e da studio editoriale | il più vicino alla pagina stampata |
 
-Proposta: **Source Serif 4 per titoli e testo, Manrope per interfaccia, preventivatore e dashboard**, con Bodoni Moda solo per il logotipo e per pochi titoli molto grandi (apertura della homepage). Corsivo solo nelle citazioni e nelle parole evidenziate, non nei titoli funzionali. Entrambi i caratteri sono liberi (SIL OFL) e verrebbero ospitati in `public/fonts/brand/` come gli attuali, senza servizi esterni. Da applicare solo dopo l'approvazione.
+Proposta: **Source Serif 4 per titoli e testo, Manrope per interfaccia, preventivatore e dashboard**, con Bodoni Moda solo per il logotipo e per pochi titoli molto grandi (apertura della homepage). Corsivo solo nelle citazioni e nelle parole evidenziate, non nei titoli funzionali. Entrambi i caratteri sono liberi (SIL OFL) e verrebbero ospitati in `public/fonts/brand/` come gli attuali, senza servizi esterni. **Approvata e applicata il 20 dicembre 2026** (`app/editorial.css`, `app/arte.css`, `app/layout.tsx`; Schibsted Grotesk rimosso). Verifica dopo il cambio: collaudo 34 PASS · 0 FAIL, axe senza violazioni su 6 pagine, Lighthouse telefono `/` 96, `/preventivo` 98, `/analisi-manoscritto` 98, accessibilità 100.
 
 ## 5. Kalamos: cosa si calcola davvero
 
