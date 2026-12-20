@@ -198,7 +198,7 @@ export async function automationDrafts(request: Request, actor: Actor, action?: 
   }
   if (request.method === "PUT" && !action) {
     demand(actor, "automation.draft");
-    const body = await readBody(request, z.object({ value: z.record(z.unknown()) }).strict());
+    const body = await readBody(request, z.object({ value: z.record(z.string(), z.unknown()) }).strict());
     const parsed = recoveryRulesSchema.safeParse({ ...body.value, approvedAt: new Date().toISOString(), approvedBy: `bozza:${actor.id}` });
     if (!parsed.success) throw new PlatformError(422, "INVALID_AUTOMATION", "Controlla i passi dell'automazione: ritardo in ore, canale (email o task) e scopo.");
     await getDb().insert(platformSettings).values({ key: "recovery-rules-draft", value: parsed.data }).onConflictDoUpdate({ target: platformSettings.key, set: { value: parsed.data, updatedAt: new Date() } });

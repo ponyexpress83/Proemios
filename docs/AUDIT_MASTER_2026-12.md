@@ -43,7 +43,7 @@ Dettaglio delle integrazioni e dei passi esterni in `docs/RELEASE_REPORT_LANCIO.
 
 1. **Homepage troppo lunga:** 11.420 px su desktop, 15.161 px su telefono (390). Il master prompt chiede di ridurla senza perdere informazioni.
 2. **Pagine servizio sullo stesso schema:** le sette pagine hanno la stessa struttura e quasi la stessa altezza (2.880–3.730 px). Manca l'elemento distintivo per servizio (esempi di correzioni, livelli di editing, formati di copertina, passi della pubblicazione, canali di promozione senza risultati garantiti).
-3. **Dipendenze vulnerabili:** `postcss` dentro `next` (alta), `zod` < 4.6.6 (consumo di memoria con collezioni molto grandi, alta), catena `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` → `zod` (alta), `next` (media). Le correzioni proposte da npm sono aggiornamenti maggiori (`next` 16, `zod` 4): vanno fatti in un passo dedicato con build e collaudo completi, non insieme al redesign.
+3. **Dipendenze vulnerabili:** `postcss` dentro `next` (alta), `zod` < 4.6.6 (consumo di memoria con collezioni molto grandi, alta), catena `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` → `zod` (alta), `next` (media). Le correzioni proposte da npm sono aggiornamenti maggiori (`next` 16, `zod` 4): vanno fatti in un passo dedicato con build e collaudo completi, non insieme al redesign. **Risolto il 20 dicembre** senza salti di versione di Next: zod 4.6.7, Next 15.5.31 con postcss 8.5.25 e `overrides` per la catena di Blob; `npm audit --omit=dev` a 0.
 4. **Percorsi mancanti** rispetto al master prompt: «Ho scritto con supporto AI» e «Ho pubblicato ma non vendo» non hanno una pagina (per il secondo esiste solo la richiesta di promozione `/contatti?motivo=promozione`). Gli altri quattro bisogni sono coperti dai percorsi esistenti.
 5. **Magazine:** «Guide e risorse» ha 3 guide pubblicate. Le 12 schede in `content/blog/` sono tracce da scrivere (`pubblicato: false`), giustamente nascoste. Mancano categorie, ricerca, autori e data nell'indice. Il master prompt parla di `proemios.it/blog`, ma il dominio è `proemios.io`: la rivista resta su `/blog` del dominio principale.
 6. **Tipografia (risolto, vedi §4):** Bodoni Moda ha aste molto sottili; ai corpi piccoli e medi (titoli dei riquadri, sottotitoli, numeri dei passi) si legge peggio, soprattutto su schermi chiari. Confronto in §4.
@@ -91,7 +91,7 @@ Dal browser (`lib/local-stats.ts`, `lib/metrics.ts`): parole, frasi, lettere, pa
 5. Kalamos: risultati visivi e richiesta del report separata dai consensi.
 6. Magazine: indice con categorie, ricerca e autori; nessun articolo o autore inventato.
 7. Area autore: verifica delle voci del §23 (testo del prompt interrotto a «Non trasformarla in un CRM complesso dal punto di vista»).
-8. Aggiornamenti di sicurezza (`next`, `zod`, `@vercel/blob`) in un passo a sé.
+8. ~~Aggiornamenti di sicurezza (`next`, `zod`, `@vercel/blob`) in un passo a sé~~ fatti in un commit separato: `npm audit --omit=dev` a 0 (dettaglio in `docs/SECURITY_PRIVACY.md`, «Dipendenze»).
 
 ## 7. Homepage più corta (Sprint A, 20 dicembre 2026)
 

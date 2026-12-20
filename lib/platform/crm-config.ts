@@ -174,7 +174,7 @@ export async function crmSettings(request: Request, actor: Actor, sub?: string) 
   if (request.method !== "PUT") throw notFound();
   demand(actor, "settings.manage");
   demandRecent(actor);
-  const body = await readBody(request, z.object({ key: z.enum(Object.keys(SCHEMAS) as [Key, ...Key[]]), value: z.record(z.unknown()), preview: z.boolean().default(false) }).strict());
+  const body = await readBody(request, z.object({ key: z.enum(Object.keys(SCHEMAS) as [Key, ...Key[]]), value: z.record(z.string(), z.unknown()), preview: z.boolean().default(false) }).strict());
   const parsed = SCHEMAS[body.key].safeParse({ ...body.value, approvedAt: new Date().toISOString(), approvedBy: actor.id });
   if (!parsed.success) throw new PlatformError(422, "INVALID_POLICY", "Controlla i valori della regola.", Object.fromEntries(parsed.error.issues.map((i) => [i.path.join("."), i.message])));
   const value = parsed.data as Record<string, unknown> & { version: string };

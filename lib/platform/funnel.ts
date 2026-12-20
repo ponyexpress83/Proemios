@@ -33,7 +33,7 @@ export async function publicFunnelEvent(request: Request) {
         name: z.enum(UI_EVENTS),
         quoteId: z.string().uuid().optional(),
         visitor: z.string().regex(/^[a-z0-9-]{8,64}$/).optional(),
-        meta: z.record(z.union([z.string().max(60), z.number(), z.boolean()])).optional(),
+        meta: z.record(z.string(), z.union([z.string().max(60), z.number(), z.boolean()])).optional(),
       })
       .strict(),
   );

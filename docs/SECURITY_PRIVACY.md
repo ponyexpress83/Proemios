@@ -56,13 +56,27 @@ Nel registro ogni file porta come è stato accettato: `scanner` o `inspection`.
 
 ## Dipendenze
 
-Controllo del 12/12 con `npm audit`.
+### Controllo del 20 dicembre 2026 (master prompt PR 35, §5)
+
+`npm audit --omit=dev` prima: 6 avvisi (5 alti, 1 moderato). **Dopo: 0.** Nessun salto di versione principale di Next, nessun `npm audit fix --force`.
+
+| Avviso | Pacchetto e percorso | Raggiungibile? | Correzione |
+|---|---|---|---|
+| GHSA-mrhx-c7xc-m3w5 (alto): esaurimento di memoria validando raccolte grandi con vincoli | `zod` 3.25.76, usato dall'app per validare ogni richiesta | Sì, in teoria: gli input pubblici passano da zod. Già limitato da `readBody` (corpo oltre 100 KB rifiutato) e dai `.max()` sulle liste | `zod` 4.6.7. Cambi nel codice: `z.record` con la chiave esplicita (12 punti), `z.partialRecord` dove la chiave è un elenco chiuso (resta facoltativa come in zod 3), un `errorMap` diventato `message`. Nessun `.default({})` dipendeva da valori interni. I messaggi predefiniti in inglese di zod cambiano formulazione; i messaggi italiani scritti negli schemi no. Corregge anche `better-call` (dentro Better Auth), che chiedeva zod 4 e riceveva zod 3 |
+| Stesso avviso, via `@vercel/blob` 2.8.1 → `@vercel/oidc` → `@vercel/cli-config` → `zod` 4.1.11 | caricamento dei file | Poco: `cli-config` legge la configurazione locale della CLI, non dati degli utenti | `overrides` in `package.json`: `@vercel/cli-config` usa `zod` ^4.6.7. `@vercel/blob` 3.0 (versione principale) non serve |
+| GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q, GHSA-fxqj-rqcc-2cmp, GHSA-r28c-9q8g-f849 (alti): XSS nell'output e lettura di file `.map` tramite `sourceMappingURL` | `postcss` 8.4.31 dentro `next` | No a runtime: postcss lavora solo i CSS del repository durante la build | `overrides`: `next` usa `postcss` ^8.5.25 (stessa serie 8.x). Next da 15.5.29 a 15.5.31 (ultima della serie 15.5) |
+| Avviso moderato su `next` | solo per il postcss incluso | come sopra | risolto con la riga precedente |
+
+Strumenti di sviluppo (`npm audit` completo, non vanno in produzione): corretti senza salti di versione `brace-expansion` e `semver`. Restano 7 avvisi che chiedono versioni principali nuove: `vitest` 3 → 5 (e `tinypool`, `@vitest/mocker`: riguardano il server dei test, che gira solo in locale e in CI) e `drizzle-kit` (esbuild del suo server di sviluppo, che non usiamo). Piano: Vitest 5 in un passo a sé con la suite completa; `drizzle-kit` quando esce la 1.0 stabile.
+
+**Verifiche dopo l'aggiornamento:** typecheck pulito, lint invariato (1 avviso preesistente), vitest 334/334 (compresi i test di integrazione su PGlite), build di produzione riuscita, collaudo del sito nel browser 34 PASS · 0 FAIL · 2 NOT TESTED. **Rollback:** ripristinare `package.json`, `package-lock.json` e i 10 file di `lib/` del commit di sicurezza (`git revert` del solo commit) e rifare `npm ci`.
+
+Prima di caricare manoscritti reali restano da chiudere i punti P0 del lancio (staging con chiavi di test, verifica dell'area autore e del Vault): questo aggiornamento toglie gli avvisi critici e alti di produzione, non sostituisce quel collaudo.
+
+### Controllo del 12 dicembre 2026
 
 - **Corretto:** Next.js aggiornato da 15.5.22 a 15.5.29. La versione precedente aveva avvisi critici: esecuzione di codice remoto senza autenticazione nell'ottimizzazione delle immagini, avvelenamento della cache, esposizione di cookie sulle route Edge. Aggiornati anche undici, sharp, @xmldom/xmldom e cross-spawn.
-- **Restano aperti**, perché la correzione richiede un salto di versione maggiore:
-  - zod 3: esaurimento di memoria validando raccolte molto grandi. Mitigato dai limiti di dimensione delle richieste e delle liste negli schemi. Passare a zod 4 tocca tutte le validazioni: pianificato dopo il lancio.
-  - postcss incluso in Next.js: riguarda la lavorazione di CSS non fidati, che il sito non fa.
-  - @vercel/blob: dipende dallo stesso avviso di zod.
+- Restavano aperti zod 3, postcss incluso in Next.js e @vercel/blob: chiusi il 20 dicembre (sopra).
 - **Da fare a ogni rilascio:** `npm audit --omit=dev` e aggiornamento di Next.js all'ultima versione della serie.
 
 ## Da validare con un legale

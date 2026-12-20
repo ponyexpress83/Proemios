@@ -168,7 +168,7 @@ async function dealUpdate(request: Request, actor: Actor, id: string) {
         lostNote: z.string().trim().max(1000).optional(),
         ownerId: z.string().min(1).max(100).nullable().optional(),
         reason: z.string().trim().min(3).max(300).optional(),
-        custom: z.record(z.unknown()).optional(),
+        custom: z.record(z.string(), z.unknown()).optional(),
       })
       .strict(),
   );

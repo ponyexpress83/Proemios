@@ -187,7 +187,7 @@ const simulateSchema = z
     at: z.string().datetime().optional(),
     contactEmail: z.string().email().max(320).optional(),
     /** Regola in bozza da confrontare con quella in vigore (non viene salvata). */
-    draft: z.record(z.unknown()).optional(),
+    draft: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 async function simulateWith(rules: AssignmentRules, candidates: AssignmentCandidate[], input: z.infer<typeof simulateSchema>, openOwner: { userId: string; active: boolean } | null) {

@@ -131,7 +131,7 @@ export const gateAnalisiSchema = z.object({
    * del suo testo sia analizzato con un fornitore AI, dopo aver letto come
    * viene trattato (finalità G in docs/PRIVACY_DATA_MAP.md).
    */
-  consensoPrivacy: z.literal(true, { errorMap: () => ({ message: "Conferma di aver letto come trattiamo l’estratto e di voler avviare l’analisi." }) }),
+  consensoPrivacy: z.literal(true, { message: "Conferma di aver letto come trattiamo l’estratto e di voler avviare l’analisi." }),
   consensoMarketing: z.boolean().default(false),
 });
 
