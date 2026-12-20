@@ -9,7 +9,7 @@ import { Filetto, Etichetta, cx } from "@/components/ui/primitivi";
 import { euro, numero } from "@/lib/format";
 import { PREVENTIVO } from "@/config/copy";
 import type { QuoteResult } from "@/lib/pricing";
-import { euroCents, withVat, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { type QuoteRequestDetails } from "@/lib/service-catalog";
 import { Costi, Importi, vociPacchetto } from "./costi";
 
 /**
