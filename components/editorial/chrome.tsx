@@ -5,6 +5,7 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "./link";
 import { Logo } from "./brand";
 import { BRAND } from "@/config/brand";
+import { TITOLARE } from "@/config/legal";
 import { services, paths } from "@/lib/editorial-content";
 const nav: [string, string][] = [
   ["Servizi", "/servizi"],
@@ -166,7 +167,7 @@ export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} Proemios</span>
           <span>Una storia alla volta.</span>
-          <span>Un servizio di Smart Content S.r.l.s.</span>
+          <span>Un servizio di {TITOLARE.ragioneSociale}</span>
           {accountsReady ? (
             <span className="footer-riservato">
               <Link href="/accesso-team">Accesso team</Link> · <Link href="/accesso-partner">Accesso partner</Link>
@@ -176,6 +177,9 @@ export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
             Iniziamo dal tuo progetto <ArrowRight size={16} />
           </Link>
         </div>
+        <p className="footer-legale">
+          {TITOLARE.ragioneSociale} · {TITOLARE.sedeLegale} · P. IVA e C.F. {TITOLARE.partitaIva} · {TITOLARE.registroImprese} · Capitale sociale {TITOLARE.capitaleSociale} · PEC {TITOLARE.pec}
+        </p>
       </div>
     </footer>
   );

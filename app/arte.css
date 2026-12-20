@@ -72,6 +72,13 @@ body:has(#mobile-nav) .proemios-public .mobile-cta {
 .proemios-public .footer {
   background: #0e1229;
 }
+/* Dati societari obbligatori (art. 2250 c.c.), su ogni pagina pubblica. */
+.proemios-public .footer-legale {
+  margin: 14px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  color: rgb(250 248 245 / 0.62);
+}
 
 /* ── Tipografia e pezzi comuni ─────────────────────────────────────────── */
 .hp-arte .ar-display {
