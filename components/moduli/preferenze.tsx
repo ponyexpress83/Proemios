@@ -14,6 +14,7 @@ export function Preferenze({ token }: { token: string }) {
   const [esito, setEsito] = useState("");
   const [invio, setInvio] = useState(false);
   useEffect(() => {
+    if (!token) { setErrore("Link non valido o scaduto. Scrivici e provvediamo noi."); return; }
     fetch(`/api/consensi/preferenze?t=${encodeURIComponent(token)}`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.errore ?? "Link non valido."); return d as Vista; })
       .then((d) => { setVista(d); setBozza({ marketingEmail: d.marketingEmail, marketingWhatsapp: d.marketingWhatsapp, callbackPhone: d.callbackPhone }); })
