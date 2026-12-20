@@ -14,20 +14,24 @@
  *
  * Nessun portfolio, nessuna recensione, nessuna persona: servono materiali
  * reali e autorizzati (vedi docs/design-fase-5/README.md).
+ *
+ * Dicembre 2026 (master prompt PR 35, §2): pagina accorciata. Ordine:
+ * apertura, sei bisogni, sette servizi, confronto correzione/editing,
+ * preventivo, Kalamos, metodo e consulenze, guide, chiusura. Domande
+ * frequenti e area autore esplorabile stanno in /come-funziona
+ * (mappa in docs/AUDIT_MASTER_2026-12.md).
  * Stile in app/varianti/arte.css sotto `.hp-arte`.
  */
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/editorial/link";
 import { MobileCta } from "@/components/editorial/landing-sections";
-import { services, workflow } from "@/lib/editorial-content";
-import { HOME_FAQ } from "@/lib/home-faq";
-import { defaultConsultationCatalog, consultationPriceLabel } from "@/lib/consultations";
+import { services, workflow, articles } from "@/lib/editorial-content";
+import { defaultConsultationCatalog } from "@/lib/consultations";
 import { AssistantLauncher } from "./assistant-launcher";
 import { RossoBlu } from "./rosso-blu";
-import { AnteprimaPreventivo, AreaAutoreDemo } from "./arte-client";
-import { FOTO } from "./varianti-foto";
-import { DEMO_TEXT, HERO, PENCILS_LEAD, PATHS, FAMIGLIA, SERVICE_BLURB, QUOTE_FACTORS, TRUST, calamoRows } from "./home-copy";
+import { AnteprimaPreventivo } from "./arte-client";
+import { DEMO_TEXT, HERO, PENCILS_LEAD, NEEDS, FAMIGLIA, SERVICE_BLURB, TRUST, calamoRows } from "./home-copy";
 
 /** Sottolineatura a mano libera, in corallo: si traccia quando la parola entra in vista. */
 function Sottolineato({ children }: { children: React.ReactNode }) {
@@ -90,10 +94,10 @@ function Hero() {
 
 function Pencils() {
   return (
-    <section className="ar-sez ar-pencils" aria-labelledby="hp-pencils-title">
+    <section className="ar-sez ar-sez--breve ar-pencils" aria-labelledby="hp-pencils-title">
       <div className="hp-wrap ar-pencils__grid">
         <header className="ar-head">
-          <p className="ar-num">01</p>
+          <p className="ar-num">03</p>
           <h2 id="hp-pencils-title" className="ar-title">Correggere non è <em>editare</em>.</h2>
           <p>{PENCILS_LEAD}</p>
           <div className="ar-pencils__links">
@@ -111,38 +115,26 @@ function Pencils() {
   );
 }
 
-const PATH_FOTO = ["manoscrittoDettaglio", "penna", "caratteri"] as const;
-const PATH_CTA = ["Calcola per il tuo libro", "Parti dalla tua idea", "Scegli il servizio"];
-const PATH_TONO = ["bordeaux", "salvia", "sabbia"] as const;
-
 function Paths() {
   return (
-    <section className="ar-sez ar-paths" aria-labelledby="hp-paths-title">
+    <section className="ar-sez ar-sez--breve ar-paths" aria-labelledby="hp-paths-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
-          <p className="ar-num">02</p>
+          <p className="ar-num">01</p>
           <h2 id="hp-paths-title" className="ar-title">Da dove parti?</h2>
+          <p>Sei punti di partenza, un percorso per ciascuno. Se il tuo non c’è, <Link href="/percorsi" className="hp-link">guarda tutti i percorsi</Link>.</p>
         </header>
-        <ul className="ar-paths__lista">
-          {PATHS.map(({ title, text, href }, i) => {
-            const f = FOTO[PATH_FOTO[i]!];
-            return (
-              <li key={href} data-tono={PATH_TONO[i]}>
-                <Link href={href} className="ar-path">
-                  <span className="ar-path__foto">
-                    <Image src={f.src} alt={f.alt} width={f.w} height={f.h} sizes="(max-width: 760px) 100vw, 33vw" />
-                  </span>
-                  <span className="ar-path__corpo">
-                    <span className="ar-path__n" aria-hidden="true">{["I", "II", "III"][i]}</span>
-                    <strong>{title}</strong>
-                    <span>{text}</span>
-                    <span className="ar-path__cta">{PATH_CTA[i]} <ArrowUpRight size={18} aria-hidden /></span>
-                  </span>
-                </Link>
-                <small className="ar-credito">{f.credit}</small>
-              </li>
-            );
-          })}
+        <ul className="ar-bisogni">
+          {NEEDS.map(({ title, text, href }, i) => (
+            <li key={href}>
+              <Link href={href} className="ar-bisogno">
+                <span className="ar-bisogno__n" aria-hidden="true">{["I", "II", "III", "IV", "V", "VI"][i]}</span>
+                <strong>{title}</strong>
+                <span>{text}</span>
+                <ArrowUpRight size={18} aria-hidden className="ar-bisogno__freccia" />
+              </Link>
+            </li>
+          ))}
         </ul>
       </div>
     </section>
@@ -152,10 +144,10 @@ function Paths() {
 function Kalamos() {
   const rows = calamoRows();
   return (
-    <section className="ar-sez ar-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
+    <section className="ar-sez ar-sez--breve ar-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
       <div className="hp-wrap ar-calamo__grid">
         <div className="ar-calamo__copy">
-          <p className="ar-num">03</p>
+          <p className="ar-num">05</p>
           <h2 id="hp-calamo-title" className="ar-title">Il tuo manoscritto è pronto per il prossimo passo?</h2>
           <p><strong className="ar-calamo__nome">Kalamos</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
           <ol className="ar-passi">
@@ -193,35 +185,32 @@ function Kalamos() {
 
 function Services() {
   return (
-    <section className="ar-sez ar-services" aria-labelledby="hp-services-title">
+    <section className="ar-sez ar-sez--breve ar-services" aria-labelledby="hp-services-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
-          <p className="ar-num">04</p>
+          <p className="ar-num">02</p>
           <h2 id="hp-services-title" className="ar-title">Sette mestieri del libro, un solo referente.</h2>
           <p>Scegli un servizio o l’intero percorso. Ogni lavorazione ha un responsabile e passa dalla tua approvazione.</p>
         </header>
-        <div className="ar-rivista">
-          <figure className="ar-rivista__copertina">
-            <Image src="/images/editorial-hero.webp" alt="Un volume rilegato corallo accanto a una pila di fogli scritti a mano" width={1000} height={1000} sizes="(max-width: 760px) 100vw, 40vw" />
-            <figcaption>
-              <span>Dal testo al libro</span>
-              <small>Immagine illustrativa dell’archivio del progetto, non un libro pubblicato</small>
-            </figcaption>
-          </figure>
-          <ul className="ar-rivista__voci">
-            {services.map((s, i) => (
-              <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
-                <Link href={`/servizi/${s.slug}`}>
-                  <span className="ar-rivista__n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                  <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
-                  <span>{SERVICE_BLURB[s.slug] ?? s.lead}</span>
-                  <span className="ar-segnalibro" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <Link href="/servizi" className="hp-link">Tutti i servizi</Link>
+        <ul className="ar-catalogo">
+          {services.map((s, i) => (
+            <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
+              <Link href={`/servizi/${s.slug}`}>
+                <span className="ar-catalogo__n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
+                <span>{SERVICE_BLURB[s.slug] ?? s.lead}</span>
+              </Link>
+            </li>
+          ))}
+          <li className="ar-catalogo__singolo">
+            <Link href="/preventivo?singolo=1">
+              <strong>Ti serve un solo servizio?</strong>
+              <span>Una lavorazione, senza pacchetti aggiunti.</span>
+              <span className="ar-catalogo__cta">Calcola il preventivo <ArrowUpRight size={16} aria-hidden /></span>
+            </Link>
+          </li>
+        </ul>
+        <Link href="/servizi" className="hp-link">Tutti i servizi, nel dettaglio</Link>
       </div>
     </section>
   );
@@ -229,20 +218,12 @@ function Services() {
 
 function QuoteSection() {
   return (
-    <section className="ar-sez ar-quote" aria-labelledby="hp-quote-title">
+    <section className="ar-sez ar-sez--breve ar-quote" aria-labelledby="hp-quote-title">
       <div className="hp-wrap ar-quote__grid">
         <header className="ar-head">
-          <p className="ar-num">05</p>
+          <p className="ar-num">04</p>
           <h2 id="hp-quote-title" className="ar-title">Ogni libro è diverso. Anche il suo preventivo.</h2>
           <p>Il prezzo dipende da come è fatto il tuo progetto. Configuralo in pochi minuti: ottieni una stima subito, senza lasciare dati, e se vuoi un preventivo verificato dal team.</p>
-          <dl className="ar-fattori">
-            {QUOTE_FACTORS.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
           <div className="ar-quote__actions">
             <AssistantLauncher />
           </div>
@@ -254,8 +235,9 @@ function QuoteSection() {
 }
 
 function Method() {
+  const consulenze = defaultConsultationCatalog.items.filter((c) => c.active);
   return (
-    <section className="ar-sez ar-method" aria-labelledby="hp-method-title">
+    <section className="ar-sez ar-sez--breve ar-method" aria-labelledby="hp-method-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
           <p className="ar-num">06</p>
@@ -271,7 +253,6 @@ function Method() {
             </li>
           ))}
         </ol>
-        <AreaAutoreDemo />
         <dl className="ar-fiducia">
           {TRUST.map(({ title, text }) => (
             <div key={title}>
@@ -281,66 +262,50 @@ function Method() {
           ))}
         </dl>
         <div className="ar-method__links">
-          <Link href="/come-funziona" className="hp-link hp-link--light">Come funziona, fase per fase</Link>
+          <Link href="/come-funziona" className="hp-link hp-link--light">Come funziona, con l’area autore e le domande frequenti</Link>
           <Link href="/chi-siamo" className="hp-link hp-link--light">Chi siamo</Link>
+        </div>
+        <div className="ar-consulenze" id="consulenze">
+          <div>
+            <h3 id="hp-consult-title">Un professionista al tuo fianco, prima di decidere.</h3>
+            <p>Il colloquio conoscitivo è gratuito; per un parere sul testo c’è la consulenza con un editor.</p>
+          </div>
+          <ul>
+            {consulenze.map((c) => (
+              <li key={c.key}>
+                <Link href={`/contatti?motivo=consulenza&tipo=${c.key}`} className="hp-link hp-link--light">
+                  {c.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>
   );
 }
 
-function Consultations() {
-  const catalog = defaultConsultationCatalog;
-  const f = FOTO.scrivania;
+function Magazine() {
   return (
-    <section className="ar-sez ar-consult" id="consulenze" aria-labelledby="hp-consult-title">
-      <div className="hp-wrap ar-consult__grid">
-        <div className="ar-consult__lato">
-          <header className="ar-head">
-            <p className="ar-num">07</p>
-            <h2 id="hp-consult-title" className="ar-title">Un professionista al tuo fianco, prima di decidere.</h2>
-            <p>Il colloquio conoscitivo è gratuito; per un parere professionale sul testo c’è la consulenza con un editor.</p>
-          </header>
-          <figure className="ar-consult__foto">
-            <Image src={f.src} alt={f.alt} width={f.w} height={f.h} sizes="(max-width: 900px) 100vw, 36vw" />
-            <figcaption>{f.credit}</figcaption>
-          </figure>
-        </div>
-        <ol className="ar-consult__lista">
-          {catalog.items.filter((c) => c.active).map((c) => (
-            <li key={c.key} className={c.free ? "is-free" : undefined}>
-              <p className="ar-consult__prezzo">{consultationPriceLabel(c, catalog)}</p>
-              <h3>{c.title}</h3>
-              <p className="ar-consult__chi">{c.who}</p>
-              <p>{c.description}</p>
-              <Link href={`/contatti?motivo=consulenza&tipo=${c.key}`} className="hp-link">
-                {c.free ? "Richiedi il colloquio" : "Richiedi la consulenza"}
+    <section className="ar-sez ar-sez--breve ar-magazine" aria-labelledby="hp-magazine-title">
+      <div className="hp-wrap">
+        <header className="ar-head ar-head--riga">
+          <p className="ar-num">07</p>
+          <h2 id="hp-magazine-title" className="ar-title">Guide per chi scrive.</h2>
+          <p>Come lavora un editor, come preparare il testo, cosa succede prima della stampa.</p>
+        </header>
+        <ul className="ar-guide">
+          {articles.map((a) => (
+            <li key={a.slug}>
+              <Link href={`/blog/${a.slug}`}>
+                <span className="ar-guide__tag">{a.tag}</span>
+                <strong>{a.title}</strong>
+                <span>{a.summary}</span>
               </Link>
             </li>
           ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-function Faq() {
-  return (
-    <section className="ar-sez ar-faq" aria-labelledby="hp-faq-title">
-      <div className="hp-wrap ar-faq__grid">
-        <header className="ar-head">
-          <p className="ar-num">08</p>
-          <h2 id="hp-faq-title" className="ar-title">Prima di iniziare.</h2>
-          <p>Non trovi la risposta? <Link href="/contatti" className="hp-link">Scrivici</Link></p>
-        </header>
-        <div className="ar-faq__lista">
-          {HOME_FAQ.map((q) => (
-            <details key={q.q}>
-              <summary>{q.q}</summary>
-              <p>{q.a}</p>
-            </details>
-          ))}
-        </div>
+        </ul>
+        <Link href="/blog" className="hp-link">Tutte le guide</Link>
       </div>
     </section>
   );
@@ -369,14 +334,13 @@ export function ArteHomePage() {
   return (
     <div className="hp hp-arte">
       <Hero />
-      <Pencils />
       <Paths />
-      <Kalamos />
       <Services />
+      <Pencils />
       <QuoteSection />
+      <Kalamos />
       <Method />
-      <Consultations />
-      <Faq />
+      <Magazine />
       <FinalCta />
       <MobileCta />
     </div>

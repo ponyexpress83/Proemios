@@ -15,6 +15,8 @@ import {
   BeforeAfter,
 } from "./proemios";
 import { services, paths, articles, serviceFaq, sharedFAQ } from "@/lib/editorial-content";
+import { METODO_FAQ } from "@/lib/home-faq";
+import { AreaAutoreDemo } from "@/components/home/arte-client";
 
 export const routeTitles: Record<string, string> = {
   servizi: "Servizi editoriali",
@@ -183,6 +185,8 @@ function ServicePage({ slug }: { slug: string }) {
 }
 function PathPage({ slug }: { slug: string }) {
   const p = paths.find((x) => x.slug === slug)!;
+  // La promozione di un libro già uscito non passa dal preventivatore: ha una richiesta dedicata.
+  const cta = "ctaHref" in p && p.ctaHref ? p.ctaHref : "/preventivo?percorso=" + p.slug;
   return (
     <Shell>
       <Intro
@@ -195,7 +199,7 @@ function PathPage({ slug }: { slug: string }) {
         }
         description={p.description}
         crumb={"percorsi/" + slug}
-        ctaHref={"/preventivo?percorso=" + p.slug}
+        ctaHref={cta}
         aside={
           <>
             <div className="big-icon">
@@ -207,7 +211,7 @@ function PathPage({ slug }: { slug: string }) {
               partenza e le fasi che servono.
             </p>
             <Link
-              href={"/preventivo?percorso=" + p.slug}
+              href={cta}
               className="text-link"
               style={{ marginTop: 20 }}
             >
@@ -264,14 +268,14 @@ function PathPage({ slug }: { slug: string }) {
                 responsabilità definite.
               </p>
             </div>
-            <Link href={"/preventivo?percorso=" + p.slug} className="button">
+            <Link href={cta} className="button">
               Inizia da qui <ArrowRight size={18} />
             </Link>
           </div>
         </div>
       </section>
       <Platform />
-      <CTA href={"/preventivo?percorso=" + p.slug} />
+      <CTA href={cta} />
     </Shell>
   );
 }
@@ -454,7 +458,18 @@ export function InternalPage({ route }: { route: string }) {
             <Timeline />
           </div>
         </section>
-        <Platform />
+        <section className="hp hp-arte" aria-labelledby="cf-area-title">
+          <div className="ar-sez ar-sez--breve ar-method">
+            <div className="hp-wrap">
+              <header className="ar-head ar-head--riga">
+                <p className="ar-num">IL TUO SPAZIO PROEMIOS</p>
+                <h2 id="cf-area-title" className="ar-title">Il tuo libro, sempre sotto gli occhi.</h2>
+                <p>Revisioni, messaggi, approvazioni, pagamenti e consegne in un solo posto. Esplora l’area autore con dati dimostrativi.</p>
+              </header>
+              <AreaAutoreDemo />
+            </div>
+          </div>
+        </section>
         <section className="section">
           <div className="detail-grid container">
             <div>
@@ -486,22 +501,7 @@ export function InternalPage({ route }: { route: string }) {
             </div>
             <div>
               <h2>Le domande frequenti.</h2>
-              <FAQ
-                items={[
-                  [
-                    "Quando inizia il lavoro?",
-                    "Dopo la definizione e l’accettazione della proposta, con i materiali e le condizioni concordate.",
-                  ],
-                  [
-                    "Quanto dura un progetto?",
-                    "Dipende da lunghezza, interventi richiesti e tempi di feedback. Il calendario viene condiviso nel piano di lavoro.",
-                  ],
-                  [
-                    "Posso cambiare il perimetro?",
-                    "Sì, valutiamo insieme l’effetto della modifica su tempi e costi prima di procedere.",
-                  ],
-                ]}
-              />
+              <FAQ items={METODO_FAQ} />
             </div>
           </div>
         </section>

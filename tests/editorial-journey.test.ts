@@ -82,14 +82,19 @@ describe("brief e passaggio facoltativo", () => {
     expect(applyAnalysisWords(brief, -1)).toBe(brief);
   });
   it("mappa la quinta pagina a un prezzo supportato conservandone il contesto", () => {
-    expect(paths).toHaveLength(5);
+    expect(paths).toHaveLength(7);
     expect(paths.map((p) => p.slug)).toEqual([
       "libro-gia-scritto",
       "idea-da-sviluppare",
       "memoir",
       "libro-professionale",
       "storia-impresa",
+      "scritto-con-ai",
+      "libro-pubblicato",
     ]);
+    // Testo scritto con l'AI: si parte da un testo finito; il libro già pubblicato va alla richiesta di promozione.
+    expect(quotePrefill({ percorso: "scritto-con-ai" })).toMatchObject({ statoTesto: "finito-da-revisionare", contesto: expect.stringContaining("intelligenza artificiale") });
+    expect(paths.find((p) => p.slug === "libro-pubblicato")).toMatchObject({ ctaHref: "/contatti?motivo=promozione" });
     expect(quotePrefill({ percorso: paths[4]!.slug })).toMatchObject({
       tipo: "libro-professionale",
       contesto: expect.stringContaining("impresa"),

@@ -1,5 +1,6 @@
 import { InternalPage } from "@/components/editorial/internal-pages";
-import { metadatiPagina } from "@/lib/seo";
+import { METODO_FAQ } from "@/lib/home-faq";
+import { metadatiPagina, JsonLd, faqJsonLd } from "@/lib/seo";
 export const metadata = metadatiPagina({
   titolo: "Come funziona",
   descrizione:
@@ -7,5 +8,10 @@ export const metadata = metadatiPagina({
   path: "/come-funziona",
 });
 export default function Page() {
-  return <InternalPage route="come-funziona" />;
+  return (
+    <>
+      <JsonLd data={faqJsonLd(METODO_FAQ.map(([q, a]) => ({ q, a })))} />
+      <InternalPage route="come-funziona" />
+    </>
+  );
 }

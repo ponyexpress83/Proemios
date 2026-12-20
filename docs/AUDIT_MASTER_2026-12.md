@@ -58,6 +58,7 @@ Dettaglio delle integrazioni e dei passi esterni in `docs/RELEASE_REPORT_LANCIO.
 6. Nella colonna «La tua stima» la riga del servizio mostra l'imponibile accanto al totale IVA inclusa: da uniformare.
 7. Area autore: il caricamento del manoscritto usa ancora il pulsante nativo; barra laterale nei toni della fase 3, non della D.
 8. CLS intermittente su `/analisi-manoscritto` da telefono (arrivo del font).
+9. Lighthouse telefono 80–83 su `/come-funziona` e `/chi-siamo` (LCP simulato 4,7 s, misurato 0,2 s): il titolo dell'apertura carica il corsivo di Source Serif (128 KB) prima di disegnarsi. C'era già prima della homepage corta (`/chi-siamo` non è stata toccata). Rimedio proposto: niente corsivo nell'apertura delle pagine interne, oppure precaricare il corsivo solo dove serve.
 
 ### P3, estetici o evolutivi
 
@@ -84,10 +85,48 @@ Dal browser (`lib/local-stats.ts`, `lib/metrics.ts`): parole, frasi, lettere, pa
 ## 6. Cosa resta del master prompt, in ordine proposto
 
 1. Tipografia approvata → applicazione su token e scala (H1–H3, sottotitoli, testo, etichette, pulsanti, prezzi, stati).
-2. Homepage più corta, con la struttura del §6 del prompt e il comparatore conservato.
-3. Pagine servizio differenziate e due percorsi mancanti.
+2. ~~Homepage più corta~~ fatta: vedi §7.
+3. Pagine servizio differenziate (da fare); ~~due percorsi mancanti~~ aggiunti (§7).
 4. Preventivatore: telefono, colonna di riepilogo, tre esiti distinti (simulazione, «Richiedi il preventivo definitivo», acquisto diretto).
 5. Kalamos: risultati visivi e richiesta del report separata dai consensi.
 6. Magazine: indice con categorie, ricerca e autori; nessun articolo o autore inventato.
 7. Area autore: verifica delle voci del §23 (testo del prompt interrotto a «Non trasformarla in un CRM complesso dal punto di vista»).
 8. Aggiornamenti di sicurezza (`next`, `zod`, `@vercel/blob`) in un passo a sé.
+
+## 7. Homepage più corta (Sprint A, 20 dicembre 2026)
+
+Approvata dal titolare («procedi con la homepage più corta, mantenendo la direzione artistica e i caratteri approvati»). Stessa direzione D, stessi caratteri, stessi colori; cambia la gerarchia.
+
+**Altezze** (Chromium, `scrollHeight`, intestazione e piè di pagina inclusi):
+
+| | Prima | Dopo | Differenza |
+|---|---|---|---|
+| Desktop 1440 | 11.395 px | 7.858 px | −31% |
+| Telefono 390 | 15.044 px | 10.518 px | −30% |
+
+Schermate a pagina intera: `docs/audit-master/home-desktop-prima.jpg`, `home-desktop-dopo.jpg`, `home-telefono-prima.jpg`, `home-telefono-dopo.jpg` (catturate con movimento ridotto, così i titoli che salgono allo scorrimento sono già al loro posto).
+
+**Ordine nuovo:** apertura (Calcola il preventivo · Analizza il tuo testo) → 01 Da dove parti? (sei bisogni) → 02 sette servizi → 03 correzione o editing (confronto conservato) → 04 preventivo in breve → 05 Kalamos → 06 come lavoriamo, con le consulenze → 07 guide → chiusura.
+
+**Mappa di ciò che è cambiato**
+
+| Prima | Dopo |
+|---|---|
+| Tre percorsi con foto (Ho già scritto · Voglio scrivere · Un solo servizio) | Sei bisogni in un indice senza foto: ho già scritto, manoscritto da migliorare, idea da sviluppare, **scritto con il supporto dell'AI** (nuovo), voglio pubblicare, **ho pubblicato ma non vendo** (nuovo). «Un solo servizio» è ora l'ottava casella dei servizi (`/preventivo?singolo=1`) |
+| Sette servizi con la copertina illustrativa | Sette servizi in griglia compatta, senza immagine; sul telefono due colonne di soli titoli |
+| Preventivo con i cinque fattori di prezzo | Preventivo in breve senza l'elenco dei fattori (restano nel preventivatore e nelle domande frequenti) |
+| Metodo con l'area autore esplorabile | Metodo con fasi e garanzie; **area autore esplorabile spostata in `/come-funziona`** (sostituisce lì l'immagine statica) |
+| Consulenze in una sezione con foto | Consulenze in una riga dentro il metodo (`id="consulenze"`, tre link invariati) |
+| Domande frequenti (15) | **Spostate in `/come-funziona`**, unite alle tre del metodo, con dati strutturati `FAQPage` |
+| — | Nuovo blocco «Guide per chi scrive»: solo le tre guide pubblicate, nessuna bozza |
+| Telefono: demo delle misure di Kalamos | Nascosta sul telefono; restano i tre passi e il pulsante |
+
+Nessuna URL è cambiata; i link interni verso `/come-funziona`, `/percorsi`, `/servizi`, `/blog` sono nella pagina.
+
+**Due percorsi nuovi** (`lib/editorial-content.ts`): `/percorsi/scritto-con-ai` porta al preventivatore con «finito, da revisionare» e una nota di contesto per il team; nessuna promessa sui rilevatori, nessuna «umanizzazione», invito a verificare le regole della piattaforma (per esempio la dichiarazione dei contenuti AI su Amazon KDP). `/percorsi/libro-pubblicato` porta a `/contatti?motivo=promozione`, perché la promozione non ha un prezzo a listino; budget pubblicitario separato, nessuna vendita garantita.
+
+**Percorso più breve:** preventivo e analisi sono i due pulsanti dell'apertura, a un clic dalla homepage (e ripetuti nella chiusura e nella barra del telefono).
+
+**Verifiche** (locale, server di produzione `next start`): collaudo del sito 34 PASS · 0 FAIL · 2 NOT TESTED (F08 ora copre sette percorsi; F09 e F12 provano domande e area autore su `/come-funziona`); axe senza violazioni su `/` a 390, 768 e 1440, `/come-funziona`, i due percorsi nuovi; Lighthouse telefono `/` 97 prestazioni, 100 accessibilità (LCP 2,5 s, CLS 0); `/come-funziona` 81/99 (vedi P2.9, problema preesistente); vitest 334/334 (due test aggiornati: ordine delle sezioni e numero dei percorsi). Scritto nel codice e verificato in locale; **non ancora visto sull'anteprima Vercel** né in produzione.
+
+**Non fatto in questo passo:** pagine servizio differenziate, area team con i caratteri nuovi, preventivatore su telefono, problema del corsivo (P2.9).

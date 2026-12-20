@@ -74,7 +74,9 @@ function docx(text) {
 }
 
 const SERVICES = ["editing", "correzione-bozze", "ghostwriting", "copertina", "impaginazione", "pubblicazione", "promozione"];
-const PATHS = ["libro-gia-scritto", "idea-da-sviluppare", "memoir", "libro-professionale", "storia-impresa"];
+const PATHS = ["libro-gia-scritto", "idea-da-sviluppare", "memoir", "libro-professionale", "storia-impresa", "scritto-con-ai", "libro-pubblicato"];
+// La promozione di un libro già uscito va a una richiesta dedicata, non al preventivatore.
+const PATH_CTA = { "libro-pubblicato": "/contatti?motivo=promozione" };
 const euro = (s) => Number(s.replace(/[^\d,]/g, "").replace(",", "."));
 
 const browser = await chromium.launch();
@@ -139,15 +141,15 @@ await flow("F07", "Le CTA finali dei 7 servizi portano il servizio", async () =>
     ok(href === atteso, `${s}: ${href}`);
   }
 });
-await flow("F08", "Le CTA dei 5 percorsi portano il percorso", async () => {
+await flow("F08", "Le CTA dei 7 percorsi portano il percorso", async () => {
   for (const p of PATHS) {
     const r = await go("/percorsi/" + p); if (!r.ok()) throw new Error(`${p} ${r.status()}`);
     const href = await page.locator(".quote-section a.button").first().getAttribute("href");
-    ok(href === `/preventivo?percorso=${p}`, `${p}: ${href}`);
+    ok(href === (PATH_CTA[p] ?? `/preventivo?percorso=${p}`), `${p}: ${href}`);
   }
 });
 await flow("F09", "FAQ: la risposta si apre e si chiude", async () => {
-  await go("/");
+  await go("/come-funziona"); // le domande frequenti della homepage sono qui da dicembre 2026
   const d = page.locator("details").first();
   await d.locator("summary").click();
   ok(await d.evaluate((e) => e.open), "non si apre");
@@ -172,7 +174,7 @@ await flow("F11", "Cursore prima/dopo dell'editing con la tastiera", async () =>
   ok(before !== (await thumb.getAttribute("aria-valuenow")), "il valore non cambia");
 });
 await flow("F12", "Area autore dimostrativa: schede con le frecce, dati di prova dichiarati", async () => {
-  await go("/");
+  await go("/come-funziona"); // spostata dalla homepage a dicembre 2026
   const tabs = page.locator(".ar-demo__schede [role=tab]");
   ok(await tabs.count() >= 2, "schede assenti");
   await tabs.first().focus(); await page.keyboard.press("ArrowRight");

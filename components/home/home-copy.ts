@@ -23,6 +23,16 @@ export const PATHS = [
   { title: "Mi serve un solo servizio", text: "Una lavorazione — correzione, editing, copertina, impaginazione o ebook — senza pacchetti aggiunti.", href: "/preventivo?singolo=1" },
 ] as const;
 
+/** Homepage pubblica: i sei bisogni da cui parte chi arriva (master prompt PR 35, §2). */
+export const NEEDS = [
+  { title: "Ho già scritto un libro", text: "Dalla revisione alla pubblicazione: scegli tu fin dove arrivare.", href: "/percorsi/libro-gia-scritto" },
+  { title: "Ho un manoscritto da migliorare", text: "Struttura, ritmo e chiarezza, con la tua voce al centro.", href: "/servizi/editing" },
+  { title: "Ho un’idea da sviluppare", text: "Da appunti, ricordi o un progetto: lo costruiamo insieme, per fasi.", href: "/percorsi/idea-da-sviluppare" },
+  { title: "Ho scritto con il supporto dell’AI", text: "Un editing vero su voce, ripetizioni e coerenza. Nessuna promessa sui rilevatori.", href: "/percorsi/scritto-con-ai" },
+  { title: "Voglio pubblicare", text: "Formati, metadati, ISBN e piattaforme, con i controlli prima dell’uscita.", href: "/servizi/pubblicazione" },
+  { title: "Ho pubblicato, ma non vendo", text: "Rivediamo come si presenta il libro e prepariamo una promozione misurabile.", href: "/percorsi/libro-pubblicato" },
+] as const;
+
 /** Famiglie dei mestieri, codificate a colore in tutto il sistema. */
 export const FAMIGLIA: Record<string, "testo" | "forma" | "uscita"> = {
   "correzione-bozze": "testo",

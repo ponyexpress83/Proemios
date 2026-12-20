@@ -70,7 +70,8 @@ describe("redesign della homepage", () => {
   it("G · Kalamos ha una sezione dedicata con la sua CTA", () => {
     expect(home).toContain('id="analisi-gratuita"');
     expect(home).toContain("Il tuo manoscritto è pronto per il");
-    const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("ar-quote"));
+    // Da dicembre 2026 Kalamos viene dopo il preventivo e prima del metodo.
+    const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("ar-method"));
     expect(section).toMatch(/href="\/analisi-manoscritto"/);
     expect(section).toContain("non viene inviato né salvato");
   });

@@ -200,6 +200,42 @@ export const paths = [
     color: "sky",
     icon: "business",
   },
+  {
+    slug: "scritto-con-ai",
+    title: "Ho scritto con il supporto dell’AI",
+    short: "Un lavoro editoriale vero su un testo nato anche con strumenti di intelligenza artificiale.",
+    description:
+      "Molti autori usano strumenti di intelligenza artificiale per scrivere, riordinare o tradurre. Leggiamo il testo come un editor: ripetizioni, passaggi generici, voce non uniforme, coerenza di fatti, nomi e personaggi. Interveniamo perché il libro suoni come te. Non promettiamo risultati sui rilevatori automatici e non offriamo «umanizzazioni» per aggirare controlli: offriamo editing.",
+    steps: [
+      "Lettura e valutazione del testo",
+      "Editing di voce, ritmo e coerenza",
+      "Verifica di fatti, nomi e citazioni",
+      "Correzione di bozze e preparazione alla pubblicazione",
+    ],
+    materials: [
+      "Il testo nella versione più recente",
+      "Cosa hai scritto tu e cosa è nato con l’AI, se lo sai",
+      "Le regole della piattaforma o dell’editore a cui pensi (per esempio Amazon KDP chiede di dichiarare i contenuti generati con l’AI)",
+    ],
+    color: "lavender",
+    icon: "pages",
+  },
+  {
+    slug: "libro-pubblicato",
+    title: "Ho pubblicato, ma il libro non vende",
+    short: "Rivediamo come si presenta il libro e prepariamo una promozione misurabile.",
+    description:
+      "Copertina, titolo, descrizione, categorie e prezzo decidono se un lettore si ferma sul tuo libro. Partiamo da come si presenta oggi, poi valutiamo materiali promozionali, social e, se le concordiamo, campagne pubblicitarie come Amazon Ads. Il budget pubblicitario è separato dal nostro compenso e nessuno può garantire le vendite: ti diciamo cosa misurare e come.",
+    steps: [
+      "Analisi della scheda del libro e della copertina",
+      "Interventi su descrizione, categorie e parole chiave",
+      "Materiali promozionali e social",
+      "Campagne con budget concordato e report sui risultati",
+    ],
+    ctaHref: "/contatti?motivo=promozione",
+    color: "peach",
+    icon: "bookmark",
+  },
 ];
 export const workflow = [
   ["Raccontaci il progetto", "Partiamo dal testo, dall’idea e dalle tue aspettative."],

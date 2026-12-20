@@ -19,3 +19,11 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   { q: "Devo dare il consenso al marketing per avere una risposta?", a: "No. Per rispondere a una richiesta servono nome ed email. Le comunicazioni promozionali sono una scelta separata, facoltativa, che puoi cambiare quando vuoi dal link in ogni email." },
   { q: "La stima che vedo è già il prezzo?", a: "No. La stima è calcolata sui dati che inserisci. Diventa una proposta acquistabile dopo la verifica del team, oppure subito per i servizi singoli a prezzo fisso. Non si paga mai una stima." },
 ];
+
+/** Domande del metodo più quelle che erano in homepage: stanno in /come-funziona, anche nel JSON-LD. */
+export const METODO_FAQ: [string, string][] = [
+  ["Quando inizia il lavoro?", "Dopo la definizione e l’accettazione della proposta, con i materiali e le condizioni concordate."],
+  ["Quanto dura un progetto?", "Dipende da lunghezza, interventi richiesti e tempi di feedback. Il calendario viene condiviso nel piano di lavoro."],
+  ["Posso cambiare il perimetro?", "Sì, valutiamo insieme l’effetto della modifica su tempi e costi prima di procedere."],
+  ...HOME_FAQ.map(({ q, a }): [string, string] => [q, a]),
+];
