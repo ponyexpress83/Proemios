@@ -1,0 +1,39 @@
+# Master prompt di prosecuzione (PR 35): checklist
+
+Aggiornata a ogni passo. Stati: **scritto** (nel codice) · **configurato** (variabili e servizi impostati) · **in test** (provato con servizi simulati o in locale) · **e2e** (provato da capo a fondo su un'anteprima con chiavi di test) · **approvato** (via libera del titolare per la produzione). Nessuna voce è approvata per la produzione: la PR 35 resta in bozza.
+
+Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `docs/SECURITY_PRIVACY.md`, «Dipendenze».
+
+## Sprint A (approvato il 20 dicembre 2026)
+
+| Voce | Stato | Dove |
+|---|---|---|
+| Tipografia Source Serif 4 + Manrope, Bodoni solo nel logotipo e nei titoli grandi della homepage | scritto · in test | commit 68523fe |
+| Homepage più corta (−31% desktop, −30% telefono), sei bisogni, guide pubblicate | scritto · in test | commit c5da2dd, audit §7 |
+| Percorsi «scritto con il supporto dell'AI» e «ho pubblicato, ma non vendo» | scritto · in test | commit c5da2dd |
+| Domande frequenti e area autore esplorabile in `/come-funziona` | scritto · in test | commit c5da2dd |
+| Correzioni preventivatore e Kalamos (totale IVA inclusa, riquadro largo, pulsante file in italiano) | scritto · in test | commit 3d618a6 |
+| Sicurezza: `npm audit --omit=dev` a 0 (zod 4.6.7, Next 15.5.31, postcss 8.5.25) | scritto · in test | commit 5e37b3d |
+| Area team e area autore con i caratteri nuovi | in test (22/22 e 6/6 voci) | commit b031ea0, audit §8 |
+| Pagine servizio differenziate (pubblico, problema, incluso/escluso, processo, risultati, aggiuntivi, metodo, preferenze AI, CTA) | da fare | |
+| Preventivatore su telefono (prima domanda sotto la piega), esiti distinti simulazione / preventivo definitivo / acquisto diretto | da fare | audit P2.5 |
+| Magazine: indice con categorie, ricerca, paginazione; le 12 bozze restano non pubblicate | in parte: bozze nascoste, homepage mostra solo le 3 guide pubblicate | |
+| Corsivo nell'apertura delle pagine interne (Lighthouse 80–83 su `/come-funziona`, `/chi-siamo`) | da fare | audit P2.9 |
+
+## Sprint B–E (non iniziati)
+
+Porte P0 del lancio (staging con chiavi di test, autenticazione, Vault, privacy di Kalamos verificata sul traffico di rete), MVP operativo, crescita, pilota B2B. Nessuna di queste voci va dichiarata pronta senza la prova e2e.
+
+## Decisioni e autorizzazioni che servono al titolare
+
+Raccolte in un solo elenco, come chiesto. Nessuna è stata presa al posto tuo.
+
+1. **Ambiente di prova (staging) con chiavi di test.** Servono, inserite da te nelle variabili d'ambiente di Vercel per l'anteprima (mai in chat né nel repository): database Neon di staging (`DATABASE_URL`), `BETTER_AUTH_SECRET`, Stripe in modalità test (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), Resend (`RESEND_API_KEY` e dominio verificato), HubSpot di prova (`HUBSPOT_ACCESS_TOKEN`), Vercel Blob (`BLOB_READ_WRITE_TOKEN`). Senza queste le prove e2e di pagamento, email e CRM restano «non provate».
+2. **Merge della PR 35 e rilascio in produzione.** Solo con il tuo via libera esplicito, dopo il collaudo sull'anteprima. `PROEMIOS_PRODUCTION_READY=1` va acceso solo in quel momento.
+3. **Dominio proemios.studio e DNS** (anche `autori.proemios.io`, `app.proemios.studio`): sono proposte da verificare; nessun record DNS è stato toccato.
+4. **Listini**: nessun prezzo è cambiato. I piani B2B (99 / 249 / 499 / 999 € al mese) restano configurabili ma non pubblicati né attivi finché non li approvi; i prezzi delle consulenze restano nascosti finché `consultation-catalog` non è approvato.
+5. **Revisione legale** dei testi in bozza in `docs/` (condizioni, privacy, consensi) prima della pubblicazione.
+6. **Account dello staff** (Valerio, Alberto, Edgar, Nikita, Ilaria, Philippe, Mon, Jonathan, editor): da creare con inviti dall'area team quando l'ambiente di prova è pronto; nessun account reale creato.
+7. **Servizi a pagamento** proposti ma non attivati: Cloudflare Zero Trust, Sentry, Bitwarden per il team. Servono la tua scelta e il budget.
+8. **Strumenti MCP, campagne, abbonamenti**: restano spenti (`MCP_ENABLED`, nessun invio a contatti reali) finché non decidi.
+9. **Vitest 5** (avvisi solo negli strumenti di sviluppo): aggiornamento di versione principale da fare in un passo a sé; non tocca il sito pubblicato.
