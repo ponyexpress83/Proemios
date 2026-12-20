@@ -38,7 +38,7 @@ export function DocumentoLegale({
 
         {mancanti > 0 && (
           <div className="rounded-scheda border-ottone bg-carta-alta mt-8 border border-dashed p-5">
-            <p className="apparato text-ottone">Prima della pubblicazione</p>
+            <p className="apparato text-alloro">Prima della pubblicazione</p>
             <p className="prosa mt-2 text-sm">
               Il testo di questo documento è completo. Restano da compilare{" "}
               <strong>{mancanti} dati anagrafici</strong> del titolare in{" "}
@@ -55,7 +55,7 @@ export function DocumentoLegale({
           {sezioni.map((s, i) => (
             <li key={i}>
               <h2 className="font-display text-inchiostro text-xl font-medium">
-                <span className="cifre text-ottone mr-2">{String(i + 1).padStart(2, "0")}</span>
+                <span className="cifre text-alloro mr-2">{String(i + 1).padStart(2, "0")}</span>
                 {s.titolo}
               </h2>
               <Filetto className="mt-3" />
@@ -73,7 +73,7 @@ export function Dato({ valore }: { valore: string | null }) {
   if (valore === null) return <>non nominato</>;
   if (!daCompilare(valore)) return <>{valore}</>;
   return (
-    <mark className="bg-ottone/15 text-ottone rounded-[2px] px-1 font-mono text-[0.85em] not-italic">
+    <mark className="bg-ottone/15 text-alloro rounded-[2px] px-1 font-mono text-[0.85em] not-italic">
       {valore}
     </mark>
   );

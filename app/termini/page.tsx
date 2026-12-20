@@ -279,7 +279,7 @@ export default function TerminiPage() {
               <p className="mt-3">
                 Il contratto è regolato dalla <strong>legge italiana</strong>. Per le controversie
                 con clienti che non rivestono la qualità di consumatore è competente in via
-                esclusiva il foro di <Dato valore={FORO_COMPETENTE} />. Se sei un consumatore, è
+                esclusiva il <Dato valore={FORO_COMPETENTE} />. Se sei un consumatore, è
                 competente il giudice del luogo della tua residenza o del tuo domicilio elettivo
                 (art. 66-bis del Codice del Consumo).
               </p>
