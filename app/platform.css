@@ -601,6 +601,8 @@
   }
   .platform-sidebar-bottom a,
   .platform-sidebar-bottom button {
+    display: inline-flex;
+    align-items: center;
     padding: 8px 0;
     font-size: 13px;
   }

@@ -118,7 +118,7 @@ async function technology(now: Date) {
 export async function projectMargins(limit = 100) {
   const db = getDb();
   const rows = await db.select({ id: projects.id, title: projects.title, quoteId: projects.quoteId, opsStatus: projects.opsStatus, createdAt: projects.createdAt }).from(projects).where(isNotNull(projects.quoteId)).orderBy(desc(projects.createdAt)).limit(limit);
-  if (!rows.length) return { rows: [], fx: null, missing: [] as string[] };
+  if (!rows.length) return { rows: [], byService: [], fx: null, missing: [] as string[] };
   const ids = rows.map((r) => r.id), quoteIds = rows.map((r) => r.quoteId!) as string[];
   const sheets = await db.select({ quoteId: contracts.quoteId, version: contracts.version, net: sql<number>`(${contracts.orderSheet}->'amounts'->>'netCents')::bigint`, service: sql<string>`${contracts.orderSheet}->>'service'` }).from(contracts).where(inArray(contracts.quoteId, quoteIds)).orderBy(desc(contracts.version));
   const comm = await db.select({ quoteId: paymentOrders.quoteId, total: sql<number>`coalesce(sum(${commissions.amountCents}),0)::bigint` }).from(commissions).innerJoin(paymentOrders, eq(paymentOrders.id, commissions.orderId)).where(and(inArray(paymentOrders.quoteId, quoteIds), notInArray(commissions.status, ["held"]))).groupBy(paymentOrders.quoteId);

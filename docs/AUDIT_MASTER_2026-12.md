@@ -130,3 +130,20 @@ Nessuna URL è cambiata; i link interni verso `/come-funziona`, `/percorsi`, `/s
 **Verifiche** (locale, server di produzione `next start`): collaudo del sito 34 PASS · 0 FAIL · 2 NOT TESTED (F08 ora copre sette percorsi; F09 e F12 provano domande e area autore su `/come-funziona`); axe senza violazioni su `/` a 390, 768 e 1440, `/come-funziona`, i due percorsi nuovi; Lighthouse telefono `/` 97 prestazioni, 100 accessibilità (LCP 2,5 s, CLS 0); `/come-funziona` 81/99 (vedi P2.9, problema preesistente); vitest 334/334 (due test aggiornati: ordine delle sezioni e numero dei percorsi). Scritto nel codice e verificato in locale; **non ancora visto sull'anteprima Vercel** né in produzione.
 
 **Non fatto in questo passo:** pagine servizio differenziate, area team con i caratteri nuovi, preventivatore su telefono, problema del corsivo (P2.9).
+
+## 8. Area team e area autore con i caratteri nuovi (20 dicembre 2026)
+
+Prova in locale (`next start`, database locale, account di prova: titolare con verifica in due passaggi, autrice «Giulia Prova» con un progetto di prova). Ogni voce del menu aperta a 1440 e a 390, con registro degli errori del browser e controllo degli sbordi orizzontali.
+
+| | Voci | Esito |
+|---|---|---|
+| Area team (titolare, tutti i permessi) | 22 | 22 ok a 1440 e a 390, nessun errore, nessuno sbordo, dopo la correzione qui sotto |
+| Area autore | 6 | 6 ok a 1440 e a 390 (sul telefono dal pulsante Menu); nessun testo interno (costi AI, prompt, note del team) visibile |
+
+Caratteri: titoli in Source Serif 4, interfaccia e pulsanti in Manrope, logotipo in Bodoni Moda; nessun titolo in corsivo. A corpo molto grande (per esempio «Oggi» nell'area team) Source Serif 4 usa la sua dimensione ottica «display», più contrastata: è il comportamento previsto del carattere, non un ritorno del Bodoni.
+
+**Corretto:**
+- «Cabina di regia» andava in errore («Cannot read properties of undefined») quando non c'erano ancora progetti con un preventivo: il server non mandava l'elenco dei margini per servizio. Ora lo manda vuoto (`lib/platform/admin-dashboard.ts`). Non dipendeva dall'aggiornamento di zod: è un caso che i test non coprivano perché partono già con un progetto.
+- Telefono, area team: «Esci» stava più in basso di «Sicurezza e sessioni» e «Assistenza» (pulsante centrato, link allineati in alto). Ora le tre voci sono allineate (`app/platform.css`).
+
+**Da fare:** sul telefono le schede dell'area team scorrono in orizzontale senza un segno che ce ne sono altre («Studio» resta tagliata sul bordo); la scheda «Accettate senza acconto» va a capo e sposta il numero. Non provati: ruoli diversi dal titolare in questo giro (i permessi per ruolo sono coperti dai test di integrazione).
