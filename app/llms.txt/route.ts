@@ -20,7 +20,7 @@ export function GET() {
     "",
     `> ${BRAND.tagline}`,
     "",
-    `${BRAND.name} è il marchio editoriale di ${BRAND.legalName}. ${BRAND.aiDisclaimer}`,
+    `${BRAND.name} è il marchio editoriale di ${BRAND.legalName.replace(/\.$/, "")}. ${BRAND.aiDisclaimer}`,
     "I prezzi indicati sono fasce pubbliche, IVA esclusa; il prezzo esatto lo calcola il preventivo online in base a lunghezza del testo e servizi scelti.",
     "",
     "## Servizi",
