@@ -77,7 +77,7 @@ export function MobileCta({ hidden = false }: { hidden?: boolean }) {
     const onScreen = new Set<Element>();
     const update = () => setVisible(media.matches && onScreen.size === 0);
     const io = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
-      for (const e of entries) e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target);
+      for (const e of entries) { if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target); }
       update();
     }) : null;
     document.querySelectorAll('[data-testid="hero-actions"], .ar-final, .quote-section').forEach((el) => io?.observe(el));

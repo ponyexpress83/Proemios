@@ -67,6 +67,7 @@ describe("sitemap, llms.txt, metadata and structured data", () => {
     expect(res.headers.get("content-type")).toContain("text/plain");
     const text = await res.text();
     expect(text.startsWith("# Proemios")).toBe(true);
+    expect(text).toContain("Smart Content S.r.l.s. Processo");
     expect(text).toContain("https://proemios.io/preventivo");
     expect(text).toContain("1.800 battute");
     expect(text).toContain("IVA esclusa");
@@ -81,6 +82,7 @@ describe("sitemap, llms.txt, metadata and structured data", () => {
     expect(page.alternates?.canonical).toBe("https://proemios.io/servizi/editing");
     expect(page.robots).toEqual({ index: true, follow: true });
     expect(page.openGraph).toMatchObject({ title: "Editing · Proemios", url: "https://proemios.io/servizi/editing", locale: "it_IT" });
+    expect(page.openGraph?.images).toEqual(["https://proemios.io/opengraph-image"]);
     expect(metadatiPagina({ titolo: "Area", descrizione: "Area riservata del cliente.", path: "/area-autore", noindex: true }).robots).toEqual({ index: false, follow: false });
     expect(metadatiPagina({ titolo: "Home", descrizione: "Servizi editoriali per autori." }).openGraph?.title).toBe("Proemios — Dall'idea al lettore");
   });
