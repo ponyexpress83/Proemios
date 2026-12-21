@@ -409,3 +409,26 @@ Documentazione ufficiale MCP e OpenAI: **BLOCKED**, gli host non sono consentiti
 Prove: vitest, compresi i nuovi controlli in `studio.integration`.
 
 Rollback: revert del commit «Prompt 11».
+
+## 18. Prompt 12: SaaS B2B, white label, ProntoSito (21 dicembre 2026)
+
+**Esito: BLOCCATO per l'implementazione; roadmap consegnata.**
+
+Il prompt richiede un B2C stabile o un perimetro autorizzato, e oggi nessuno dei due c'è: il Prompt 09 dà NO-GO al lancio completo e il lancio limitato attende Valerio. Inoltre l'ADR 003 prevede che il secondo tenant entri con tutti gli strati insieme, non con una colonna.
+
+Quindi:
+- nessun codice multi-tenant;
+- nessun tenant fittizio;
+- nessun prodotto Stripe;
+- nessun DNS toccato.
+
+In `docs/ROADMAP_SAAS_B2B_12.md` ci sono:
+- gli strati di separazione, con i test negativi richiesti;
+- l'onboarding manuale;
+- i tre modelli di servizio;
+- i prezzi 99/249/499/999, **solo come ipotesi**;
+- i crediti AI;
+- le condizioni go/no-go per il secondo tenant;
+- le fasi e la checklist dei contratti.
+
+Rollback: revert del commit «Prompt 12» (solo documentazione).
