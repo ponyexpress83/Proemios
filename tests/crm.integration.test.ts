@@ -205,7 +205,7 @@ describe("relations, acquisition and automatic assignment", () => {
     expect((await leadRow(first)).assignmentStatus).toBe("pool");
     const pool = await data(await call("sellerB", "crm/pool"));
     const visible = JSON.stringify(pool);
-    expect(visible).toContain("Paola"); expect(visible).not.toContain("paola.pool@example.test"); expect(visible).not.toContain("333");
+    expect(visible).toContain("Paola"); expect(visible).not.toContain("paola.pool@example.test"); expect(visible).not.toContain("0000001"); // il numero di telefono, in qualunque formato (non «333»: un id casuale può contenerlo)
     // Prima della presa in carico la scheda non è leggibile.
     expect((await call("sellerB", `leads/${first}`)).status).toBe(404);
     const results = await Promise.all([call("sellerA", `crm/pool/${first}/claim`, "POST", {}), call("sellerB", `crm/pool/${first}/claim`, "POST", {})]);
