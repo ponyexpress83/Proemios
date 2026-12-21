@@ -70,7 +70,7 @@ export async function flushMail(limit = 20) {
         for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); }
         attachments.push({ filename: a.filename, content: Buffer.concat(chunks), mime: a.mime });
       }
-      await inviaEmail({
+      const providerId = await inviaEmail({
         to: item.recipient,
         subject: item.subject,
         html: await revealMailHtml(item.html),
@@ -80,7 +80,7 @@ export async function flushMail(limit = 20) {
       });
       await getDb()
         .update(emailOutbox)
-        .set({ status: "accepted", lockedUntil: null, lastError: null })
+        .set({ status: "accepted", lockedUntil: null, lastError: null, providerId })
         .where(eq(emailOutbox.id, item.id));
       accepted++;
     } catch {

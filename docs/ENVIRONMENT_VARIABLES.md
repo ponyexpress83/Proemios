@@ -17,6 +17,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | pagamenti | `pk_test_` / `pk_live_` |
 | `STRIPE_WEBHOOK_SECRET` | firma del webhook | uno per endpoint |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_INTERNAL` | email | dominio di invio verificato; `EMAIL_INTERNAL` riceve le notifiche generali (pagamenti, fatture, recesso) e fa da riserva per le altre aree |
+| `RESEND_WEBHOOK_SECRET` | email | firma Svix dei webhook di Resend (`/api/webhooks/resend`): stato di consegna, rimbalzi e segnalazioni nell'outbox; senza, il webhook risponde 503 (vedi `docs/RESEND_PROEMIOS_IO.md`) |
 | `EMAIL_SALES` | email | notifiche commerciali: richieste di preventivo, contatti, agenzie, proposte accettate o da definire; se assente vale `EMAIL_INTERNAL` |
 | `EMAIL_OPERATIONS` | email | richieste di assistenza dalla pagina contatti (`/contatti?motivo=assistenza`, collegata da `/aiuto`); se assente vale `EMAIL_INTERNAL`. Gli eventi dentro la piattaforma (revisioni, messaggi, consegne) vanno alle persone assegnate al progetto, non a questa casella |
 | `BLOB_READ_WRITE_TOKEN` | file privati | store Blob privato |

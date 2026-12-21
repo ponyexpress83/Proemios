@@ -26,7 +26,8 @@ export interface Messaggio {
   attachments?: Array<{ filename: string; content: Buffer; mime: string }>;
 }
 
-export async function inviaEmail({ to, subject, html, replyTo, idempotencyKey, attachments }: Messaggio): Promise<void> {
+/** Restituisce l'id del messaggio presso Resend (serve a collegare consegne e rimbalzi), null nelle prove locali. */
+export async function inviaEmail({ to, subject, html, replyTo, idempotencyKey, attachments }: Messaggio): Promise<string | null> {
   if (process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL && process.env.PROEMIOS_TEST_MAIL_DIR) {
     const { mkdir, writeFile } = await import("node:fs/promises");
     const { randomUUID } = await import("node:crypto");
@@ -34,13 +35,13 @@ export async function inviaEmail({ to, subject, html, replyTo, idempotencyKey, a
     const directory = process.env.PROEMIOS_TEST_MAIL_DIR;
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await writeFile(join(directory, `${randomUUID()}.json`), JSON.stringify({ to, subject, html, replyTo, attachments: attachments?.map((a) => ({ filename: a.filename, mime: a.mime, size: a.content.byteLength })) }), { mode: 0o600 });
-    return;
+    return null;
   }
   const api = resend();
   if (!api) {
     throw new Error("Servizio email non configurato.");
   }
-  const { error } = await api.emails.send({
+  const { data, error } = await api.emails.send({
     from: env.EMAIL_FROM ?? `${BRAND.name} <noreply@${BRAND.domain}>`,
     to,
     subject,
@@ -52,6 +53,7 @@ export async function inviaEmail({ to, subject, html, replyTo, idempotencyKey, a
     console.error(JSON.stringify({ evt: "email.errore", code: error.name }));
     throw new Error(`Invio email fallito: ${error.message}`);
   }
+  return data?.id ?? null;
 }
 
 /**
