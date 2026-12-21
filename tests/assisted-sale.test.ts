@@ -21,4 +21,9 @@ describe("vendita assistita", () => {
     expect(screen.getAllByText(/Crea l’account e conferma/).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("vendita-assistita")).toBeNull();
   });
+  it("con pagamento o accettazione spenti sul server chiede la proposta invece di proporre l'acquisto", () => {
+    render(createElement(RisultatoPreventivo, { esito, quoteId: "q1", commercialState: "offer", demo: true, accountsReady: true, purchaseReady: false }));
+    expect(screen.queryAllByText(/Crea l’account e conferma/)).toHaveLength(0);
+    expect(screen.getAllByText(/Crea l’account e chiedi la proposta/).length).toBeGreaterThan(0);
+  });
 });

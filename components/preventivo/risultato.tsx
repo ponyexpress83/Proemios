@@ -17,10 +17,11 @@ import { Costi, Importi, vociPacchetto } from "./costi";
  * riproposto dopo registrazione o accesso; il percorso interno di ritorno
  * porta alla pagina di conferma con la scelta ancora presente.
  */
-export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean }) {
+export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true, purchaseReady = true }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean; purchaseReady?: boolean }) {
   const [chosen, setChosen] = useState<string | null>(esito.packages.find((p) => p.recommended)?.tier ?? null);
   // Senza area autore attiva la vendita è assistita: niente account né pagamento online.
-  const offer = commercialState === "offer" && accountsReady;
+  // Acquisto diretto solo se pagamento e accettazione sono attivi sul server; altrimenti si chiede la proposta.
+  const offer = commercialState === "offer" && accountsReady && purchaseReady;
   // Sotto la soglia e per i progetti standard non serve una videocall: basta la verifica di fattibilità.
   const direct = dettagli?.journey === "direct";
   const consigliato = esito.packages.find((p) => p.recommended);

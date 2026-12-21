@@ -22,7 +22,7 @@ type Detail = {
   referente: { name: string } | null;
 };
 type Schedule = { kind: "deposit" | "balance"; sequence: number; amountCents: number; label: string; status: string; orderId: string | null };
-type Payments = { project: { id: string; stage: string; startedAt: string | null; startCondition: string } | null; contract: { id: string; withdrawn: boolean; pdfUrl: string } | null; plan: { installments: number; kind: string }; schedule: Schedule[]; checkoutAvailable: boolean; methods: string[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; status: string }[]; invoices: { id: string; kind: string; number: string | null; status: string; grossCents: number }[] };
+type Payments = { project: { id: string; stage: string; startedAt: string | null; startCondition: string } | null; contract: { id: string; withdrawn: boolean; pdfUrl: string } | null; plan: { installments: number; kind: string }; schedule: Schedule[]; checkoutAvailable: boolean; contractsAvailable?: boolean; methods: string[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; status: string }[]; invoices: { id: string; kind: string; number: string | null; status: string; grossCents: number }[] };
 const cents = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(v / 100);
 const euro = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
 const date = (s: string) => new Date(s).toLocaleDateString("it-IT");
@@ -135,7 +135,15 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
         </article>
       )}
 
-      {stage === "offer" && pkg && policy && (
+      {stage === "offer" && pkg && policy && payments?.contractsAvailable === false && (
+        <section className="workspace-card" data-testid="conferma-assistita">
+          <span className="eyebrow">CONFERMA CON IL TEAM</span>
+          <h2>La proposta è pronta: la confermi con il nostro consulente.</h2>
+          <p>Per ora l’accettazione e il pagamento online non sono attivi. Il consulente che segue la tua richiesta ti contatta per confermare pacchetto, condizioni e modalità di pagamento. Non devi fare altro.</p>
+        </section>
+      )}
+
+      {stage === "offer" && pkg && policy && payments?.contractsAvailable !== false && (
         <form className="workspace-card" onSubmit={confirm} aria-busy={busy}>
           <span className="eyebrow">CONFERMA E PAGAMENTO</span>
           <h2>Tutto quello che conferma questa proposta.</h2>

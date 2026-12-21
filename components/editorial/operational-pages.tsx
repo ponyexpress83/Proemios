@@ -1,3 +1,4 @@
+import { featureEnabled } from "@/lib/platform/launch";
 import { demoAttiva } from "@/lib/demo";
 import type { QuotePrefill } from "@/lib/quote-brief";
 import { Eyebrow } from "./elements";
@@ -34,6 +35,7 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
             demoMode={demoAttiva()}
             analysisReady={demoAttiva() || analysisConfigured()}
             accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
+            purchaseReady={demoAttiva() || (featureEnabled("checkout") && featureEnabled("contracts"))}
             retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}

@@ -643,6 +643,7 @@ export async function quotePayments(request: Request, actor: Actor, id: string) 
     accepted: Boolean(access.record.acceptedAt),
     journey: journeyStage(access.record, orders),
     checkoutAvailable: checkoutAvailable(),
+    contractsAvailable: featureEnabled("contracts"),
     vatMode: policy.vatMode,
     vatRateBps: policy.vatRateBps,
     methods: configuredPaymentMethods(),
