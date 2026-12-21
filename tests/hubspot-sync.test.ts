@@ -205,6 +205,9 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     // Senza portale dichiarato la sincronizzazione non parte affatto.
     const portal = process.env.HUBSPOT_PORTAL_ID; delete process.env.HUBSPOT_PORTAL_ID;
     try { expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toEqual({ skipped: "HubSpot non configurato" }); } finally { process.env.HUBSPOT_PORTAL_ID = portal; }
+    // Un giro già in corso (blocco attivo): nessuna sovrapposizione.
+    await db.insert(crm.jobLocks).values({ job: "hubspot-sync", owner: "altro", lockedUntil: new Date(Date.now() + 60_000) });
+    try { expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toEqual({ skipped: "sincronizzazione già in corso" }); } finally { await db.delete(crm.jobLocks); }
     // Portale corretto: l'evento in attesa passa.
     hs.s.portalId = 12345;
     expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });

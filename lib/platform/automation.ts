@@ -106,7 +106,10 @@ export async function dailyWork(trigger: "cron" | "manual") {
     const [done] = await getDb().select({ id: jobRuns.id }).from(jobRuns).where(and(eq(jobRuns.job, "daily"), eq(jobRuns.status, "ok"), gte(jobRuns.startedAt, today))).limit(1);
     if (done) return { skipped: true, reason: "già eseguite oggi" };
   }
-  return (await maintenance()) as unknown as Record<string, unknown>;
+  const summary = (await maintenance()) as unknown as Record<string, unknown>;
+  // Rete di sicurezza finché il lavoro frequente non ha un pianificatore.
+  const hubspot = await (await import("./hubspot-sync")).syncHubSpot().catch((error: Error) => ({ error: error.message.slice(0, 200) }));
+  return { ...summary, hubspot };
 }
 
 /** Pannello: ultimo tentativo, ultima riuscita, ritardo, errori e lavoro in attesa; sospendi, riprendi, esegui ora. */

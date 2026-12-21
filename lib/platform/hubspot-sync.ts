@@ -16,10 +16,11 @@
  * passato): i dati di prova già nel database non finiscono in HubSpot. Nelle
  * anteprime resta spenta salvo HUBSPOT_SYNC_PREVIEW=1.
  */
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
-import { crmDeals, crmEvents } from "@/db/crm-schema";
+import { crmDeals, crmEvents, jobLocks } from "@/db/crm-schema";
 import { platformSettings, quoteRecords } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
@@ -75,8 +76,27 @@ function transient(error: unknown) {
   return !(error instanceof HubSpotError) || error.status === 429 || error.status >= 500;
 }
 
+/**
+ * Un solo giro alla volta (blocco in job_locks): la sincronizzazione parte dal lavoro
+ * frequente, da quello giornaliero e subito dopo ogni richiesta dal sito.
+ */
 export async function syncHubSpot(options: { limit?: number; fetchImpl?: HubSpotFetch; now?: Date } = {}) {
   if (!hubSpotEnabled()) return { skipped: "HubSpot non configurato" };
+  const owner = randomUUID();
+  const locked = await getDb()
+    .insert(jobLocks)
+    .values({ job: "hubspot-sync", owner, lockedUntil: new Date(Date.now() + 120_000) })
+    .onConflictDoUpdate({ target: jobLocks.job, set: { owner, lockedUntil: new Date(Date.now() + 120_000) }, where: lt(jobLocks.lockedUntil, new Date()) })
+    .returning();
+  if (!locked.length) return { skipped: "sincronizzazione già in corso" };
+  try {
+    return await syncOnce(options);
+  } finally {
+    await getDb().delete(jobLocks).where(and(eq(jobLocks.job, "hubspot-sync"), eq(jobLocks.owner, owner)));
+  }
+}
+
+async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now?: Date }) {
   const now = options.now ?? new Date();
   const limit = options.limit ?? 25;
   const stored = await hubSpotSyncState();
