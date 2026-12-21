@@ -11,7 +11,7 @@ import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { user } from "@/db/auth-schema";
 import { crmContacts, crmDeals, crmHandoffItems, crmHandoffs, teamProfiles } from "@/db/crm-schema";
-import { billingProfiles, contracts, leadActivities, memberships, paymentOrders, projectFiles, projectMembers, projects, quoteRecords, tasks } from "@/db/platform-schema";
+import { billingProfiles, contracts, leadActivities, memberships, paymentOrders, projectBriefs, projectFiles, projectMembers, projects, quoteRecords, tasks } from "@/db/platform-schema";
 import { rankCandidates, type AssignmentCandidate } from "@/lib/crm-core/assignment";
 import { opsRulesSchema, defaultOpsRules, PRIORITIES, type OpsRules } from "@/lib/crm-core/rules";
 import { can, effectiveGrants, type Membership } from "./permissions";
@@ -54,6 +54,8 @@ export async function buildHandoff(db: Reader, projectId: string) {
   const leadIds = deal ? (await db.select({ id: leads.id }).from(leads).where(eq(leads.dealId, deal.id))).map((l) => l.id) : lead ? [lead.id] : [];
   const calls = leadIds.length ? await db.select().from(leadActivities).where(and(inArray(leadActivities.leadId, leadIds), sql`${leadActivities.structured} is not null`)).orderBy(leadActivities.createdAt) : [];
   const changes = leadIds.length ? await db.select().from(leadActivities).where(and(inArray(leadActivities.leadId, leadIds), eq(leadActivities.kind, "change_request"))) : [];
+  const inbound = leadIds.length ? await db.select({ at: leadActivities.createdAt, kind: leadActivities.kind, body: leadActivities.body }).from(leadActivities).where(and(inArray(leadActivities.leadId, leadIds), inArray(leadActivities.kind, ["clarification", "change_request"]))).orderBy(leadActivities.createdAt) : [];
+  const [brief] = await db.select().from(projectBriefs).where(eq(projectBriefs.projectId, projectId)).orderBy(desc(projectBriefs.version)).limit(1);
   const rules = await opsRules(db);
   const sheet = contract?.orderSheet;
   const depositPaid = orders.some((o) => o.kind === "deposit" && PAID_STATUSES.includes(o.status));
@@ -63,6 +65,7 @@ export async function buildHandoff(db: Reader, projectId: string) {
   if (!conditions.billingProfile) missing.push("billing_profile");
   if (!contact?.phone) missing.push("client_phone");
   if (!project.contractualDueAt) missing.push("contractual_due_date");
+  if (brief?.status !== "approved") missing.push("approved_brief");
   const inconsistencies: Array<{ code: string; detail: string }> = [];
   if (!conditions.contractAccepted) inconsistencies.push({ code: "no_contract", detail: "Progetto senza contratto accettato." });
   if (!conditions.depositVerified) inconsistencies.push({ code: "no_verified_payment", detail: "Nessun incasso verificato: la trattativa vinta non basta." });
@@ -88,6 +91,10 @@ export async function buildHandoff(db: Reader, projectId: string) {
       contractual: sheet ? { includes: sheet.includes, excludes: sheet.excludes, revisions: sheet.revisions, deliveries: sheet.deliveries, deadlines: sheet.deadlines, attachment: sheet.attachment ?? null } : null,
       amounts: sheet ? { ...sheet.amounts, installments: sheet.installments, paid: orders.filter((o) => PAID_STATUSES.includes(o.status)).map((o) => ({ kind: o.kind, sequence: o.sequence, amountCents: o.amountCents })) } : null,
       dates: { contractualDueAt: project.contractualDueAt, startedAt: project.startedAt, startCondition: project.startCondition },
+      /** Il testo del fascicolo passa alla produzione solo dopo l'approvazione; prima si vede a che punto è. */
+      brief: { status: brief?.status ?? "draft", version: brief?.version ?? 0, data: brief?.status === "approved" ? brief.data : null },
+      processing: sheet?.aiMode ?? null,
+      clientMessages: inbound,
       materials: { files: manuscripts.length, ready: manuscripts.filter((m) => m.status === "ready").length },
       client: contact ? { name: contact.name, email: contact.email, phone: contact.phone, language: contact.language } : null,
       approvedNotes: items.filter((x) => ["note", "decision"].includes(x.i.kind) && x.i.status === "approved").map((x) => ({ id: x.i.id, kind: x.i.kind, body: x.i.body, by: x.name })),
@@ -117,6 +124,8 @@ async function opsLeads(db: Reader) {
   for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
   return [...byUser].filter(([, m]) => can(effectiveGrants(m), "project.assign")).map(([id]) => id);
 }
+/** Importi solo a chi lavora sui preventivi o sull'amministrazione: la produzione riceve ciò che serve al lavoro. */
+const seesAmounts = (actor: Actor) => can(actor.grants, "quote.read", { assigned: true }) || can(actor.grants, "finance.read");
 /** Il venditore vede l'esito del passaggio della sua trattativa; la produzione vede i progetti che gestisce. */
 async function handoffAccess(actor: Actor, projectId: string, write = false) {
   const [handoff] = await getDb().select().from(crmHandoffs).where(eq(crmHandoffs.projectId, projectId));
@@ -131,7 +140,7 @@ export async function handoffDetail(request: Request, actor: Actor, projectId: s
   const live = await buildHandoff(getDb(), projectId);
   const phases = seller ? [] : await getDb().select({ id: tasks.id, phase: tasks.phase, skill: tasks.skill, title: tasks.title, status: tasks.status, claimable: tasks.claimable, dueAt: tasks.dueAt, assignee: user.name }).from(tasks).leftJoin(user, eq(user.id, tasks.assignedTo)).where(and(eq(tasks.projectId, projectId), sql`${tasks.phase} is not null`)).orderBy(tasks.createdAt);
   // Il venditore non riceve i file né le note interne di produzione: solo esito, mancanze e domande.
-  return json({ status: handoff.status, acceptedAt: handoff.acceptedAt, opsStatus: live?.project.opsStatus, opsLabel: live ? OPS_LABELS[live.project.opsStatus as OpsStatus] : null, ready: live?.ready, conditions: live?.conditions, missing: live?.missing, inconsistencies: live?.inconsistencies, package: seller ? { ...live?.package, client: undefined } : live?.package, original: { createdAt: handoff.createdAt, inconsistencies: handoff.inconsistencies, missing: handoff.missing }, phases });
+  return json({ status: handoff.status, acceptedAt: handoff.acceptedAt, opsStatus: live?.project.opsStatus, opsLabel: live ? OPS_LABELS[live.project.opsStatus as OpsStatus] : null, ready: live?.ready, conditions: live?.conditions, missing: live?.missing, inconsistencies: live?.inconsistencies, package: { ...live?.package, ...(seller ? { client: undefined, brief: undefined } : {}), ...(seesAmounts(actor) ? {} : { amounts: null }) }, original: { createdAt: handoff.createdAt, inconsistencies: handoff.inconsistencies, missing: handoff.missing }, phases });
 }
 export async function handoffItemCreate(request: Request, actor: Actor, projectId: string) {
   if (request.method !== "POST") throw notFound();

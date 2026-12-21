@@ -379,6 +379,12 @@ describe("handoff to production, operators and boards", () => {
     await data(await call("owner", `crm/projects/${customProject}/ops`, "PATCH", { opsLeadId: actors.coord!.id }));
     const ops = await data(await call("coord", `crm/handoffs/${customProject}`));
     expect(ops.package.client.email).toBe("buyerq@example.test");
+    // Alla produzione serve il lavoro, non i conti: importi solo a chi ha i permessi su preventivi o amministrazione.
+    expect(ops.package.amounts).toBeNull(); expect(seller.package.amounts.grossCents).toBeGreaterThan(0);
+    expect(ops.package.processing.label).toBeTruthy(); expect(ops.package.contractual.deadlines).toBeTruthy();
+    expect(ops.package.brief).toMatchObject({ status: "draft", data: null }); expect(ops.missing).toContain("approved_brief");
+    // Nessun accesso al CRM: né clienti, né trattative.
+    for (const path of ["crm/contacts", "crm/deals"]) expect((await call("coord", path)).status).toBe(403);
     expect(ops.inconsistencies.map((i: { code: string }) => i.code)).toEqual(expect.arrayContaining(["unapproved_promise", "extra_outside_contract"]));
     expect((await call("coord", `crm/handoffs/${customProject}/accept`, "POST", {})).status).toBe(409);
     const question = await data(await call("coord", `crm/handoffs/${customProject}/items`, "POST", { kind: "question", body: "La quarta è inclusa o va preventivata?" }), 201);
@@ -391,7 +397,10 @@ describe("handoff to production, operators and boards", () => {
     const after = await data(await call("coord", `crm/handoffs/${customProject}`));
     expect(after.opsStatus).toBe("ready_for_assignment"); expect(after.missing).not.toContain("materials");
     expect(after.package.questions[0].answers).toHaveLength(1);
+    await db.insert(platform.projectBriefs).values({ projectId: customProject, version: 1, status: "approved", data: { obiettivo: "Pubblicare entro l'estate", pubblico: "Lettori di romanzi", materiali: "Manoscritto completo" }, createdBy: actors.coord!.id });
     await data(await call("coord", `crm/handoffs/${customProject}/accept`, "POST", {}));
+    const [accepted] = await db.select().from(crm.crmHandoffs).where(eq(crm.crmHandoffs.projectId, customProject));
+    expect(accepted!.package).toMatchObject({ brief: { status: "approved", version: 1, data: { obiettivo: "Pubblicare entro l'estate" } } });
   });
   it("suggests and assigns operators by skills and load, opens materials only on assignment, keeps QA separate and enforces dependencies", async () => {
     await data(await call("owner", `crm/team/${actors.editorA!.id}/profile`, "PUT", { skills: ["editing"], capacity: 3 }));
