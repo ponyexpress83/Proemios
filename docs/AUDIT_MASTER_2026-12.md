@@ -368,3 +368,26 @@ Prove:
 Corretto anche un test CRM che falliva a caso in CI: cercava «333», cifre che un id casuale può contenere.
 
 Rollback: revert dei commit «Prompt 09».
+
+## 16. Prompt 10: Magazine, SEO e contenuti (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.**
+
+I due sistemi di contenuti (3 guide nel codice e 12 tracce MDX, con un indirizzo in conflitto) ora sono uno solo: `content/blog/*.mdx`.
+- **Stati:** bozza, revisione, pubblicato. Solo i pubblicati con data diventano pagine; bozze e revisioni rispondono 404.
+- **Elenco:** ricerca, filtro per categoria e paginazione.
+- **Pagina della guida:** date reali, minuti calcolati dal testo, link al servizio, guide correlate, dati strutturati `Article` e `BreadcrumbList`.
+- **Altri usi:** homepage, sitemap, `llms.txt` e MCP leggono la stessa fonte.
+
+Indirizzi e testi delle 3 guide pubblicate sono invariati. Nessuna traccia pubblicata, nessun contenuto nuovo messo online.
+
+Inventario, flusso redazionale per Ilaria (PR e merge dell'amministratore), checklist, modello di brief, cluster, priorità, audit SEO e rischi in `docs/magazine/README.md`.
+
+Prove:
+- vitest con `tests/blog.test.ts`;
+- nel browser: ricerca e filtro funzionano, 0 errori;
+- axe: 0 violazioni.
+
+Da decidere: protezione del ramo principale e ruolo di Ilaria su GitHub; ampliamento delle 3 guide brevi.
+
+Rollback: revert del commit «Prompt 10».

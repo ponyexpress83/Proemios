@@ -26,7 +26,8 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/editorial/link";
 import { MobileCta } from "@/components/editorial/landing-sections";
-import { services, workflow, articles } from "@/lib/editorial-content";
+import { services, workflow } from "@/lib/editorial-content";
+import { articoliPubblicati } from "@/lib/blog";
 import { defaultConsultationCatalog } from "@/lib/consultations";
 import { AssistantLauncher } from "./assistant-launcher";
 import { RossoBlu } from "./rosso-blu";
@@ -295,12 +296,12 @@ function Magazine() {
           <p>Come lavora un editor, come preparare il testo, cosa succede prima della stampa.</p>
         </header>
         <ul className="ar-guide">
-          {articles.map((a) => (
+          {articoliPubblicati().slice(0, 3).map((a) => (
             <li key={a.slug}>
               <Link href={`/blog/${a.slug}`}>
-                <span className="ar-guide__tag">{a.tag}</span>
-                <strong>{a.title}</strong>
-                <span>{a.summary}</span>
+                <span className="ar-guide__tag">{a.categoria}</span>
+                <strong>{a.titolo}</strong>
+                <span>{a.descrizione}</span>
               </Link>
             </li>
           ))}

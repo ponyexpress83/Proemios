@@ -1753,6 +1753,35 @@ body:has(.proemios-public),
 .proemios-public .article-body .note {
   font-size: 0.86rem;
 }
+.proemios-public .article-search {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+}
+.proemios-public .article-search input {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: white;
+  font: inherit;
+}
+.proemios-public .article-count {
+  color: #626477;
+  font-size: 0.86rem;
+  margin-bottom: 16px;
+}
+.proemios-public .article-body h2 {
+  font-size: 1.5rem;
+  margin: 40px 0 16px;
+}
+.proemios-public .article-body ul {
+  padding-left: 1.2em;
+  list-style: disc;
+  line-height: 1.9;
+}
 .proemios-public .article-filter {
   display: flex;
   gap: 10px;

@@ -335,43 +335,6 @@ export const workflow = [
   ["Approvi ogni fase", "Leggi, commenti e confermi le scelte editoriali."],
   ["Ricevi il tuo libro pronto", "Trovi tutti i file finali, nei formati concordati."],
 ];
-export const articles = [
-  {
-    slug: "editing-o-correzione-bozze",
-    tag: "Cura del testo",
-    title: "Editing o correzione bozze: da dove cominciare?",
-    summary: "Due interventi diversi, che arrivano in momenti diversi della vita del manoscritto.",
-    paragraphs: [
-      "L’editing guarda il testo nel suo insieme: struttura, voce, ritmo e coerenza. Può riguardare l’ordine dei capitoli, la leggibilità di un passaggio o il modo in cui un personaggio cambia nel corso della storia.",
-      "La correzione bozze arriva su un testo già stabilizzato. Cerca refusi, errori grammaticali, punteggiatura incoerente e difformità nelle convenzioni editoriali. Non sostituisce il lavoro sulla struttura.",
-      "Se non sai quale intervento scegliere, il punto di partenza è una valutazione. Una lettura professionale permette di definire il perimetro senza acquistare servizi che non ti servono.",
-    ],
-  },
-  {
-    slug: "preparare-il-manoscritto",
-    tag: "Prima di iniziare",
-    title: "Come preparare il manoscritto per un editor",
-    summary: "Pochi materiali, ordinati bene, rendono il confronto più utile fin dall’inizio.",
-    paragraphs: [
-      "Prepara una versione completa e modificabile del testo. Usa una formattazione semplice: non serve impaginare il libro prima dell’editing. Mantieni una copia del file originale.",
-      "Aggiungi una breve sinossi e racconta a chi vuoi rivolgerti. Segnala dubbi, parti ancora aperte e obiettivi: sono informazioni utili, non imperfezioni da nascondere.",
-      "Se il progetto contiene immagini, citazioni o contributi di altre persone, raccogli anche le informazioni sulle fonti e sui diritti. Questi aspetti vanno chiariti prima della produzione.",
-    ],
-  },
-  {
-    slug: "dalla-bozza-ai-file-finali",
-    tag: "Produzione",
-    title: "Dalla bozza ai file finali: le approvazioni che contano",
-    summary:
-      "Una sequenza chiara aiuta a evitare modifiche costose quando il libro è già impaginato.",
-    paragraphs: [
-      "Prima si approva il testo. Poi si lavora sulla forma delle pagine. Invertire questi passaggi significa dover rifare l’impaginazione a ogni modifica sostanziale.",
-      "Copertina e interni devono rispettare il formato e le specifiche del canale di pubblicazione. Una bozza permette di controllare titoli, indice, immagini e leggibilità prima dell’esportazione.",
-      "La consegna finale va definita all’inizio: PDF per la stampa, EPUB o altri formati non sono intercambiabili. Chiedi sempre quali file riceverai e per quale utilizzo.",
-    ],
-  },
-];
-
 /** Title per i motori di ricerca delle pagine servizio: cosa offre la pagina, in chiaro. */
 export const serviceSeoTitles: Record<string, string> = {
   editing: "Editing professionale del manoscritto: romanzi e saggi",

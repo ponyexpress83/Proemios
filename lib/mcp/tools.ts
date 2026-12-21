@@ -7,8 +7,8 @@
 import { z } from "zod";
 import { SERVICES } from "@/config/services";
 import { BRAND } from "@/config/brand";
-import { services as editorialServices, articles as editorialArticles } from "@/lib/editorial-content";
-import { tuttiGliArticoli } from "@/lib/blog";
+import { services as editorialServices } from "@/lib/editorial-content";
+import { articoliPubblicati } from "@/lib/blog";
 import { computeQuote } from "@/lib/pricing";
 import { pricingInputSchema } from "@/lib/validation";
 import { estimateFromWords, describeLength } from "@/lib/length";
@@ -59,10 +59,7 @@ export function estimateQuote(raw: unknown) {
 
 /** Solo le guide pubblicate: quelle ancora in redazione non escono dal sito. */
 export function publishedGuides() {
-  const editorial = editorialArticles.map((a) => ({ title: a.title, description: a.summary, category: a.tag, url: assoluto(`/blog/${a.slug}`) }));
-  const seen = new Set(editorial.map((g) => g.url));
-  const drafted = tuttiGliArticoli().filter((a) => a.pubblicato).map((a) => ({ title: a.titolo, description: a.descrizione, category: a.categoria, url: assoluto(`/blog/${a.slug}`) })).filter((g) => !seen.has(g.url));
-  return [...editorial, ...drafted];
+  return articoliPubblicati().map((a) => ({ title: a.titolo, description: a.descrizione, category: a.categoria, url: assoluto(`/blog/${a.slug}`) }));
 }
 export const guidanceInputShape = { topic: z.string().trim().max(80).optional().describe("Argomento, ad esempio «ISBN», «editing», «Amazon KDP»") };
 export function publishingGuidance(raw: unknown) {

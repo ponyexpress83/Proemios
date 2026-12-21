@@ -40,6 +40,7 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | Analisi del manoscritto: estratto, output strutturato, report | `lib/ai.ts` (chiama `lib/platform/ai-client.ts`), `lib/metrics.ts`, `lib/platform/analysis.ts`, `components/analisi/report.tsx` |
 | File caricati: tipo e struttura, contenuti attivi (macro, script, oggetti incorporati), antivirus esterno | `lib/platform/storage.ts`, `lib/platform/file-safety.ts` |
 | Strumenti per assistenti (MCP, sola lettura, dietro `MCP_ENABLED`) | `lib/mcp/tools.ts`, `lib/mcp/server.ts`, `app/api/mcp/route.ts` |
+| Magazine `/blog`: un solo sistema, `content/blog/*.mdx` con stato bozza/revisione/pubblicato; solo i pubblicati datati diventano pagine, sitemap, llms.txt e MCP; flusso redazionale e brief | `lib/blog.ts`, `app/blog/*`, `BlogPage`/`ArticleShell` in `components/editorial/internal-pages.tsx`, `docs/magazine/README.md`, test `tests/blog.test.ts` |
 | SEO: metadata, dati strutturati, robots, sitemap, llms.txt | `lib/seo.tsx`, `app/robots.ts`, `app/sitemap.ts`, `app/llms.txt/route.ts` |
 | HubSpot (CRM commerciale): client, sincronizzazione dagli eventi `crm_events`, modalità CRM e ruoli ritirati | `lib/platform/hubspot.ts`, `lib/platform/hubspot-sync.ts` (passo del lavoro frequente), `lib/crm-mode.ts`, `docs/PROEMIOS_HUBSPOT.md` |
 | Permessi e ruoli | `lib/platform/permissions.ts`, `lib/platform/access.ts`, `lib/platform/realms.ts` |

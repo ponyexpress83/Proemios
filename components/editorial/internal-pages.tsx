@@ -14,7 +14,7 @@ import {
   Agency,
   BeforeAfter,
 } from "./proemios";
-import { services, paths, articles, serviceFaq, sharedFAQ } from "@/lib/editorial-content";
+import { services, paths, serviceFaq, sharedFAQ } from "@/lib/editorial-content";
 import { METODO_FAQ } from "@/lib/home-faq";
 import { AreaAutoreDemo } from "@/components/home/arte-client";
 
@@ -35,16 +35,17 @@ export const routeTitles: Record<string, string> = {
 };
 services.forEach((s) => (routeTitles["servizi/" + s.slug] = s.title));
 paths.forEach((p) => (routeTitles["percorsi/" + p.slug] = p.title));
-articles.forEach((a) => (routeTitles["blog/" + a.slug] = a.title));
 function Intro({
   eyebrow,
   title,
   description,
   aside,
   crumb,
+  crumbLabel,
   cta = true,
   ctaHref = "/preventivo",
 }: {
+  crumbLabel?: string;
   eyebrow: string;
   title: ReactNode;
   description: string;
@@ -65,7 +66,7 @@ function Intro({
               <span>/</span>
             </>
           )}
-          <span>{routeTitles[crumb]}</span>
+          <span>{crumbLabel ?? routeTitles[crumb]}</span>
         </div>
         <div className={aside ? "inner-grid" : ""}>
           <div>
@@ -342,8 +343,17 @@ function PathPage({ slug }: { slug: string }) {
     </Shell>
   );
 }
-function BlogPage() {
+/** Scheda di una guida pubblicata: viene dal server, il browser non legge i file. */
+export type GuidaScheda = { slug: string; categoria: string; titolo: string; descrizione: string; minuti: number };
+const PER_PAGINA = 9;
+export function BlogPage({ guide }: { guide: GuidaScheda[] }) {
   const [filter, setFilter] = useState("Tutte");
+  const [cerca, setCerca] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const q = cerca.trim().toLocaleLowerCase("it");
+  const visibili = guide.filter((a) => (filter === "Tutte" || a.categoria === filter) && (!q || (a.titolo + " " + a.descrizione).toLocaleLowerCase("it").includes(q)));
+  const pagine = Math.max(1, Math.ceil(visibili.length / PER_PAGINA));
+  const corrente = Math.min(pagina, pagine - 1);
   return (
     <Shell>
       <Intro
@@ -357,38 +367,92 @@ function BlogPage() {
         }
         description="Guide concrete per orientarti tra scrittura, revisione e produzione. Le domande giuste, al momento giusto."
         aside={<p className="margin-note">Note di mestiere, non ricette per il bestseller.</p>}
-          crumb="blog"
+        crumb="blog"
         cta={false}
       />
       <section className="section">
         <div className="container">
-          <div className="article-filter" aria-label="Filtra le guide">
-            {["Tutte", ...articles.map((a) => a.tag)].map((x) => (
+          <label className="article-search">
+            <span>Cerca nelle guide</span>
+            <input type="search" value={cerca} onChange={(e) => { setCerca(e.target.value); setPagina(0); }} placeholder="ISBN, editing, impaginazione…" />
+          </label>
+          <div className="article-filter" role="group" aria-label="Filtra le guide per categoria">
+            {["Tutte", ...new Set(guide.map((a) => a.categoria))].map((x) => (
               <button
                 aria-pressed={filter === x}
                 className={filter === x ? "active" : ""}
-                onClick={() => setFilter(x)}
+                onClick={() => { setFilter(x); setPagina(0); }}
                 key={x}
               >
                 {x}
               </button>
             ))}
           </div>
+          <p className="article-count" role="status">{visibili.length === 1 ? "1 guida" : `${visibili.length} guide`}</p>
           <div className="article-grid">
-            {articles
-              .filter((a) => filter === "Tutte" || a.tag === filter)
-              .map((a) => (
-                <Link className="article-card" href={"/blog/" + a.slug} key={a.slug}>
-                  <span>{a.tag}</span>
-                  <h3>{a.title}</h3>
-                  <p>{a.summary}</p>
-                  <span className="text-link">
-                    Leggi la guida <ArrowRight size={18} />
-                  </span>
-                </Link>
-              ))}
+            {visibili.slice(corrente * PER_PAGINA, (corrente + 1) * PER_PAGINA).map((a) => (
+              <Link className="article-card" href={"/blog/" + a.slug} key={a.slug}>
+                <span>{a.categoria} · {a.minuti} min</span>
+                <h3>{a.titolo}</h3>
+                <p>{a.descrizione}</p>
+                <span className="text-link">
+                  Leggi la guida <ArrowRight size={18} />
+                </span>
+              </Link>
+            ))}
           </div>
+          {pagine > 1 && (
+            <nav className="article-filter" aria-label="Pagine delle guide">
+              {Array.from({ length: pagine }, (_, i) => (
+                <button key={i} aria-current={i === corrente ? "page" : undefined} className={i === corrente ? "active" : ""} onClick={() => setPagina(i)}>
+                  {i + 1}
+                </button>
+              ))}
+            </nav>
+          )}
         </div>
+      </section>
+      <CTA />
+    </Shell>
+  );
+}
+/** Pagina di una guida: il testo MDX arriva già composto dal server come `children`. */
+export function ArticleShell({ guida, servizio, correlate, children }: { guida: GuidaScheda & { data: string | null; aggiornato: string | null }; servizio: { slug: string; title: string } | null; correlate: GuidaScheda[]; children: ReactNode }) {
+  const data = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <Shell>
+      <Intro eyebrow={guida.categoria.toUpperCase()} title={guida.titolo} description={guida.descrizione} crumb={"blog/" + guida.slug} crumbLabel={guida.titolo} cta={false} />
+      <section className="section">
+        <article className="article-body container">
+          <p className="note">
+            {guida.data ? <>Pubblicata il <time dateTime={guida.data}>{data(guida.data)}</time></> : null}
+            {guida.aggiornato ? <> · aggiornata il <time dateTime={guida.aggiornato}>{data(guida.aggiornato)}</time></> : null} · {guida.minuti} min di lettura
+          </p>
+          {children}
+          <div className="note">
+            Le attività e le consegne del singolo progetto vengono sempre definite nella proposta personalizzata.
+          </div>
+          {servizio && (
+            <p>
+              <Link href={"/servizi/" + servizio.slug} className="text-link">
+                {servizio.title}: come lavoriamo <ArrowRight size={18} />
+              </Link>
+            </p>
+          )}
+          {correlate.length > 0 && (
+            <nav aria-label="Guide correlate">
+              <h2>Guide correlate</h2>
+              <ul>
+                {correlate.map((c) => (
+                  <li key={c.slug}><Link href={"/blog/" + c.slug}>{c.titolo}</Link></li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <Link href="/blog" className="text-link" style={{ marginTop: 35 }}>
+            Torna alle guide <ArrowRight size={18} />
+          </Link>
+        </article>
       </section>
       <CTA />
     </Shell>
@@ -397,36 +461,6 @@ function BlogPage() {
 export function InternalPage({ route }: { route: string }) {
   if (route.startsWith("servizi/")) return <ServicePage slug={route.split("/")[1]!} />;
   if (route.startsWith("percorsi/")) return <PathPage slug={route.split("/")[1]!} />;
-  if (route === "blog") return <BlogPage />;
-  if (route.startsWith("blog/")) {
-    const a = articles.find((x) => x.slug === route.split("/")[1]!)!;
-    return (
-      <Shell>
-        <Intro
-          eyebrow={a.tag.toUpperCase()}
-          title={a.title}
-          description={a.summary}
-          crumb={route}
-          cta={false}
-        />
-        <section className="section">
-          <article className="article-body container">
-            {a.paragraphs.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
-            <div className="note">
-              Le attività e le consegne del singolo progetto vengono sempre definite nella proposta
-              personalizzata.
-            </div>
-            <Link href="/blog" className="text-link" style={{ marginTop: 35 }}>
-              Torna alle guide <ArrowRight size={18} />
-            </Link>
-          </article>
-        </section>
-        <CTA />
-      </Shell>
-    );
-  }
   if (route === "servizi")
     return (
       <Shell>

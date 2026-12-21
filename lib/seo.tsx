@@ -154,6 +154,7 @@ export function articleJsonLd(params: {
   slug: string;
   sezione?: string;
   data?: string;
+  aggiornato?: string;
 }): Json {
   return {
     "@context": "https://schema.org",
@@ -162,6 +163,7 @@ export function articleJsonLd(params: {
     description: params.descrizione,
     articleSection: params.sezione,
     datePublished: params.data,
+    dateModified: params.aggiornato ?? params.data,
     author: { "@type": "Organization", name: BRAND.name },
     publisher: { "@type": "Organization", name: BRAND.name },
     url: assoluto(`/blog/${params.slug}`),

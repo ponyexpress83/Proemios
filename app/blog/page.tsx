@@ -1,4 +1,5 @@
-import { InternalPage } from "@/components/editorial/internal-pages";
+import { BlogPage } from "@/components/editorial/internal-pages";
+import { articoliPubblicati } from "@/lib/blog";
 import { metadatiPagina } from "@/lib/seo";
 export const metadata = metadatiPagina({
   titolo: "Guide editoriali",
@@ -7,5 +8,6 @@ export const metadata = metadatiPagina({
   path: "/blog",
 });
 export default function Page() {
-  return <InternalPage route="blog" />;
+  const guide = articoliPubblicati().map((a) => ({ slug: a.slug, categoria: a.categoria, titolo: a.titolo, descrizione: a.descrizione, minuti: a.minutiLettura }));
+  return <BlogPage guide={guide} />;
 }

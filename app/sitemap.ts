@@ -2,10 +2,9 @@ import type { MetadataRoute } from "next";
 import {
   services as editorialServices,
   paths as editorialPaths,
-  articles as editorialArticles,
 } from "@/lib/editorial-content";
 import { SERVICE_SLUGS } from "@/config/services";
-import { tuttiGliArticoli } from "@/lib/blog";
+import { articoliPubblicati } from "@/lib/blog";
 import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
 
 /**
@@ -56,10 +55,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
 
   // Solo gli articoli effettivamente pubblicati.
-  for (const articolo of tuttiGliArticoli().filter((a) => a.pubblicato)) {
+  for (const articolo of articoliPubblicati()) {
     voci.push({
       url: assoluto(`/blog/${articolo.slug}`),
-      ...(articolo.dataPubblicazione ? { lastModified: new Date(articolo.dataPubblicazione) } : {}),
+      ...(articolo.aggiornato ?? articolo.dataPubblicazione ? { lastModified: new Date((articolo.aggiornato ?? articolo.dataPubblicazione)!) } : {}),
       changeFrequency: "monthly",
       priority: 0.6,
     });
@@ -68,7 +67,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   for (const path of [
     "/percorsi",
     ...editorialPaths.map((p) => "/percorsi/" + p.slug),
-    ...editorialArticles.map((a) => "/blog/" + a.slug),
   ])
     voci.push({
       url: assoluto(path),
