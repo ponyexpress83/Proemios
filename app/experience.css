@@ -1488,8 +1488,8 @@
   border-color: #d6d1cc;
   min-height: 48px;
 }
-.proemios-public .operative-surface input[type="checkbox"],
-.proemios-public .form-card input[type="checkbox"] {
+.proemios-public .operative-surface input:is([type="checkbox"], [type="radio"]),
+.proemios-public .form-card input:is([type="checkbox"], [type="radio"]) {
   min-height: 18px;
   accent-color: #9e3b2f;
 }

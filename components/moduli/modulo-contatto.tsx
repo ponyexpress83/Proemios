@@ -86,7 +86,7 @@ export function ModuloContatto({
         <p className="apparato text-esito-positivo">
           {demoResponse ? "Invio simulato" : "Messaggio ricevuto"}
         </p>
-        <h3 className="font-display mt-3 text-xl font-medium">
+        <h3 className="font-display text-inchiostro mt-3 text-xl font-medium">
           {demoResponse ? "Hai provato il modulo." : "Grazie per averci scritto."}
         </h3>
         <p className="prosa mt-3">

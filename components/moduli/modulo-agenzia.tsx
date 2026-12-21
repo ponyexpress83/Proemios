@@ -55,7 +55,7 @@ export function ModuloAgenzia() {
         <p className="apparato text-esito-positivo">
           {demo ? "Richiesta simulata" : "Richiesta ricevuta"}
         </p>
-        <h3 className="font-display mt-3 text-xl font-medium">
+        <h3 className="font-display text-inchiostro mt-3 text-xl font-medium">
           {demo ? "Hai provato il percorso per le agenzie." : "Parliamo del vostro progetto."}
         </h3>
         <p className="prosa mt-3">

@@ -591,7 +591,4 @@ body.has-mobile-cta a.whatsapp-fab {
 }
 .consult-option--compact input {
   margin-top: 0;
-  /* la regola globale dei campi dà 48px anche ai radio: qui l'area cliccabile è l'intera etichetta */
-  height: auto;
-  min-height: 0;
 }
