@@ -93,7 +93,7 @@ export async function sellerHome(actor: Actor, now = new Date()) {
       adjustments: { count: mine.filter((m) => m.c.status === "adjustment").length, cents: sum("adjustment") },
       conflicts: conflicts.map((c) => ({ quoteId: c.quoteId, detail: c.conflicts.map((x) => x.detail).join("; ") })),
     },
-    assistant: { enabled: !(await ernestoBlocker()), name: "Ernesto" },
+    assistant: { enabled: !(await ernestoBlocker(actor.id)), name: "Ernesto" },
   };
 }
 
@@ -112,7 +112,7 @@ const SYSTEM = [
 export async function salesAssistant(actor: Actor, dealId: string, request: Request) {
   const deal = await dealAccess(actor, dealId, "crm.write");
   // Ernesto ha interruttore, regola e tetto di spesa propri, separati dal motore editoriale.
-  const blocker = await ernestoBlocker();
+  const blocker = await ernestoBlocker(actor.id);
   if (blocker) throw new PlatformError(409, "ERNESTO_OFF", blocker);
   const rules = (await approvedAiRules())!;
   const body = await readBody(request, assistantInput);

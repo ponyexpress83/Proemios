@@ -570,6 +570,21 @@ describe("seller home and sales assistant (drafts only)", () => {
     expect((await db.select().from(platform.emailOutbox)).length).toBe(outbox);
     const usage = await db.select().from(docs.aiUsage).where(eq(docs.aiUsage.dealId, deal!.id));
     expect(usage[0]).toMatchObject({ purpose: "sales_assistant", outcome: "ok" });
+    // Pilota in euro: tetto complessivo e per persona, consumo visibile, blocco al tetto (prima di chiamare il modello).
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v11", salesAssistant: true, salesMonthlyCapEur: 50, salesUserMonthlyCapEur: 0.000001, usdPerEur: 1 } }));
+    const budget = (await data(await call("seller", "crm/ernesto/status"))).budget;
+    expect(budget).toMatchObject({ capEur: 50, usdPerEur: 1 });
+    expect(budget.userSpentEur).toBeGreaterThan(0);
+    const calls = ai.calls.length;
+    const capped = await call("seller", `crm/deals/${deal!.id}/assistant`, "POST", { purpose: "follow_up" });
+    expect(capped.status).toBe(409); expect((await capped.json()).errore).toContain("tuo tetto");
+    expect(ai.calls.length).toBe(calls);
+    // Un altro venditore non è bloccato dal tetto di Edgar.
+    await createActor("seller3", "seller");
+    expect((await data(await call("seller3", "crm/ernesto/status"))).ai.enabled).toBe(true);
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v12", salesAssistant: true, salesMonthlyCapEur: 0.000001, usdPerEur: 1 } }));
+    expect((await data(await call("seller3", "crm/ernesto/status"))).ai.reason).toContain("Tetto mensile di Ernesto raggiunto");
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v13", salesAssistant: true, salesMonthlyCapUsd: 20 } }));
   });
 });
 

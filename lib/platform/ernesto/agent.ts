@@ -12,7 +12,7 @@ import { computeQuote } from "@/lib/pricing";
 import { pricingInputSchema, projectTypeSchema, serviceKeySchema, textStateSchema, materialAmountSchema } from "@/lib/validation";
 import { audit, demandAvailable, type Actor } from "../access";
 import { json, notFound, PlatformError, readBody } from "../http";
-import { approvedAiRules, callToolTurn, ernestoBlocker, type ToolMessage, type ToolSpec } from "../ai-client";
+import { approvedAiRules, callToolTurn, ernestoBlocker, ernestoBudget, type ToolMessage, type ToolSpec } from "../ai-client";
 import { resolveServiceCatalog } from "../crm";
 import { sellerHome } from "../crm-seller";
 import { allowedChannels, analyze, attributionClass, dealContext, todayOverview } from "./insight";
@@ -140,7 +140,7 @@ export async function ernestoChat(request: Request, actor: Actor) {
   if (request.method !== "POST") throw notFound();
   demandAvailable(actor, "crm.read");
   const body = await readBody(request, z.object({ message: z.string().trim().min(1).max(2000), dealId: z.string().uuid().optional() }).strict());
-  const blocker = await ernestoBlocker();
+  const blocker = await ernestoBlocker(actor.id);
   if (blocker) throw new PlatformError(409, "ERNESTO_OFF", blocker);
   if (body.dealId) await dealContext(actor, body.dealId); // controllo d'accesso prima di qualsiasi chiamata
   const rules = (await approvedAiRules())!;
@@ -152,6 +152,8 @@ export async function ernestoChat(request: Request, actor: Actor) {
   const used: Array<{ name: string; ok: boolean }> = [];
   let answer = "", cost = 0;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
+    // Il tetto vale anche a metà ciclo: se lo si raggiunge, Ernesto si ferma prima della chiamata successiva.
+    if (turn > 0 && (await ernestoBlocker(actor.id))) { answer = "Mi fermo qui: è stato raggiunto il tetto di spesa di Ernesto."; break; }
     const r = await callToolTurn({ purpose: "sales_assistant", dealId: body.dealId ?? null, actorId: actor.id }, { model: rules.model, effort: "low", system: ERNESTO_SYSTEM, messages, tools: ERNESTO_TOOLS, maxTokens: 1500 });
     cost += r.costMicros;
     if (r.stop === "refusal") { answer = "Non posso aiutarti con questa richiesta."; break; }
@@ -185,8 +187,8 @@ export async function ernestoRoute(request: Request, actor: Actor, id?: string, 
   demandAvailable(actor, "crm.read");
   if (id === "chat") return ernestoChat(request, actor);
   if (id === "status" && request.method === "GET") {
-    const blocker = await ernestoBlocker();
-    return json({ ai: { enabled: !blocker, reason: blocker }, deterministic: true });
+    const blocker = await ernestoBlocker(actor.id);
+    return json({ ai: { enabled: !blocker, reason: blocker }, budget: await ernestoBudget(actor.id), deterministic: true });
   }
   if (id === "today" && request.method === "GET") return json({ deals: await todayOverview(actor) });
   if (id === "actions" && action) return decideAction(request, actor, action);

@@ -16,7 +16,7 @@ import { audit, demand, type Actor } from "./access";
 import { can } from "./permissions";
 import { json, notFound, readBody, PlatformError } from "./http";
 import { costRulesSchema } from "./crm-config";
-import { approvedAiRules, monthSpentMicros } from "./ai-client";
+import { approvedAiRules, ernestoBudget, monthSpentMicros } from "./ai-client";
 
 /** Stati mostrati in italiano: niente codici interni nella cabina di regia. */
 const STATE_LABEL: Record<string, string> = { pending: "in attesa", paid: "pagate", held: "trattenute", adjustment: "rettifiche", queued: "in coda", created: "emesse", sent: "inviate", failed: "non riuscite", draft: "bozze", cancelled: "annullate", requested: "richiesti", approved: "approvati", rejected: "respinti", executed: "eseguiti", verified: "Verificato", configured: "Configurato", not_configured: "Non configurato", error: "Errore" };
@@ -110,11 +110,13 @@ async function technology(now: Date) {
   const failures = await n(db.select({ n: sql<number>`count(*)::int` }).from(auditEvents).where(and(gte(auditEvents.createdAt, new Date(now.getTime() - DAY)), sql`${auditEvents.action} like '%failed%'`)));
   const rules = await approvedAiRules();
   const spent = await monthSpentMicros(now);
+  const ernesto = await ernestoBudget(undefined, now);
   return [
     ...items.map((i) => ({ key: `svc_${i.key}`, label: i.label, value: stateLabel(i.state), unit: "text" as const, source: i.detail, status: "ok" as const, href: "/spazio?tab=crm-settings&section=diagnostics" })),
     ok("job_errors", "Attività automatiche con errore (24 h)", runsWithError, "count", "Registro delle esecuzioni", "/spazio?tab=crm-settings&section=automation"),
     ok("failures", "Operazioni fallite registrate (24 h)", failures, "count", "Registro di audit"),
     ok("ai_month", "Spesa AI del mese", spent, "usd_micros", rules ? `Tetto mensile approvato: ${rules.monthlyCapUsd} $` : "Regole AI non ancora approvate"),
+    ok("ernesto_month", "Spesa di Ernesto del mese", ernesto.spentUsdMicros, "usd_micros", ernesto.capEur !== null ? `Tetto di Ernesto: ${ernesto.capEur} € (${ernesto.usdPerEur} $ per €)${ernesto.userCapEur !== null ? `, ${ernesto.userCapEur} € a persona` : ""}` : "Tetto di Ernesto non approvato: parte AI spenta"),
   ];
 }
 

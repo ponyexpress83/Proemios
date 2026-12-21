@@ -27,7 +27,7 @@ Strumenti del modello: `list_my_open_deals`, `get_deal_context`, `get_approved_c
 
 ## Accendere la parte AI (amministratore)
 
-1. Impostazioni CRM → AI: regole con `salesAssistant: true` e `salesMonthlyCapUsd` (ad esempio 20 $ al mese), approvate con nuova versione.
+1. Impostazioni CRM → AI: regole con `salesAssistant: true` e un tetto mensile, approvate con nuova versione. Pilota proposto: `salesMonthlyCapEur: 50` (tetto complessivo), `salesUserMonthlyCapEur: 50` (tetto per persona, da abbassare quando i venditori sono più di uno), `usdPerEur: 1` (tasso prudente: i costi in `ai_usage` sono in dollari e con 1:1 il tetto in dollari resta sotto i 50 € reali). Se c'è anche `salesMonthlyCapUsd` vale il più basso. Il consumo del mese (complessivo e della persona) è in `GET /api/platform/crm/ernesto/status` → `budget` e nella cabina di regia; al tetto Ernesto si ferma prima della chiamata successiva, anche a metà conversazione.
 2. Su Vercel: `ANTHROPIC_API_KEY` (già usata dal motore editoriale, se presente) ed `ERNESTO_ENABLED=1`.
 3. Senza questi tre passaggi Ernesto funziona lo stesso per analisi, follow-up e richieste di approvazione.
 
@@ -58,6 +58,7 @@ L'integrazione è aziendale, da server a server: le credenziali personali dei ve
 | Token monouso, riuso, token sbagliato, dati cambiati, venditore diverso, richiesta di eccezione | verificato nei test di integrazione (`tests/studio.integration.test.ts`) |
 | Ciclo con strumenti, permessi, bozze con avvisi, costi registrati, nessuna email in uscita | verificato con il modello **simulato** (`setToolTransport`) |
 | Tetto di spesa separato | verificato nei test |
+| Pilota in euro, tetto per persona, consumo e blocco al tetto | scritto · verificato nei test (`tests/studio.integration.test.ts`) · non attivo: `ERNESTO_ENABLED` non impostato e regole non approvate |
 | Chiamate reali ad Anthropic con gli strumenti | **non verificato**: serve `ANTHROPIC_API_KEY` in un ambiente di prova |
 | Lettura diretta da HubSpot (note e attività scritte in HubSpot) | non fatta: Ernesto legge il CRM di Proemios, che invia a HubSpot. Da valutare dopo il collegamento reale |
 | Interfaccia nel browser | da collaudare con un account venditore sintetico |
