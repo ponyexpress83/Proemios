@@ -33,7 +33,8 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | 06 Area autore, contratti, Stripe, fatture | **completato con limitazioni documentate** (audit §11): requisiti già coperti da test di integrazione; la registrazione separa termini di utilizzo e condizioni di vendita. Stripe test e Fatture in Cloud sandbox BLOCKED senza credenziali |
 | 07 Motore editoriale AI | **completato con limitazioni documentate** (audit §13, `docs/AI_ENGINE_07.md`): prompt versionati, prova di injection, benchmark sintetico. Benchmark reale e condizioni del fornitore BLOCKED |
 | 08 Studio e cruscotto di Alberto | **completato con limitazioni documentate** (audit §14): aggiunti «fascicolo da validare» e «attesa termine di recesso»; revisioni DOCX verificate con LibreOffice, Word non provato; AI reale BLOCKED |
-| 09–12 | in corso, nell'ordine |
+| 09 Collaudo globale e launch gates | **NO-GO per il lancio completo, GO limitato possibile** (audit §15, `docs/GO_NO_GO_09.md`): 34/0/2 nel browser, axe 0 dopo 3 correzioni, Lighthouse a11y 100; mancano documenti legali approvati e prove con i servizi reali |
+| 10–12 | in corso, nell'ordine |
 | 06B Contratti, briefing, comunicazioni | **completato con limitazioni documentate** (audit §12): registro legale, accettazioni distinte con prova, modalità AI nel contratto, fascicolo con approvazione e gate prima del motore AI, email neutre, bozze legali in `docs/legale`. Contratti personalizzati, commenti per sezione e bounce: NON IMPLEMENTATI |
 
 ## Sprint B–E (non iniziati)

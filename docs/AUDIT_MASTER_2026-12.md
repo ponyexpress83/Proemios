@@ -349,3 +349,22 @@ Lavorazione AI reale e Word reale: **BLOCKED** (manca la chiave del fornitore; W
 Decisione per Valerio: durante il termine di recesso, senza avvio anticipato richiesto, oggi il progetto è **segnalato** ad Alberto ma **non bloccato**. Bloccare le lavorazioni in quel periodo è una scelta legale e commerciale, da prendere con il legale.
 
 Rollback: revert del commit «Prompt 08».
+
+## 15. Prompt 09: collaudo globale e launch gates (21 dicembre 2026)
+
+**Esito: NO-GO per il lancio completo; GO possibile solo per un lancio limitato «richieste e preventivi», previa autorizzazione di Valerio.**
+
+Matrice, prove, gate 1–8, proposta di lancio limitato, decisioni e piano di rilascio in `docs/GO_NO_GO_09.md`.
+
+Prove:
+- vitest 352/352;
+- collaudo nel browser 34 PASS / 0 FAIL / 2 NOT TESTED (pagamento, HubSpot);
+- axe su 27 pagine e 6 larghezze: corretti 3 difetti (contrasto nelle pagine legali, etichetta su fondo scuro, elenco numerato);
+- Lighthouse: accessibilità 100, CLS 0, LCP al telefono 4,4–4,9 s con rete lenta simulata;
+- `npm audit`: 0 vulnerabilità;
+- nessun segreto nel repository;
+- backup e ripristino sintetico in locale riuscito.
+
+Corretto anche un test CRM che falliva a caso in CI: cercava «333», cifre che un id casuale può contenere.
+
+Rollback: revert dei commit «Prompt 09».

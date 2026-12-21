@@ -23,7 +23,9 @@ export function Campo({
   obbligatorio,
   children,
   id,
+  tono = "carta",
 }: {
+  tono?: "carta" | "notte";
   label: string;
   hint?: ReactNode;
   errore?: string;
@@ -41,7 +43,13 @@ export function Campo({
 
   return (
     <div>
-      <label htmlFor={id} className="font-ui text-inchiostro mb-1.5 block text-sm font-medium">
+      <label
+        htmlFor={id}
+        className={cx(
+          "font-ui mb-1.5 block text-sm font-medium",
+          tono === "notte" ? "text-carta" : "text-inchiostro",
+        )}
+      >
         {label}
         {obbligatorio && (
           <span className="text-ottone" aria-hidden>
@@ -158,7 +166,7 @@ export function InputFile({
       <label
         htmlFor={id}
         aria-hidden
-        className="font-ui border-inchiostro text-inchiostro peer-focus-visible:outline-alloro cursor-pointer rounded-campo border px-4 py-2 text-sm font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
+        className="font-ui border-inchiostro text-inchiostro peer-focus-visible:outline-alloro rounded-campo cursor-pointer border px-4 py-2 text-sm font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
       >
         Scegli un file
       </label>

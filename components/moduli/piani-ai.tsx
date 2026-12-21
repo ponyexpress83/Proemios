@@ -171,7 +171,7 @@ export function PianiAi() {
             </div>
 
             <div className="space-y-4">
-              <Campo id="wl-email" label="Email" obbligatorio>
+              <Campo id="wl-email" label="Email" obbligatorio tono="notte">
                 {(p) => (
                   <Input
                     {...p}
