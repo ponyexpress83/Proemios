@@ -309,3 +309,14 @@ Nella vista del team resta un 404 preesistente: il pannello del passaggio chiama
 **Gate legale P0 invariato:** niente checkout reale né manoscritti reali prima dell'approvazione delle bozze.
 
 Rollback: revert del commit «Prompt 06B». La migrazione `0018` aggiunge solo due tabelle e non tocca quelle esistenti.
+
+## 13. Prompt 07: motore editoriale AI (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.** Il motore esisteva già, con coda, porzioni, checkpoint, budget e costi, ed è coperto dai test di integrazione con trasporto simulato. Ho aggiunto tre cose:
+- la versione dei prompt bloccata da un test;
+- la prova di prompt injection sul motore editoriale;
+- un benchmark sintetico con funzione di punteggio.
+
+Dettaglio, gate e blocchi in `docs/AI_ENGINE_07.md`.
+
+Prove: vitest 352/352 PASS (5 nuovi), tsc PASS. Benchmark reale e verifica delle condizioni del fornitore: **BLOCKED** (nessuna chiave, nessun budget autorizzato, nessuna verifica documentale fatta). Nessun costo API sostenuto. Rollback: revert del commit «Prompt 07».

@@ -31,7 +31,8 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | 04 Vault, Kalamos, conservazione | **completato con limitazioni documentate**: `docs/VAULT_THREAT_MODEL.md`; prova di rete di Kalamos (`npm run verify:kalamos`: 0 fughe su 45 richieste, memoria del browser pulita, nessuna traccia in email, log e database locali). Blob privato, download autenticato, SHA-256 e versioni già nel codice. **P0 aperti**: antivirus, prova sull'anteprima, backup e ripristino, DPA, conservazione da approvare |
 | 05 Preventivatore, lead, HubSpot | **completato con limitazioni documentate** (audit §10): caso di riferimento 1.877 € → 2.289,94 € bloccato da un test, prima domanda visibile su telefono, tre esiti con nome. HubSpot e Resend reali BLOCKED senza credenziali |
 | 06 Area autore, contratti, Stripe, fatture | **completato con limitazioni documentate** (audit §11): requisiti già coperti da test di integrazione; la registrazione separa termini di utilizzo e condizioni di vendita. Stripe test e Fatture in Cloud sandbox BLOCKED senza credenziali |
-| 07–12 | in corso, nell'ordine (06B prima del 07) |
+| 07 Motore editoriale AI | **completato con limitazioni documentate** (audit §13, `docs/AI_ENGINE_07.md`): prompt versionati, prova di injection, benchmark sintetico. Benchmark reale e condizioni del fornitore BLOCKED |
+| 08–12 | in corso, nell'ordine |
 | 06B Contratti, briefing, comunicazioni | **completato con limitazioni documentate** (audit §12): registro legale, accettazioni distinte con prova, modalità AI nel contratto, fascicolo con approvazione e gate prima del motore AI, email neutre, bozze legali in `docs/legale`. Contratti personalizzati, commenti per sezione e bounce: NON IMPLEMENTATI |
 
 ## Sprint B–E (non iniziati)
