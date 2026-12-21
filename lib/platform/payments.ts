@@ -37,6 +37,7 @@ import { crmDeals } from "@/db/crm-schema";
 import { commissionBeneficiaries } from "./crm-attribution";
 import { createHandoff } from "./crm-handoff";
 import { emitEvent } from "./crm-relations";
+import { fullLaunch } from "./launch";
 
 /**
  * Metodi di pagamento offerti nel Checkout. Vuoto: decide la Dashboard di
@@ -71,6 +72,7 @@ export const checkoutBodySchema = z
   })
   .strict();
 export function checkoutAvailable(): boolean {
+  if (!fullLaunch()) return false;
   if (!stripeConfigurato() || !process.env.STRIPE_WEBHOOK_SECRET) return false;
   if (process.env.VERCEL_ENV === "production" && !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")) return false;
   return true;

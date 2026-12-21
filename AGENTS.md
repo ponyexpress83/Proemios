@@ -62,6 +62,7 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | CRM: router e interfaccia | `lib/platform/crm-router.ts` (`/api/platform/crm/...`), `components/platform/crm-views.tsx`, `components/platform/crm-settings.tsx` (Configurazione e Impostazioni CRM) |
 | CRM: configurazione guidata, simulatore di assegnazione (stesso motore, nessuna scrittura) | `lib/platform/crm-setup.ts` |
 | Attività automatiche: lavori frequente/giornaliero con blocco e registro | `lib/platform/automation.ts`, `app/api/cron/route.ts`, `app/api/cron/frequent/route.ts`, `lib/platform/cron-auth.ts`, migrazione `drizzle/0013_automation_runs.sql`, `.github/workflows/crm-frequent-cron.yml` (predisposto) |
+| Perimetro del lancio: in produzione, senza `PROEMIOS_LAUNCH_SCOPE=completo`, pagamento, manoscritti, AI e accettazione delle proposte restano spenti | `lib/platform/launch.ts`, test `tests/launch-scope.test.ts`, `docs/GO_NO_GO_LANCIO_LIMITATO.md` |
 | Diagnostica delle integrazioni e stato delle migrazioni | `lib/platform/diagnostics.ts` |
 | Build su Vercel: migrazioni in anteprima con `RUN_MIGRATIONS_ON_PREVIEW=1`; in produzione solo dentro la finestra dichiarata `PRODUCTION_MIGRATION_UNTIL` (al massimo due ore) | `scripts/vercel-build.mjs` (script `vercel-build`), regola in `scripts/migration-plan.mjs` |
 | Collaudo dei percorsi del sito nel browser (F01–F36, PASS solo a operazione completata), su server locale o anteprima | `scripts/collaudo-sito.mjs`, risultati e schermate in `docs/lancio/`, report `docs/RELEASE_REPORT_LANCIO.md` |

@@ -12,6 +12,7 @@ import { apiKeys, webhookDeliveries, webhookEndpoints } from "@/db/crm-schema";
 import { emailOutbox, invoices, webhookEvents } from "@/db/platform-schema";
 import journal from "@/drizzle/meta/_journal.json";
 import { stripeConfigurato } from "@/lib/stripe";
+import { fullLaunch } from "./launch";
 import { mailConfigured, appOrigin } from "./config";
 import { ficConfigured, ficSendsToSdi } from "./fic";
 import { automationSnapshot } from "./automation";
@@ -82,6 +83,9 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   if (!stripeConfigurato()) out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: "not_configured", detail: "Chiave Stripe assente: il checkout rifiuta gli addebiti.", action: "Impostare STRIPE_SECRET_KEY (test per le prove) e STRIPE_WEBHOOK_SECRET." });
   else if (!process.env.STRIPE_WEBHOOK_SECRET) out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: "error", detail: `Chiave in modalità ${mode ?? "sconosciuta"} ma segreto del webhook assente: gli incassi non verrebbero confermati.`, action: "Registrare l'endpoint /api/webhooks/stripe nella Dashboard Stripe e impostare STRIPE_WEBHOOK_SECRET." });
   else out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: stripeEvent.length ? "verified" : "configured", detail: `Modalità ${mode ?? "sconosciuta"}; ${stripeEvent.length ? `ultimo evento firmato ricevuto il ${stripeEvent[0]!.at.toLocaleDateString("it-IT")} (${stripeEvent[0]!.type})` : "nessun evento firmato ricevuto negli ultimi 30 giorni"}.` });
+  out.push(fullLaunch()
+    ? { key: "launch-scope", label: "Perimetro del lancio", optional: true, state: "configured", detail: process.env.VERCEL_ENV === "production" ? "Lancio completo (PROEMIOS_LAUNCH_SCOPE=completo): pagamento, file e AI seguono le loro chiavi." : "Anteprima o sviluppo: il perimetro del lancio non si applica." }
+    : { key: "launch-scope", label: "Perimetro del lancio", optional: true, state: "not_configured", detail: "Lancio limitato «richieste e preventivi»: pagamento online, caricamento dei manoscritti e lavorazioni AI sono spenti dal server.", action: "Impostare PROEMIOS_LAUNCH_SCOPE=completo solo dopo l'approvazione dei documenti legali e le prove reali." });
   // Attività automatiche
   const auto = await automationSnapshot(now);
   for (const job of auto.jobs) {

@@ -15,6 +15,7 @@ import { getDb } from "@/db";
 import { aiUsage } from "@/db/document-schema";
 import { platformSettings } from "@/db/platform-schema";
 import { PlatformError } from "./http";
+import { fullLaunch } from "./launch";
 
 /** Listino Anthropic per milione di token (USD), ottobre 2026. Un modello senza prezzo non si usa: il budget non sarebbe controllabile. */
 export const PRICE_VERSION = "anthropic-listino-2026-10";
@@ -54,10 +55,11 @@ export async function approvedAiRules(): Promise<AiRules | null> {
   return parsed.success ? parsed.data : null;
 }
 export function aiEnvironmentReady() {
-  return process.env.EDITORIAL_AI_ENABLED === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
+  return fullLaunch() && process.env.EDITORIAL_AI_ENABLED === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
 }
 /** Motivo per cui l'AI non può lavorare adesso, o null se può. */
 export async function aiBlocker(): Promise<string | null> {
+  if (!fullLaunch()) return "Lancio limitato: le lavorazioni AI sono spente in produzione (PROEMIOS_LAUNCH_SCOPE).";
   if (process.env.EDITORIAL_AI_ENABLED !== "1") return "AI editoriale non abilitata nell'ambiente (EDITORIAL_AI_ENABLED).";
   if (!process.env.ANTHROPIC_API_KEY) return "Chiave Anthropic assente nell'ambiente.";
   const rules = await approvedAiRules();

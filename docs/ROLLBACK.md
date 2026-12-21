@@ -13,6 +13,7 @@ Data: 12/12/2026. Cosa fare se dopo un rilascio qualcosa non va. Dal più legger
 | Email sbagliate | Cabina di regia → Sospendi la manutenzione frequente | la coda non parte |
 | Abuso degli strumenti per assistenti | `MCP_ENABLED=0` | `/api/mcp` risponde 404 |
 | Il sito non deve essere indicizzato | `PROEMIOS_PRODUCTION_READY=0` | robots chiude tutto, pagine `noindex` |
+| Pagamento, file, AI o proposte aperti per errore in produzione | togliere `PROEMIOS_LAUNCH_SCOPE` (o un valore diverso da `completo`) | torna il lancio limitato «richieste e preventivi» |
 | Il team vuole il CRM interno | `NEXT_PUBLIC_CRM_MODE=platform` | tornano le schede nascoste; nessun dato perso |
 
 Una variabile cambiata vale dal redeploy successivo.

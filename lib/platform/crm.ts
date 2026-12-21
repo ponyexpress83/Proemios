@@ -50,6 +50,7 @@ import { crmDeals, crmApprovals, teamProfiles, crmContacts } from "@/db/crm-sche
 import { normalizePhone } from "@/lib/crm-core/dedup";
 import { notify } from "./crm-notify";
 import { defaultServiceCatalog, serviceCatalogSchema, type ServiceCatalog } from "@/lib/service-catalog";
+import { fullLaunch, LIMITED_LAUNCH_MESSAGE } from "./launch";
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
 export async function getSetting(key: string, db: Db = getDb()) {
@@ -692,6 +693,8 @@ export async function quoteAccept(request: Request, actor: Actor, id: string) {
  * può accettare: una stima o una richiesta in valutazione no.
  */
 export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof acceptBodySchema>, evidence: AcceptanceEvidence = { ip: null, userAgent: null }) {
+  // Lancio limitato: niente contratti finché le condizioni di vendita non sono approvate.
+  if (!fullLaunch()) throw new PlatformError(503, "LIMITED_LAUNCH", LIMITED_LAUNCH_MESSAGE);
   const access = await quoteAccess(actor, id, "quote.accept");
   const [ownership] = await getDb()
     .select()
