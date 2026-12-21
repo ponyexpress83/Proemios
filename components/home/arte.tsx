@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 /**
  * Fase 5 «The Art of Publishing» — proposta di homepage (solo /varianti/d,
  * anteprima `noindex`, 404 in produzione). Stessi testi, stesso ordine e
@@ -107,7 +108,7 @@ function Credito({ id, chiaro }: { id: string; chiaro?: boolean }) {
   if (!c) return null;
   return (
     <a href={creditHref(id)} className={"ar-foto-credito" + (chiaro ? " ar-foto-credito--chiaro" : "")}>
-      Foto: {c.autore}, {c.licenza}
+      Crediti immagine
     </a>
   );
 }
@@ -169,7 +170,7 @@ function Kalamos() {
           <ol className="ar-passi">
             <li><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</li>
             <li><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</li>
-            <li><strong>Decidi tu il seguito.</strong> Report via email, parere di un editor o preventivo.</li>
+            <li><strong>Decidi tu il seguito.</strong> Richiedi un parere editoriale o calcola una stima.</li>
           </ol>
           <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo testo</Link>
           <p className="ar-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
@@ -250,7 +251,7 @@ function QuoteSection() {
           <h2 id="hp-quote-title" className="ar-title">Ogni libro è diverso. Anche il suo preventivo.</h2>
           <p>Il prezzo dipende da come è fatto il tuo progetto. Configuralo in pochi minuti: ottieni una stima subito, senza lasciare dati, e se vuoi un preventivo verificato dal team.</p>
           <div className="ar-quote__actions">
-            <AssistantLauncher />
+            {!SHOWCASE_MODE && <AssistantLauncher />}
           </div>
         </header>
         <AnteprimaPreventivo />
@@ -359,6 +360,7 @@ export function ArteHomePage() {
       <Hero />
       <Paths />
       <Services />
+      <CaseStudy />
       <Pencils />
       <QuoteSection />
       <Kalamos />
@@ -368,4 +370,16 @@ export function ArteHomePage() {
       <MobileCta />
     </div>
   );
+}
+
+function CaseStudy() {
+ return <section className="ar-sez ar-sez--breve ar-magazine" aria-labelledby="hp-case-title">
+   <div className="hp-wrap"><header className="ar-head">
+     <h2 id="hp-case-title">Una storia d’impresa, diventata un libro.</h2>
+     <p>Marco De Mestria · <em>Quando le ruote si fermano</em></p>
+   </header>
+   <p className="max-w-3xl mb-5">Dalla revisione del testo alla traduzione in inglese, dalla copertina alla pubblicazione e al kit social: un percorso editoriale completo per raccontare la storia di un’azienda.</p>
+   <Link href="/casi-studio" className="hp-btn hp-btn--primary">Scopri il progetto <ArrowRight size={18} aria-hidden /></Link>
+   </div>
+ </section>;
 }

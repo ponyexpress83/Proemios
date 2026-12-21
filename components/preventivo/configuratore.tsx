@@ -1,4 +1,5 @@
 "use client";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { readSessionAttribution, sessionVisitorKey } from "@/lib/attribution-client";
 import { trackEvent, type ConversionEvent } from "@/lib/analytics";
 
@@ -69,6 +70,7 @@ const MEMORIA = "proemios:preventivo:v1";
 type Memoria = { v: 1; search: string; stato: Omit<Stato, "nome" | "email" | "telefono" | "note" | "contatti">; answered: string[]; atProposal: boolean; lenText: string | null };
 const MOMENTS = ["Il tuo progetto", "La tua proposta", "Conferma"] as const;
 function track(name: string, quoteId?: string) {
+  if (SHOWCASE_MODE) return;
   try {
     if (typeof navigator !== "undefined" && navigator.doNotTrack === "1") return;
     const visitor = sessionVisitorKey();
@@ -286,7 +288,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
     }
   }
   async function calcola() {
-    if (!pricingInput) return;
+    if (SHOWCASE_MODE || !pricingInput) return;
     const validation = contattoPreventivoSchema.safeParse(s);
     if (!validation.success) {
       const errors: Record<string, string> = {};
@@ -327,8 +329,8 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
   }
   const progress = (
     <div className="mb-8" aria-label="Avanzamento">
-      <ol className="quote-moments" aria-label="I tre momenti del preventivo">
-        {MOMENTS.map((m, i) => <li key={m} aria-current={moment === i + 1 ? "step" : undefined} className={moment > i + 1 ? "done" : moment === i + 1 ? "current" : ""}><span>{i + 1}</span>{m}</li>)}
+      <ol className="quote-moments" aria-label="Le fasi del preventivo">
+        {(SHOWCASE_MODE ? MOMENTS.slice(0, 2) : MOMENTS).map((m, i) => <li key={m} aria-current={moment === i + 1 ? "step" : undefined} className={moment > i + 1 ? "done" : moment === i + 1 ? "current" : ""}><span>{i + 1}</span>{m}</li>)}
       </ol>
       {moment === 1 && (
         <>
@@ -405,6 +407,16 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           ) : (
             <p className="prosa text-stampa">Completa le risposte per vedere la stima.</p>
           )}
+          {SHOWCASE_MODE ? (
+            <div className="border-filetto mt-10 border-t pt-6">
+              <h3 className="font-display text-inchiostro text-xl">Parliamo del tuo progetto</h3>
+              <p className="glossa text-stampa mt-2">Questa è una stima indicativa. Non viene salvata o trasmessa e non comporta alcun pagamento; il team confermerà il preventivo definitivo.</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Bottone variante="secondario" misura="grande" onClick={back}>← {UI.indietro}</Bottone>
+                <a className="button" href="/contatti">Contatta il team</a>
+              </div>
+            </div>
+          ) : (<>
           <Filetto className="my-8" tono="carta" />
           <h3 className="font-display text-inchiostro text-xl">Salva la proposta e continua</h3>
           <p className="glossa text-stampa mt-1 mb-5">Ti scriviamo per ritrovarla quando vuoi. Il telefono è facoltativo: ti chiamiamo o scriviamo su WhatsApp solo se lo scegli tu.</p>
@@ -428,6 +440,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             <Bottone variante="secondario" misura="grande" onClick={back} disabled={invio}>← {UI.indietro}</Bottone>
             <Bottone variante="primario" misura="grande" onClick={calcola} disabled={invio || !anteprima}>{invio ? UI.caricamento : "Salva la proposta e continua →"}</Bottone>
           </div>
+          </>)}
         </div>
         <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} singolo={s.soloServizio} />
       </div>
@@ -561,7 +574,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           <Bottone variante="secondario" misura="grande" onClick={back} disabled={(stepIndex === 0 && !editing) || invio || analysisBusy}>← {UI.indietro}</Bottone>
           <Bottone variante="primario" misura="grande" onClick={() => answer(current)} disabled={!valid(current) || analysisBusy}>{editing && firstMissing === null ? "Salva la modifica →" : `${UI.avanti} →`}</Bottone>
         </div>
-        {current === "tipo" && (
+        {!SHOWCASE_MODE && current === "tipo" && (
           <div className="mt-10"><VoiceBrief
             initialText={s.note}
             onApply={(input, text) => {

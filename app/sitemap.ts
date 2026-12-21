@@ -30,6 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/libro-per-professionisti", priorita: 0.8, frequenza: "monthly" },
     { path: "/per-agenzie", priorita: 0.8, frequenza: "monthly" },
     { path: "/strumenti-ai", priorita: 0.8, frequenza: "monthly" },
+    { path: "/casi-studio", priorita: 0.8, frequenza: "monthly" },
     { path: "/come-funziona", priorita: 0.7, frequenza: "monthly" },
 
     { path: "/blog", priorita: 0.6, frequenza: "weekly" },

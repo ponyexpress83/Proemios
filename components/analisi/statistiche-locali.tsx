@@ -1,4 +1,5 @@
 "use client";
+import { SHOWCASE_MODE } from "@/lib/showcase";
 /**
  * Statistiche gratuite dell'estratto, calcolate nel browser: il testo non viene
  * inviato né salvato e nessun modello generativo lo legge. Sono misure, non una
@@ -64,7 +65,7 @@ export function StatisticheLocali() {
             <p className="font-ui text-inchiostro text-sm font-medium">Cosa dicono, e cosa no, questi numeri</p>
             <p className="font-lettura text-stampa mt-1 text-sm">Sono misure statistiche. Non sono una valutazione editoriale professionale: non giudicano trama, voce, struttura o qualità. E non permettono di stabilire in modo affidabile se un testo è stato scritto con l&rsquo;intelligenza artificiale: nessuna statistica di questo tipo può farlo.</p>
           </div>
-          <ReportEmail stats={stats} />
+          {!SHOWCASE_MODE && <ReportEmail stats={stats} />}
           <div className="mt-6 flex flex-wrap gap-3">
             <BottoneLink href={"/preventivo" as Route}>Calcola il preventivo →</BottoneLink>
             <BottoneLink href={"/contatti?motivo=consulenza&tipo=manoscritto" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>

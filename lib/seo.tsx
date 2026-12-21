@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import type { Metadata } from "next";
 import { demoAttiva } from "@/lib/demo";
 import { BRAND } from "@/config/brand";
@@ -17,6 +18,7 @@ export function assoluto(path = "/"): string {
   return `${base}${path === "/" ? "" : path}`;
 }
 export function indicizzazioneBloccata(): boolean {
+  if (SHOWCASE_MODE && process.env.SHOWCASE_SEO_READY === "1") return false;
   return demoAttiva() || process.env.VERCEL_ENV !== "production" || process.env.PROEMIOS_PRODUCTION_READY !== "1";
 }
 
@@ -75,6 +77,7 @@ export function organizationJsonLd(): Json {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: BRAND.name,
+    logo: assoluto("/favicon.svg"),
     legalName: BRAND.legalName,
     url: assoluto("/"),
     email: BRAND.email.general,
