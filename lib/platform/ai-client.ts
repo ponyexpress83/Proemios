@@ -148,6 +148,45 @@ export async function callModel<T>(ctx: AiContext, req: AiRequest, schema: z4.Zo
   const cost = await recordUsage(ctx, result.usages, result.refused ? "refused" : result.truncated ? "truncated" : result.output ? "ok" : "invalid");
   return { ...result, costMicros: cost };
 }
+/** Strumenti per Ernesto: un turno del modello con le chiamate richieste; il ciclo e l'esecuzione restano sul server. */
+export type ToolSpec = { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean } };
+export type ToolMessage = { role: "user" | "assistant"; content: unknown };
+export type ToolRequest = { model: string; effort: AiRules["effort"]; system: string; messages: ToolMessage[]; tools: ToolSpec[]; maxTokens: number };
+export type ToolTurn = { text: string; calls: Array<{ id: string; name: string; input: unknown }>; stop: string | null; usages: Usage[]; content: unknown };
+type ToolTransport = (req: ToolRequest) => Promise<ToolTurn>;
+const sdkToolTransport: ToolTransport = async (req) => {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 60_000, maxRetries: 2 });
+  const response = await client.messages.create({
+    model: req.model,
+    max_tokens: req.maxTokens,
+    system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
+    messages: req.messages as Anthropic.MessageParam[],
+    tools: req.tools as Anthropic.Tool[],
+    output_config: { effort: req.effort },
+  });
+  const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
+  const calls = response.content.flatMap((b) => (b.type === "tool_use" ? [{ id: b.id, name: b.name, input: b.input }] : []));
+  const u = response.usage;
+  return { text, calls, stop: response.stop_reason, content: response.content, usages: [{ model: response.model || req.model, inputTokens: u.input_tokens, outputTokens: u.output_tokens, cacheReadTokens: u.cache_read_input_tokens ?? 0, cacheWriteTokens: u.cache_creation_input_tokens ?? 0 }] };
+};
+let toolTransport: ToolTransport = sdkToolTransport;
+/** Solo per i test: modello simulato per il ciclo con strumenti. */
+export function setToolTransport(t: ToolTransport | null) {
+  toolTransport = t ?? sdkToolTransport;
+}
+/** Un turno con strumenti, costo registrato come callModel. */
+export async function callToolTurn(ctx: AiContext, req: ToolRequest) {
+  let turn: ToolTurn;
+  try {
+    turn = await toolTransport(req);
+  } catch (error) {
+    await recordUsage(ctx, [{ model: req.model, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }], "error");
+    if (error instanceof Anthropic.APIError && !(error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError || error instanceof Anthropic.APIConnectionError)) throw new PlatformError(502, "AI_FAILED", `Richiesta rifiutata dal servizio AI (${error.status}).`);
+    throw new PlatformError(503, "AI_RETRYABLE", "Servizio AI momentaneamente non disponibile.");
+  }
+  const costMicros = await recordUsage(ctx, turn.usages, turn.stop === "refusal" ? "refused" : turn.stop === "max_tokens" ? "truncated" : "ok");
+  return { ...turn, costMicros };
+}
 async function recordUsage(ctx: AiContext, usages: Usage[], outcome: string) {
   let total = 0;
   for (const u of usages) {

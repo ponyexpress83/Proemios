@@ -153,7 +153,7 @@ export async function dealDetail(request: Request, actor: Actor, id: string) {
   });
 }
 
-async function dealUpdate(request: Request, actor: Actor, id: string) {
+export async function dealUpdate(request: Request, actor: Actor, id: string) {
   const deal = await dealAccess(actor, id, "crm.write");
   const body = await readBody(
     request,

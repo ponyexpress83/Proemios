@@ -22,14 +22,18 @@ import { salesAssistant, sellerRoute } from "./crm-seller";
 import { setupCollection, simulateAssignment } from "./crm-setup";
 import { teamDeactivate, teamDirectory, teamProfile, teamReactivate, templateInvite } from "./crm-team";
 import { hubspotOwnerMapping, hubspotOwnersCollection } from "./hubspot-owners";
+import { ernestoRoute } from "./ernesto/agent";
 
 const uuid = (v: string | undefined): v is string => Boolean(v) && z.string().uuid().safeParse(v).success;
 const userId = (v: string | undefined): v is string => Boolean(v) && /^[A-Za-z0-9_-]{8,64}$/.test(v!);
 
 export async function crmRoute(request: Request, actor: Actor, parts: string[]): Promise<Response> {
-  if (parts.length > 3) throw notFound();
+  if (parts.length > (parts[0] === "ernesto" ? 4 : 3)) throw notFound();
   const [resource, id, action] = parts;
   switch (resource) {
+    case "ernesto":
+      if (action && !uuid(action)) break;
+      return ernestoRoute(request, actor, id, action, parts[3]);
     case "contacts":
       if (!id) return contactCollection(request, actor);
       if (!uuid(id)) break;

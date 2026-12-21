@@ -88,7 +88,7 @@ const handler = route(async (request) => {
   }
   const parts = new URL(request.url).pathname.split("/").filter(Boolean).slice(2),
     [area, id, action] = parts;
-  if (parts.length > (area === "crm" || area === "studio" || (area === "projects" && action === "files") ? 4 : 3)) throw notFound();
+  if (parts.length > (area === "crm" && parts[1] === "ernesto" ? 5 : area === "crm" || area === "studio" || (area === "projects" && action === "files") ? 4 : 3)) throw notFound();
   const actor = await getActor(request, {
     allowUnenrolled: area === "me" || area === "invite-accept",
   });
