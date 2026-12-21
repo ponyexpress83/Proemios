@@ -60,6 +60,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | vuoto | GA4 dopo il consenso; prima va aggiornata la pagina cookie |
 | `NEXT_PUBLIC_CALENDAR_URL` | vuoto | link per prenotare una chiamata |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | vuoto | sostituisce il numero WhatsApp Business confermato in `config/brand.ts` (solo cifre con prefisso); `off` spegne il pulsante. Il clic non crea contatti |
+| `NEXT_PUBLIC_DETTATURA` | vuoto (spenta) | dettatura vocale nel preventivatore e nell'assistente: `locale` la mostra solo se il browser riconosce l'italiano sul dispositivo (l'audio non lascia il computer); `1` usa anche il servizio vocale del browser (in Chrome l'audio va a Google), da attivare dopo l'informativa. Il testo non parte mai da solo |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | vuoto | Google Docs |
 | `BREVO_API_KEY`, `BREVO_LIST_ID`, `BREVO_WEBHOOK_SECRET` | vuoto | campagne |
 

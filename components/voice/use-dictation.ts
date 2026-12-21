@@ -13,15 +13,31 @@ type Recognition = {
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
 };
-type SpeechWindow = Window & {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
+type RecognitionClass = (new () => Recognition) & {
+  /** Chrome 139+: dice se il riconoscimento può avvenire sul dispositivo, senza inviare l'audio. */
+  available?: (o: { langs: string[]; processLocally: boolean }) => Promise<string>;
 };
+type SpeechWindow = Window & {
+  SpeechRecognition?: RecognitionClass;
+  webkitSpeechRecognition?: RecognitionClass;
+};
+
+/**
+ * Interruttore della dettatura (spenta per impostazione predefinita):
+ * - non impostato o "0": nessun microfono, resta il campo di testo;
+ * - "locale": solo se il browser riconosce l'italiano sul dispositivo (l'audio non lascia il computer);
+ * - "1": anche con il servizio vocale del browser (in Chrome l'audio va ai server di Google),
+ *   da attivare solo dopo aver aggiornato l'informativa.
+ */
+export function dictationMode(value = process.env.NEXT_PUBLIC_DETTATURA): "off" | "locale" | "browser" {
+  return value === "locale" ? "locale" : value === "1" ? "browser" : "off";
+}
 
 /** Audio solo su richiesta. Il testo resta modificabile prima della conferma. */
 export function useDictation(onTranscript: (text: string) => void) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
+  const [local, setLocal] = useState(false);
   const [error, setError] = useState("");
   const recognition = useRef<Recognition | null>(null);
   // Se in pochi secondi non arriva niente (microfono muto o assente) si chiude
@@ -49,7 +65,18 @@ export function useDictation(onTranscript: (text: string) => void) {
   }, []);
   useEffect(() => {
     const w = window as SpeechWindow;
-    setSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
+    const API = w.SpeechRecognition || w.webkitSpeechRecognition;
+    const mode = dictationMode();
+    if (API && mode === "browser") setSupported(true);
+    if (API && mode !== "off" && API.available) {
+      API.available({ langs: ["it-IT"], processLocally: true })
+        .then((state) => {
+          if (state !== "available") return;
+          setLocal(true);
+          setSupported(true);
+        })
+        .catch(() => {});
+    }
     return () => {
       clearSilence();
       const r = recognition.current;
@@ -75,6 +102,7 @@ export function useDictation(onTranscript: (text: string) => void) {
     stop();
     const r = new API();
     r.lang = "it-IT";
+    if (local) (r as Recognition & { processLocally?: boolean }).processLocally = true;
     r.continuous = false;
     r.interimResults = false;
     r.onresult = (e) => {
@@ -113,5 +141,5 @@ export function useDictation(onTranscript: (text: string) => void) {
       setError("Il microfono non è disponibile. Puoi continuare scrivendo.");
     }
   }
-  return { supported, listening, error, toggle, stop, clearError: () => setError("") };
+  return { supported, local, listening, error, toggle, stop, clearError: () => setError("") };
 }

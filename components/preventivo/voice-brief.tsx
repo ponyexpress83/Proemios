@@ -108,7 +108,9 @@ export function VoiceBrief({
         {voice.listening
           ? "Microfono attivo. Il testo apparirà qui: controllalo prima di confermare."
           : voice.supported
-            ? "Il microfono si attiva solo se lo chiedi. La dettatura passa dal servizio vocale del tuo browser."
+            ? voice.local
+              ? "Il microfono si attiva solo se lo chiedi. Il riconoscimento avviene sul tuo dispositivo: l’audio non viene inviato né salvato."
+              : "Il microfono si attiva solo se lo chiedi. La dettatura passa dal servizio vocale del tuo browser; l’audio non arriva a Proemios e non viene salvato."
             : "Il testo resta modificabile finché non confermi."}
       </p>
     </section>
