@@ -56,6 +56,58 @@ Nel registro ogni file porta come è stato accettato: `scanner` o `inspection`.
 
 ## Dipendenze
 
+### Prompt 02, 21 dicembre 2026: strumenti di sviluppo e controlli dell'applicazione
+
+**Ambiente rilevato:**
+- Node 22.23.5, npm 10.9.9 con `package-lock.json` (nessun altro gestore di pacchetti);
+- Next 15.5.31 (App Router e `middleware.ts`), React 19, TypeScript 5, zod 4.6.7.
+
+**Next 16 non serve:** 15.5.31 non ha avvisi aperti e un salto di versione principale non correggerebbe nulla. Si valuta a parte, con la guida ufficiale, quando la serie 15 smetterà di ricevere correzioni.
+
+| | Prima (20 dic.) | Dopo |
+|---|---|---|
+| `npm audit --omit=dev` (produzione) | 0 | 0 |
+| `npm audit` completo | 7 (2 critici, 5 moderati) | **0** |
+
+**Avvisi chiusi:**
+
+| Avviso | Percorso | Raggiungibile | Correzione |
+|---|---|---|---|
+| GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr (critici, tinypool) | `vitest` 3.2.7 → `tinypool` 1.1.1 | No in produzione: solo nel processo dei test, in locale e in CI | `vitest` 4.1.12, che non usa più tinypool. Non serve la 5: `npm audit` la proponeva, ma la correzione c'è già nella 4.1.12 |
+| GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8 (`@vitest/mocker`) | `vitest` | come sopra | `vitest` 4.1.12 |
+| GHSA-67mh-4wv8-2f99 (esbuild ≤ 0.24.2, server di sviluppo) | `drizzle-kit` → `@esbuild-kit/core-utils` → `esbuild` 0.18 | No: drizzle-kit non avvia il server di esbuild | `overrides`: `@esbuild-kit/core-utils` usa `esbuild` ^0.25.12, la stessa versione di drizzle-kit. Prova: `drizzle-kit generate` risponde «No schema changes» |
+
+**Cambi di codice per Vitest 4:** in `vitest.config.ts` l'opzione `esbuild.jsx` diventa `oxc.jsx`, perché Vite 8 compila con oxc. Nessun test modificato.
+
+**Controlli dell'applicazione (verificati in locale):**
+- **Segreti.** Nessuna chiave nei file tracciati né nella cronologia: sono state cercate chiavi Stripe, Anthropic, Neon, Blob, GitHub, AWS e chiavi private. `.env.example` contiene solo valori non sensibili.
+- **Codice inviato al browser.** Nessun valore segreto né indirizzo di database. Però i componenti client (pulsante WhatsApp) caricavano `lib/env.ts` con lo schema delle variabili del server. Ora le variabili pubbliche stanno in `lib/public-env.ts` e i componenti client importano solo quello.
+- **Intestazioni.** CSP restrittiva (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy. Aggiunta **Permissions-Policy**: fotocamera, microfono, posizione, pagamenti, USB e topics spenti. Le pagine riservate hanno `private, no-store` e `noindex`. L'HSTS lo aggiunge Vercel sui suoi domini, da verificare sull'anteprima. Test: `tests/security-headers.test.ts`.
+- **Prove negative sul server locale:**
+
+| Richiesta | Risposta |
+|---|---|
+| API della piattaforma senza sessione | 401 |
+| Checkout senza sessione | 401 |
+| Mutazione da origine estranea | 403 |
+| JSON non leggibile | 400 |
+| Campi sconosciuti o mancanti | 422 |
+| Corpo da 2 MB | 413 |
+| Link di proposta falso | 404 |
+| Webhook Stripe senza configurazione o firma | 503 |
+| Cron e lavori AI senza segreto | 503 |
+| API v1 e MCP spenti | 404 |
+| Undicesima richiesta di preventivo nell'ora | 429 |
+
+- **XSS.** React esegue l'escape; le email passano da `esc()`. L'unico HTML grezzo è il JSON-LD, con `<` codificato.
+- **Limiti di frequenza** su tutte le route pubbliche che scrivono (preventivo, contatto, eventi, lista d'attesa, motivo, preferenze, proposta, analisi).
+
+**Rischi residui:**
+- `script-src 'unsafe-inline'` nella CSP: serve agli script inline di Next. Un nonce richiederebbe il rendering dinamico di ogni pagina. Responsabile: sviluppo, da rivalutare nel Prompt 09.
+- Nessun antivirus collegato ai file caricati: il controllo interno non è un antivirus (vedi «Decisioni aperte»).
+
+**Rollback:** `git revert` del commit del Prompt 02 e `npm ci`.
+
 ### Controllo del 20 dicembre 2026 (master prompt PR 35, §5)
 
 `npm audit --omit=dev` prima: 6 avvisi (5 alti, 1 moderato). **Dopo: 0.** Nessun salto di versione principale di Next, nessun `npm audit fix --force`.

@@ -1,5 +1,5 @@
 import { BRAND } from "@/config/brand";
-import { publicEnv } from "@/lib/env";
+import { publicEnv } from "@/lib/public-env";
 import { configuredWhatsapp, whatsappHref } from "@/lib/whatsapp";
 
 /**

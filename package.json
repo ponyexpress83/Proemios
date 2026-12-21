@@ -66,7 +66,7 @@
     "tailwindcss": "^4.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
-    "vitest": "^3.0.2"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "next": {
@@ -74,6 +74,9 @@
     },
     "@vercel/cli-config": {
       "zod": "^4.6.7"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
     }
   }
 }

@@ -26,7 +26,7 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | Prompt | Stato |
 |---|---|
 | 01 Homepage, design, percorsi commerciali | **completato con limitazioni documentate** (audit §9); in attesa di approvazione per passare al 02 |
-| 02 Sicurezza Next/zod | anticipato in parte (commit 5e37b3d: audit di produzione a 0); restano Vitest 5 e drizzle-kit (solo sviluppo), header, CSP, upload e test negativi |
+| 02 Sicurezza Next/zod | **completato con limitazioni documentate**: `npm audit` completo a 0 (Vitest 4.1.12, esbuild di drizzle-kit 0.25), Permissions-Policy, variabili pubbliche separate dallo schema del server, prove negative (`docs/SECURITY_PRIVACY.md`, «Prompt 02»). Resta `unsafe-inline` nella CSP |
 | 03–12 | non iniziati |
 | 06B Contratti, briefing, comunicazioni | **inserito nella roadmap** (`docs/ROADMAP_06B_CONTRATTI.md`): architettura nel 03, integrazioni nel 04–06, completamento prima del 07. Nulla implementato |
 
@@ -46,5 +46,5 @@ Raccolte in un solo elenco, come chiesto. Nessuna è stata presa al posto tuo.
 6. **Account dello staff** (Valerio, Alberto, Edgar, Nikita, Ilaria, Philippe, Mon, Jonathan, editor): da creare con inviti dall'area team quando l'ambiente di prova è pronto; nessun account reale creato.
 7. **Servizi a pagamento** proposti ma non attivati: Cloudflare Zero Trust, Sentry, Bitwarden per il team. Servono la tua scelta e il budget.
 8. **Strumenti MCP, campagne, abbonamenti**: restano spenti (`MCP_ENABLED`, nessun invio a contatti reali) finché non decidi.
-9. **Vitest 5** (avvisi solo negli strumenti di sviluppo): aggiornamento di versione principale da fare in un passo a sé; non tocca il sito pubblicato.
+9. ~~Vitest 5~~: risolto con Vitest 4.1.12 (Prompt 02), nessun avviso rimasto.
 10. **Contratti (Prompt 06B)**: dati legali completi dell'entità venditrice, consulente legale per le bozze e per l'approvazione specifica delle clausole, scelta e costo di un'eventuale firma elettronica avanzata per i contratti personalizzati. Dettagli in `docs/ROADMAP_06B_CONTRATTI.md`.

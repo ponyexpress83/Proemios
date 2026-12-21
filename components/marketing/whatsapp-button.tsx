@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { publicEnv } from "@/lib/env";
+import { publicEnv } from "@/lib/public-env";
 import { BRAND } from "@/config/brand";
 import { configuredWhatsapp, whatsappHref } from "@/lib/whatsapp";
 
