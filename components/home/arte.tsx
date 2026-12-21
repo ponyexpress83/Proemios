@@ -23,7 +23,8 @@
  * Stile in app/varianti/arte.css sotto `.hp-arte`.
  */
 import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
+import { IMAGE_CREDITS, creditHref } from "@/lib/image-credits";
 import Link from "@/components/editorial/link";
 import { MobileCta } from "@/components/editorial/landing-sections";
 import { services, workflow } from "@/lib/editorial-content";
@@ -32,7 +33,7 @@ import { defaultConsultationCatalog } from "@/lib/consultations";
 import { AssistantLauncher } from "./assistant-launcher";
 import { RossoBlu } from "./rosso-blu";
 import { AnteprimaPreventivo } from "./arte-client";
-import { DEMO_TEXT, HERO, PENCILS_LEAD, NEEDS, FAMIGLIA, SERVICE_BLURB, TRUST, calamoRows } from "./home-copy";
+import { DEMO_TEXT, HERO, PENCILS_LEAD, NEEDS, PERCORSI_COMPLETI, FAMIGLIA, SERVICE_BLURB, TRUST, calamoRows } from "./home-copy";
 
 /** Sottolineatura a mano libera, in corallo: si traccia quando la parola entra in vista. */
 function Sottolineato({ children }: { children: React.ReactNode }) {
@@ -68,9 +69,12 @@ function Hero() {
           </h1>
           <p className="ar-hero__lead">{HERO.lead}</p>
           <div className="ar-hero__actions" data-testid="hero-actions">
-            <Link href="/preventivo" className="hp-btn hp-btn--primary">Calcola il tuo preventivo</Link>
-            <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro">Analizza il tuo testo</Link>
+            <Link href="/preventivo" className="hp-btn hp-btn--primary ar-cta">
+              Calcola il tuo preventivo <ArrowRight size={22} aria-hidden />
+            </Link>
+            <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro ar-cta ar-cta--seconda">Analizza il tuo testo</Link>
           </div>
+          <p className="ar-hero__nota">{HERO.note}</p>
           <ul className="ar-hero__facts">
             {HERO.facts.map((f) => <li key={f}>{f}</li>)}
           </ul>
@@ -85,11 +89,26 @@ function Hero() {
               sizes="(max-width: 1024px) 90vw, 46vw"
               priority
             />
-            <figcaption>Foto di Dr. Marcus Gossler · CC BY-SA 3.0, Wikimedia Commons (scontornata)</figcaption>
+            <Credito id="pagina-impaginata" />
           </figure>
         </div>
       </div>
+      <div className="hp-wrap ar-hero__piede">
+        <p><span>Lavoriamo su</span> {HERO.audience.join(" · ")}</p>
+        <a href="#percorsi" className="ar-hero__giu">Da dove parti? <ArrowDown size={16} aria-hidden /></a>
+      </div>
     </section>
+  );
+}
+
+/** Rimando discreto ai crediti della foto: autore e licenza stanno in /crediti. */
+function Credito({ id, chiaro }: { id: string; chiaro?: boolean }) {
+  const c = IMAGE_CREDITS.find((x) => x.id === id);
+  if (!c) return null;
+  return (
+    <a href={creditHref(id)} className={"ar-foto-credito" + (chiaro ? " ar-foto-credito--chiaro" : "")}>
+      Foto: {c.autore}, {c.licenza}
+    </a>
   );
 }
 
@@ -98,7 +117,6 @@ function Pencils() {
     <section className="ar-sez ar-sez--breve ar-pencils" aria-labelledby="hp-pencils-title">
       <div className="hp-wrap ar-pencils__grid">
         <header className="ar-head">
-          <p className="ar-num">03</p>
           <h2 id="hp-pencils-title" className="ar-title">Correggere non è <em>editare</em>.</h2>
           <p>{PENCILS_LEAD}</p>
           <div className="ar-pencils__links">
@@ -118,21 +136,19 @@ function Pencils() {
 
 function Paths() {
   return (
-    <section className="ar-sez ar-sez--breve ar-paths" aria-labelledby="hp-paths-title">
+    <section className="ar-sez ar-sez--breve ar-paths" id="percorsi" aria-labelledby="hp-paths-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
-          <p className="ar-num">01</p>
           <h2 id="hp-paths-title" className="ar-title">Da dove parti?</h2>
-          <p>Sei punti di partenza, un percorso per ciascuno. Se il tuo non c’è, <Link href="/percorsi" className="hp-link">guarda tutti i percorsi</Link>.</p>
+          <p>Scegli la situazione più vicina alla tua: ti portiamo al percorso giusto. Ci sono anche storie di famiglia, libri d’impresa e progetti professionali: <Link href="/percorsi" className="hp-link">tutti i percorsi</Link>.</p>
         </header>
         <ul className="ar-bisogni">
-          {NEEDS.map(({ title, text, href }, i) => (
-            <li key={href}>
+          {NEEDS.map(({ title, text, href, cta, tono }) => (
+            <li key={href} data-tono={tono}>
               <Link href={href} className="ar-bisogno">
-                <span className="ar-bisogno__n" aria-hidden="true">{["I", "II", "III", "IV", "V", "VI"][i]}</span>
                 <strong>{title}</strong>
                 <span>{text}</span>
-                <ArrowUpRight size={18} aria-hidden className="ar-bisogno__freccia" />
+                <span className="ar-bisogno__cta">{cta} <ArrowRight size={17} aria-hidden /></span>
               </Link>
             </li>
           ))}
@@ -148,7 +164,6 @@ function Kalamos() {
     <section className="ar-sez ar-sez--breve ar-calamo" id="analisi-gratuita" aria-labelledby="hp-calamo-title">
       <div className="hp-wrap ar-calamo__grid">
         <div className="ar-calamo__copy">
-          <p className="ar-num">05</p>
           <h2 id="hp-calamo-title" className="ar-title">Il tuo manoscritto è pronto per il prossimo passo?</h2>
           <p><strong className="ar-calamo__nome">Kalamos</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
           <ol className="ar-passi">
@@ -189,29 +204,39 @@ function Services() {
     <section className="ar-sez ar-sez--breve ar-services" aria-labelledby="hp-services-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
-          <p className="ar-num">02</p>
-          <h2 id="hp-services-title" className="ar-title">Sette mestieri del libro, un solo referente.</h2>
-          <p>Scegli un servizio o l’intero percorso. Ogni lavorazione ha un responsabile e passa dalla tua approvazione.</p>
+          <h2 id="hp-services-title" className="ar-title">Un libro intero, <em>non un pezzo alla volta</em>.</h2>
+          <p>I percorsi completi tengono insieme tutte le fasi con un solo referente, così ogni scelta è coerente con le altre. Le fasi le approvi tu, una per una.</p>
         </header>
-        <ul className="ar-catalogo">
-          {services.map((s, i) => (
-            <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
-              <Link href={`/servizi/${s.slug}`}>
-                <span className="ar-catalogo__n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
-                <span>{SERVICE_BLURB[s.slug] ?? s.lead}</span>
+        <ul className="ar-percorsi">
+          {PERCORSI_COMPLETI.map((p) => (
+            <li key={p.title}>
+              <Link href={p.href}>
+                <span className="ar-percorsi__per">{p.per}</span>
+                <strong>{p.title}</strong>
+                <ol>{p.fasi.map((f) => <li key={f}>{f}</li>)}</ol>
+                <span className="ar-percorsi__cta">{p.cta} <ArrowRight size={17} aria-hidden /></span>
               </Link>
             </li>
           ))}
-          <li className="ar-catalogo__singolo">
-            <Link href="/preventivo?singolo=1">
-              <strong>Ti serve un solo servizio?</strong>
-              <span>Una lavorazione, senza pacchetti aggiunti.</span>
-              <span className="ar-catalogo__cta">Calcola il preventivo <ArrowUpRight size={16} aria-hidden /></span>
-            </Link>
-          </li>
         </ul>
-        <Link href="/servizi" className="hp-link">Tutti i servizi, nel dettaglio</Link>
+        <div className="ar-singoli">
+          <h3>Oppure un solo servizio</h3>
+          <ul>
+            {services.map((s) => (
+              <li key={s.slug} data-famiglia={FAMIGLIA[s.slug] ?? "testo"}>
+                <Link href={`/servizi/${s.slug}`}>
+                  <strong>{s.slug === "ghostwriting" ? "Scrittura e ghostwriting" : s.title}</strong>
+                  <span>{SERVICE_BLURB[s.slug] ?? s.lead}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="ar-singoli__fine">
+            <Link href="/servizi" className="hp-link">Tutti i servizi</Link>
+            <span aria-hidden="true"> · </span>
+            <Link href="/preventivo?singolo=1" className="hp-link">Preventivo per un solo servizio</Link>
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -222,7 +247,6 @@ function QuoteSection() {
     <section className="ar-sez ar-sez--breve ar-quote" aria-labelledby="hp-quote-title">
       <div className="hp-wrap ar-quote__grid">
         <header className="ar-head">
-          <p className="ar-num">04</p>
           <h2 id="hp-quote-title" className="ar-title">Ogni libro è diverso. Anche il suo preventivo.</h2>
           <p>Il prezzo dipende da come è fatto il tuo progetto. Configuralo in pochi minuti: ottieni una stima subito, senza lasciare dati, e se vuoi un preventivo verificato dal team.</p>
           <div className="ar-quote__actions">
@@ -241,7 +265,6 @@ function Method() {
     <section className="ar-sez ar-sez--breve ar-method" aria-labelledby="hp-method-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
-          <p className="ar-num">06</p>
           <h2 id="hp-method-title" className="ar-title">Come lavoriamo.</h2>
           <p>Un processo scritto prima di iniziare, una persona di riferimento e uno spazio online dove vedi a che punto è il tuo libro.</p>
         </header>
@@ -291,7 +314,6 @@ function Magazine() {
     <section className="ar-sez ar-sez--breve ar-magazine" aria-labelledby="hp-magazine-title">
       <div className="hp-wrap">
         <header className="ar-head ar-head--riga">
-          <p className="ar-num">07</p>
           <h2 id="hp-magazine-title" className="ar-title">Guide per chi scrive.</h2>
           <p>Come lavora un editor, come preparare il testo, cosa succede prima della stampa.</p>
         </header>
@@ -325,7 +347,7 @@ function FinalCta() {
           <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro">Analizza il tuo testo</Link>
           <Link href="/contatti?motivo=consulenza&tipo=conoscitivo" className="hp-link hp-link--light">Richiedi un colloquio gratuito</Link>
         </div>
-        <small className="ar-credito ar-credito--chiaro">Biblioteca di Görlitz, foto di Ralf Roletschek · CC BY 3.0, Wikimedia Commons (ricolorata)</small>
+        <Credito id="biblioteca" chiaro />
       </div>
     </section>
   );

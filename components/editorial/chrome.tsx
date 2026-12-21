@@ -128,7 +128,7 @@ export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
       ["Guide editoriali", "/blog"],
       ["Analisi gratuita del testo", "/analisi-manoscritto"],
     ],
-    ["Legale", ["Privacy", "/privacy"], ["Termini", "/termini"], ["Cookie", "/cookie"]],
+    ["Legale", ["Privacy", "/privacy"], ["Termini", "/termini"], ["Cookie", "/cookie"], ["Crediti e licenze", "/crediti"]],
   ];
   return (
     <footer className="footer">

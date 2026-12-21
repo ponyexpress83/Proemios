@@ -38,6 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/privacy", priorita: 0.3, frequenza: "yearly" },
     { path: "/termini", priorita: 0.3, frequenza: "yearly" },
     { path: "/cookie", priorita: 0.3, frequenza: "yearly" },
+    { path: "/crediti", priorita: 0.2, frequenza: "yearly" },
   ];
 
   const voci: MetadataRoute.Sitemap = statiche.map((s) => ({

@@ -10,8 +10,11 @@ export const DEMO_TEXT =
 
 export const HERO = {
   title: "Dai forma alla tua storia.",
-  lead: "La cura di una casa editrice per il tuo libro: correzione, editing, scrittura e pubblicazione con editor professionisti. Ogni intervento è una proposta: la decisione resta tua.",
-  facts: ["I diritti restano tuoi", "Stima senza lasciare dati", "Ogni fase la approvi tu"],
+  lead: "Studio editoriale per autori, professionisti e aziende. Rendiamo più forte il manoscritto che hai, scriviamo con te quello che hai in mente e portiamo il libro fino ai lettori, con editor professionisti.",
+  note: "Stima immediata, senza registrazione",
+  facts: ["I diritti restano tuoi", "Ogni fase la approvi tu", "Un referente dall’inizio alla fine"],
+  /** Chi arriva, in una riga: chiude la prima schermata e porta ai percorsi. */
+  audience: ["Romanzi e racconti", "Memorie e storie di famiglia", "Saggi e libri professionali", "Libri d’impresa"],
 } as const;
 
 export const PENCILS_LEAD =
@@ -23,14 +26,25 @@ export const PATHS = [
   { title: "Mi serve un solo servizio", text: "Una lavorazione — correzione, editing, copertina, impaginazione o ebook — senza pacchetti aggiunti.", href: "/preventivo?singolo=1" },
 ] as const;
 
-/** Homepage pubblica: i sei bisogni da cui parte chi arriva (master prompt PR 35, §2). */
+/** Homepage pubblica: i sei punti di partenza. Ogni scheda dice il problema e dove porta. */
 export const NEEDS = [
-  { title: "Ho già scritto un libro", text: "Dalla revisione alla pubblicazione: scegli tu fin dove arrivare.", href: "/percorsi/libro-gia-scritto" },
-  { title: "Ho un manoscritto da migliorare", text: "Struttura, ritmo e chiarezza, con la tua voce al centro.", href: "/servizi/editing" },
-  { title: "Ho un’idea da sviluppare", text: "Da appunti, ricordi o un progetto: lo costruiamo insieme, per fasi.", href: "/percorsi/idea-da-sviluppare" },
-  { title: "Ho scritto con il supporto dell’AI", text: "Un editing vero su voce, ripetizioni e coerenza. Nessuna promessa sui rilevatori.", href: "/percorsi/scritto-con-ai" },
-  { title: "Voglio pubblicare", text: "Formati, metadati, ISBN e piattaforme, con i controlli prima dell’uscita.", href: "/servizi/pubblicazione" },
-  { title: "Ho pubblicato, ma non vendo", text: "Rivediamo come si presenta il libro e prepariamo una promozione misurabile.", href: "/percorsi/libro-pubblicato" },
+  { title: "Ho già scritto un libro", text: "Non sai se è pronto né da dove cominciare: valutiamo il testo e ti diciamo cosa serve, fino alla pubblicazione.", href: "/percorsi/libro-gia-scritto", cta: "Il percorso completo", tono: "carta" },
+  { title: "Ho un manoscritto da migliorare", text: "La storia c’è, ma il ritmo, la struttura o la voce non convincono. Ci lavora un editor, con te.", href: "/servizi/editing", cta: "L’editing", tono: "carta" },
+  { title: "Ho un’idea e voglio scrivere un libro", text: "Appunti, ricordi o un progetto, ma la pagina resta bianca: lo costruiamo insieme, capitolo per capitolo.", href: "/percorsi/idea-da-sviluppare", cta: "Dall’idea al libro", tono: "notte" },
+  { title: "Ho scritto con il supporto dell’AI", text: "Il testo suona generico o ripetitivo: un editing vero su voce e coerenza. Nessuna promessa sui rilevatori.", href: "/percorsi/scritto-con-ai", cta: "La revisione del testo", tono: "carta" },
+  { title: "Voglio pubblicare il mio libro", text: "Formati, ISBN, metadati e piattaforme: prepariamo i file e controlliamo tutto prima dell’uscita.", href: "/servizi/pubblicazione", cta: "La pubblicazione", tono: "nebbia" },
+  { title: "Ho pubblicato, ma non vendo", text: "Copertina, scheda e promozione decidono se un lettore si ferma: rivediamo come si presenta il libro.", href: "/percorsi/libro-pubblicato", cta: "Il rilancio", tono: "nebbia" },
+] as const;
+
+/**
+ * Percorsi completi in evidenza: combinazioni del listino esistente, aperte nel
+ * preventivatore già configurate. Nessun prezzo nuovo e nessuno sconto.
+ */
+export const PERCORSI_COMPLETI = [
+  { title: "Dal manoscritto al libro pubblicato", per: "Per chi ha finito di scrivere", fasi: ["Valutazione", "Editing", "Correzione", "Copertina e impaginazione", "Pubblicazione"], href: "/preventivo?servizio=revisione-e-pubblicazione&stato=finito-da-revisionare", cta: "Calcola il percorso" },
+  { title: "Dall’idea al libro", per: "Per chi ha una storia, non ancora un testo", fasi: ["Progetto e indice", "Scrittura con te", "Revisione", "Libro pronto"], href: "/preventivo?servizio=ghostwriting", cta: "Calcola il percorso" },
+  { title: "Dall’archivio di famiglia al libro", per: "Per chi ha lettere, foto e documenti", fasi: ["Inventario dei materiali", "Ricerca e cronologia", "Scrittura", "Libro di famiglia"], href: "/percorsi/archivio-di-famiglia", cta: "Progetto su misura" },
+  { title: "Rilancio di un libro pubblicato", per: "Per chi è già in libreria", fasi: ["Analisi della scheda", "Copertina e descrizione", "Promozione misurabile"], href: "/percorsi/libro-pubblicato", cta: "Il rilancio" },
 ] as const;
 
 /** Famiglie dei mestieri, codificate a colore in tutto il sistema. */
