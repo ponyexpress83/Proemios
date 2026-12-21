@@ -28,7 +28,8 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | 01 Homepage, design, percorsi commerciali | **completato con limitazioni documentate** (audit §9); in attesa di approvazione per passare al 02 |
 | 02 Sicurezza Next/zod | **completato con limitazioni documentate**: `npm audit` completo a 0 (Vitest 4.1.12, esbuild di drizzle-kit 0.25), Permissions-Policy, variabili pubbliche separate dallo schema del server, prove negative (`docs/SECURITY_PRIVACY.md`, «Prompt 02»). Resta `unsafe-inline` nella CSP |
 | 03 Architettura, permessi, multi-tenant | **completato con limitazioni documentate**: `docs/ADR_003_TENANCY_E_PERMESSI.md` (un'azienda per installazione nel B2C, ingresso del secondo tenant con RLS nel Prompt 12, matrice dei permessi generata dal codice, ruoli del team proposti, modello dati del 06B); `tests/rbac-team.test.ts`. Tenant A/B non implementato per scelta |
-| 04–12 | in corso, nell'ordine |
+| 04 Vault, Kalamos, conservazione | **completato con limitazioni documentate**: `docs/VAULT_THREAT_MODEL.md`; prova di rete di Kalamos (`npm run verify:kalamos`: 0 fughe su 45 richieste, memoria del browser pulita, nessuna traccia in email, log e database locali). Blob privato, download autenticato, SHA-256 e versioni già nel codice. **P0 aperti**: antivirus, prova sull'anteprima, backup e ripristino, DPA, conservazione da approvare |
+| 05–12 | in corso, nell'ordine |
 | 06B Contratti, briefing, comunicazioni | **inserito nella roadmap** (`docs/ROADMAP_06B_CONTRATTI.md`): architettura nel 03, integrazioni nel 04–06, completamento prima del 07. Nulla implementato |
 
 ## Sprint B–E (non iniziati)
