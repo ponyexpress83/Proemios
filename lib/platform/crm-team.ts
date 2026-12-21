@@ -21,6 +21,7 @@ import { createInvitation } from "./team";
 import { recordAssignment, assignmentRules, salesCandidates } from "./crm-routing";
 import { resolvePurchaseRule } from "./crm";
 import { notify } from "./crm-notify";
+import { emitEvent } from "./crm-relations";
 import { mailConfigured } from "./config";
 import { limitRequest } from "./rate-limit";
 import { crmMode, RETIRED_TEMPLATES } from "@/lib/crm-mode";
@@ -138,7 +139,7 @@ export async function teamDirectory(request: Request, actor: Actor) {
     invitations: invitations.map((i) => {
       const mail = mails.find((m) => m.eventKey.startsWith(`invitation:${i.id}:`));
       const status = i.status === "pending" && i.expiresAt.getTime() < now.getTime() ? "expired" : i.status;
-      return { ...i, status, template: i.template ? ROLE_TEMPLATES[i.template]?.label ?? i.template : null, mail: mail ? { status: mail.status, error: mail.status === "failed" || mail.status === "retry" ? mail.lastError?.slice(0, 200) ?? "invio non riuscito" : null } : null };
+      return { ...i, status, template: i.template ? ROLE_TEMPLATES[i.template]?.label ?? i.template : null, mail: mail ? { status: mail.status, error: ["failed", "retry", "bounced", "complained"].includes(mail.status) ? mail.lastError?.slice(0, 200) ?? "invio non riuscito" : null } : null };
     }),
     templates: Object.entries(ROLE_TEMPLATES).map(([key, t]) => ({ key, label: t.label })),
   });
@@ -206,8 +207,11 @@ export async function teamDeactivate(request: Request, actor: Actor, userId: str
       await tx.update(leads).set({ assignmentStatus: to ? "assigned" : "queued", reservedBy: null, reservedUntil: null }).where(eq(leads.id, row.leads.id));
       await recordAssignment(tx, { entityType: "lead", entityId: row.leads.id, fromUser: userId, toUser: to, method: "deactivation", reason: body.reason, actorId: actor.id });
     }
-    const deals = await tx.update(crmDeals).set({ ownerId: to, updatedAt: new Date() }).where(and(eq(crmDeals.ownerId, userId), isNull(crmDeals.closedAt))).returning({ id: crmDeals.id });
-    for (const d of deals) await recordAssignment(tx, { entityType: "deal", entityId: d.id, fromUser: userId, toUser: to, method: "deactivation", reason: body.reason, actorId: actor.id });
+    const deals = await tx.update(crmDeals).set({ ownerId: to, updatedAt: new Date() }).where(and(eq(crmDeals.ownerId, userId), isNull(crmDeals.closedAt))).returning({ id: crmDeals.id, leadId: crmDeals.originLeadId });
+    for (const d of deals) {
+      await recordAssignment(tx, { entityType: "deal", entityId: d.id, fromUser: userId, toUser: to, method: "deactivation", reason: body.reason, actorId: actor.id });
+      if (d.leadId) await emitEvent(tx, "lead.assigned", d.leadId, `deactivation:${d.id}:${Date.now()}`, { leadId: d.leadId, dealId: d.id, ownerId: to });
+    }
     const openTasks = await tx.update(tasks).set({ assignedTo: to }).where(and(eq(tasks.assignedTo, userId), eq(tasks.done, false))).returning({ id: tasks.id });
     for (const t of openTasks) await recordAssignment(tx, { entityType: "task", entityId: t.id, fromUser: userId, toUser: to, method: "deactivation", reason: body.reason, actorId: actor.id });
     const removed = await tx.delete(projectMembers).where(eq(projectMembers.userId, userId)).returning({ projectId: projectMembers.projectId });

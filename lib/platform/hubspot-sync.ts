@@ -29,7 +29,7 @@ import { getDb } from "@/db";
 import { user } from "@/db/auth-schema";
 import { leads } from "@/db/schema";
 import { crmContacts, crmDeals, crmEvents, hubspotLinks, hubspotSyncJobs, jobLocks, type HubSpotDiscrepancy } from "@/db/crm-schema";
-import { memberships, platformSettings, projects } from "@/db/platform-schema";
+import { platformSettings, projects } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
@@ -40,9 +40,8 @@ import { audit, demand, type Actor } from "./access";
 import { appOrigin } from "./config";
 import { dealFacts, dealStage, pipelineFor } from "./crm-relations";
 import { lossReasons } from "./crm-deals";
-import { notify } from "./crm-notify";
+import { notifyIntegrations } from "./crm-notify";
 import { json, notFound, readBody } from "./http";
-import { can, effectiveGrants } from "./permissions";
 import { PAID_STATUSES, PIPELINE_LABELS, type PipelineState } from "./pipeline";
 import {
   HubSpotError,
@@ -196,12 +195,7 @@ async function block(state: HubSpotSyncState, error: unknown, now: Date) {
 }
 /** Avvisa gli amministratori dei collegamenti e, se indicato, chi segue la trattativa. */
 async function alert(key: string, body: string, sellerId?: string | null, leadId?: string | null) {
-  const rows = await getDb().select().from(memberships).where(eq(memberships.active, true));
-  const admins = [...new Set(rows.map((r) => r.userId))].filter((id) => can(effectiveGrants(rows.filter((r) => r.userId === id)), "integrations.manage"));
-  await getDb().transaction(async (tx) => {
-    for (const id of new Set([...admins, ...(sellerId ? [sellerId] : [])]))
-      await notify(tx, id, "hubspot_problem", { key, title: "HubSpot: dato da controllare", body, href: leadId ? `/spazio?lead=${leadId}` : "/spazio?tab=crm-settings" });
-  });
+  await getDb().transaction((tx) => notifyIntegrations(tx, "hubspot_problem", { key, title: "HubSpot: dato da controllare", body, href: leadId ? `/spazio?lead=${leadId}` : "/spazio?tab=crm-settings" }, [sellerId]));
 }
 
 // ── Collegamenti permanenti ────────────────────────────────────────────────

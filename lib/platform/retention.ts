@@ -4,12 +4,13 @@ import { z } from "zod";
 import { retentionRulesSchema, type RetentionRules } from "@/lib/retention-rules";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
-import { crmContacts } from "@/db/crm-schema";
+import { crmContacts, hubspotLinks } from "@/db/crm-schema";
 import { consentRecords, contracts, emailOutbox, funnelEvents, leadActivities, leadNotes, paymentOrders, quoteClaims, tasks } from "@/db/platform-schema";
 import { getSetting } from "./crm";
 import { audit, demand, demandAvailable, demandRecent, type Actor } from "./access";
 import { json, notFound, readBody } from "./http";
 import { changeConsent } from "./consent";
+import { notifyIntegrations } from "./crm-notify";
 
 /**
  * Conservazione dei dati dei contatti: un processo reale di anonimizzazione,
@@ -48,6 +49,7 @@ async function anonymizeLeads(ids: string[], reason: string) {
       await tx.update(leadActivities).set({ body: null, structured: null }).where(eq(leadActivities.leadId, r.id));
       await tx.delete(leadNotes).where(eq(leadNotes.leadId, r.id));
       await tx.update(tasks).set({ title: "Attività su contatto anonimizzato" }).where(eq(tasks.leadId, r.id));
+      if (r.dealId) await tx.update(hubspotLinks).set({ sent: {}, discrepancies: [] }).where(eq(hubspotLinks.localKey, r.dealId));
       await tx.insert(leadActivities).values({ leadId: r.id, kind: "retention", body: `Dati personali anonimizzati (${reason}).`, outcome: "anonymized" });
     }
     const quoteIds = (await tx.select({ id: quotes.id }).from(quotes).where(inArray(quotes.leadId, ids))).map((q) => q.id);
@@ -56,10 +58,13 @@ async function anonymizeLeads(ids: string[], reason: string) {
       // Ancora altre richieste attive della stessa persona: la scheda e il registro restano per quelle.
       const [other] = await tx.select({ id: leads.id }).from(leads).where(and(eq(leads.email, email), notInArray(leads.id, ids))).limit(1);
       if (other) continue;
-      await tx.update(emailOutbox).set({ recipient: "anonimizzato@anonimizzato.invalid", html: "<p>Contenuto rimosso per la conservazione dei dati.</p>", subject: "Contenuto rimosso", replyTo: null }).where(and(eq(emailOutbox.recipient, email), inArray(emailOutbox.status, ["sent", "failed", "dead"])));
+      await tx.update(emailOutbox).set({ recipient: "anonimizzato@anonimizzato.invalid", eventKey: sql`'anonimizzato:' || ${emailOutbox.id}`, lastError: null, html: "<p>Contenuto rimosso per la conservazione dei dati.</p>", subject: "Contenuto rimosso", replyTo: null }).where(and(eq(emailOutbox.recipient, email), notInArray(emailOutbox.status, ["pending", "retry"])));
       await tx.delete(emailOutbox).where(and(eq(emailOutbox.recipient, email), inArray(emailOutbox.status, ["pending", "retry"])));
       await tx.delete(consentRecords).where(and(eq(consentRecords.email, email), notInArray(consentRecords.status, ["revoked", "opposed"])));
       await tx.update(consentRecords).set({ leadId: null, userId: null, textShown: null, evidence: null }).where(eq(consentRecords.email, email));
+      const inHubSpot = await tx.select({ hubspotId: hubspotLinks.hubspotId }).from(hubspotLinks).innerJoin(crmContacts, eq(sql`${crmContacts.id}::text`, hubspotLinks.localKey)).where(and(eq(hubspotLinks.kind, "contact"), eq(crmContacts.emailNormalized, email)));
+      // HubSpot è un archivio separato: la cancellazione là la fa una persona, e qui resta scritto quale scheda.
+      for (const h of inHubSpot) await notifyIntegrations(tx, "hubspot_problem", { key: `cancellazione:${h.hubspotId}`, title: "HubSpot: contatto da cancellare", body: `I dati di una persona sono stati cancellati in Proemios (${reason}). Elimina definitivamente anche il contatto HubSpot n. ${h.hubspotId}: Contatti → apri la scheda → Azioni → Elimina → eliminazione definitiva (GDPR).`, href: "/spazio?tab=crm-settings" });
       await tx.update(crmContacts).set({ name: "Contatto anonimizzato", email: anonEmail(createHash("sha256").update(email).digest("hex")), emailNormalized: anonEmail(createHash("sha256").update(email).digest("hex")), phone: null, phoneNormalized: null, custom: {} }).where(and(eq(crmContacts.emailNormalized, email), sql`${crmContacts.userId} is null`));
     }
     return rows.length;
@@ -80,7 +85,7 @@ export async function runRetention(now = new Date()) {
   const keep = await contractual(stale.map((s) => s.id));
   const anonymized = await anonymizeLeads(stale.map((s) => s.id).filter((id) => !keep.has(id)), `richiesta non convertita oltre ${rules.unconvertedLeadMonths} mesi, regola ${rules.version}`);
   // Contenuto delle email già inviate: resta solo che l'invio c'è stato.
-  const mails = await getDb().update(emailOutbox).set({ html: "<p>Contenuto rimosso per la conservazione dei dati.</p>" }).where(and(eq(emailOutbox.status, "sent"), lt(emailOutbox.createdAt, new Date(now.getTime() - rules.sentMailDays * 86400_000)), sql`${emailOutbox.html} <> '<p>Contenuto rimosso per la conservazione dei dati.</p>'`)).returning({ id: emailOutbox.id });
+  const mails = await getDb().update(emailOutbox).set({ html: "<p>Contenuto rimosso per la conservazione dei dati.</p>" }).where(and(notInArray(emailOutbox.status, ["pending", "retry"]), lt(emailOutbox.createdAt, new Date(now.getTime() - rules.sentMailDays * 86400_000)), sql`${emailOutbox.html} <> '<p>Contenuto rimosso per la conservazione dei dati.</p>'`)).returning({ id: emailOutbox.id });
   // Eventi anonimi del preventivatore: via la chiave di sessione, restano i conteggi.
   const sessions = await getDb().update(funnelEvents).set({ visitorKey: null }).where(and(sql`${funnelEvents.visitorKey} is not null`, lt(funnelEvents.createdAt, new Date(now.getTime() - rules.anonymousSessionDays * 86400_000)))).returning({ id: funnelEvents.id });
   return { anonymized, keptForLegalObligations: keep.size, mailContentsRemoved: mails.length, sessionKeysRemoved: sessions.length, rule: rules.version };

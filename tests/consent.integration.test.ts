@@ -89,7 +89,8 @@ describe("§49 lead, consensi e recuperi", () => {
     const mails = await outboxFor("anna.senza@example.test");
     expect(mails.map((m) => m.subject)).toContain("Il tuo preventivo · Proemios");
     // Un solo servizio: il titolo non parla di tre percorsi.
-    const html = mails.find((m) => m.subject === "Il tuo preventivo · Proemios")!.html;
+    const { revealMailHtml } = await import("@/lib/platform/mail");
+    const html = await revealMailHtml(mails.find((m) => m.subject === "Il tuo preventivo · Proemios")!.html);
     expect(html).toContain("La stima per il tuo libro"); expect(html).not.toContain("Tre percorsi");
     const rows = await db.select().from(platform.consentRecords).where(eq(platform.consentRecords.email, "anna.senza@example.test"));
     expect(rows.find((r) => r.purpose === "marketing" && r.channel === "email")?.status).toBe("declined");
@@ -240,6 +241,12 @@ describe("§49 lead, consensi e recuperi", () => {
 
   it("18-19 · richiesta di cancellazione: dati anonimizzati, revoca conservata, passaggi manuali indicati", async () => {
     const { leadId } = await postQuote({ nome: "Nino Cancella", email: "nino.cancella@example.test", telefono: "+39 333 4444444", consensoMarketing: true, note: "Romanzo storico" });
+    // Un'email già spedita conserva indirizzo e testo: la cancellazione deve raggiungere anche quella.
+    const [sentMail] = await outboxFor("nino.cancella@example.test");
+    await db.update(platform.emailOutbox).set({ status: "delivered", providerId: "re_18" }).where(eq(platform.emailOutbox.id, sentMail!.id));
+    const [before] = await db.select().from(schema.leads).where(eq(schema.leads.id, leadId));
+    await db.insert(platform.memberships).values({ userId: owner.id, role: "owner" }).onConflictDoNothing();
+    await db.insert(crm.hubspotLinks).values({ portalId: "12345", kind: "contact", localKey: before!.contactId!, hubspotId: "9001" });
     const { erasureRequest } = await import("@/lib/platform/retention");
     const { route } = await import("@/lib/platform/http");
     const response = await route((r) => erasureRequest(r, owner))(new Request(`${origin}/api/platform/privacy/erasure`, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ email: "Nino.Cancella@example.test", confirm: true }) }));
@@ -252,6 +259,9 @@ describe("§49 lead, consensi e recuperi", () => {
     expect(lead.telefono).toBeNull();
     expect(lead.note).toBeNull();
     expect((await outboxFor("nino.cancella@example.test"))).toHaveLength(0);
+    const [kept] = await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.id, sentMail!.id));
+    expect(JSON.stringify(kept)).not.toContain("nino"); expect(kept!.subject).toBe("Contenuto rimosso");
+    expect((await db.select().from(platform.notifications)).some((x) => x.body.includes("contatto HubSpot n. 9001"))).toBe(true);
     const remaining = await db.select().from(platform.consentRecords).where(eq(platform.consentRecords.email, "nino.cancella@example.test"));
     expect(remaining.length).toBeGreaterThan(0);
     expect(remaining.every((r) => r.status === "revoked" || r.status === "opposed")).toBe(true);
