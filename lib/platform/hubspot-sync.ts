@@ -38,12 +38,13 @@ import {
   ensureHubSpotProperties,
   ensureLineItems,
   findDealBy,
-  findOpenDealForContact,
+  findContactDeals,
   hubSpotConfig,
   onlyAvailable,
   ownerIdByEmail,
   updateDeal,
   upsertContact,
+  verifyStages,
   type HubSpotClient,
   type HubSpotFetch,
 } from "./hubspot";
@@ -53,10 +54,11 @@ const STATE_KEY = "hubspot-sync";
 const MAX_ATTEMPTS = 5;
 
 type Failure = { eventId: string; type: string; error: string; at: string };
-export type HubSpotSyncState = { after: string | null; done: string[]; attempts: Record<string, number>; failed: Failure[]; lastRunAt?: string; lastSuccessAt?: string; lastError?: string | null };
+export type HubSpotSyncState = { after: string | null; done: string[]; attempts: Record<string, number>; failed: Failure[]; lastRunAt?: string; lastSuccessAt?: string; lastError?: string | null; missingProperties?: string[] };
 type Event = typeof crmEvents.$inferSelect;
 type Available = Record<"contacts" | "deals", Set<string>>;
-type Ctx = { client: HubSpotClient; available: Available; now: Date };
+/** `deals`: trattative già trovate o create in questo giro (la ricerca di HubSpot non le vede subito). */
+type Ctx = { client: HubSpotClient; available: Available; deals: Map<string, string>; now: Date };
 
 export function hubSpotEnabled() {
   if (!process.env.HUBSPOT_ACCESS_TOKEN?.trim() || !authorizedPortalId()) return false;
@@ -111,12 +113,16 @@ async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now
   const pending = rows.filter((r) => !state.done.includes(r.id)).slice(0, limit);
   let processed = 0, failed = 0;
   state.lastRunAt = now.toISOString();
-  const ctx: Ctx = { client: createHubSpotClient(process.env.HUBSPOT_ACCESS_TOKEN!.trim(), options.fetchImpl), available: { contacts: new Set(), deals: new Set() }, now };
+  const ctx: Ctx = { client: createHubSpotClient(process.env.HUBSPOT_ACCESS_TOKEN!.trim(), options.fetchImpl), available: { contacts: new Set(), deals: new Set() }, deals: new Map(), now };
   if (pending.length) {
     try {
       await ctx.client.verifyPortal();
+      await verifyStages(ctx.client);
+      const properties = await ensureHubSpotProperties(ctx.client);
+      ctx.available = properties.available;
+      state.missingProperties = properties.missing;
     } catch (error) {
-      // Portale sbagliato o non raggiungibile: nessun evento viene consumato, si riprova al prossimo giro.
+      // Portale sbagliato, non pronto o non raggiungibile: nessun evento viene consumato, si riprova al prossimo giro.
       state.lastError = (error instanceof Error ? error.message : String(error)).slice(0, 300);
       await saveState(state);
       return { processed: 0, failed: 0, waiting: pending.length, blocked: state.lastError };
@@ -124,7 +130,6 @@ async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now
   }
   for (const event of pending) {
     try {
-      if (!ctx.available.deals.size) ctx.available = await ensureHubSpotProperties(ctx.client);
       await handleEvent(ctx, event);
       processed++;
       state.lastSuccessAt = new Date().toISOString();
@@ -134,6 +139,8 @@ async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
       const attempts = (state.attempts[event.id] ?? 0) + 1;
       state.lastError = message;
+      // Chiave revocata o permesso mancante: è un problema di configurazione, l'evento aspetta che si risolva.
+      if (error instanceof HubSpotError && (error.status === 401 || error.status === 403)) break;
       if (transient(error) && attempts < MAX_ATTEMPTS) {
         // Si riprova al prossimo giro, senza saltare l'ordine degli eventi.
         state.attempts[event.id] = attempts;
@@ -158,7 +165,7 @@ async function handleEvent(ctx: Ctx, event: Event) {
   if (event.type === "lead.created") return leadCreated(ctx, String(p.leadId), (p.dealId as string | null) ?? null, (p.source as string | null) ?? null);
   if (event.type === "quote.accepted") return quoteAccepted(ctx, String(p.quoteId), (p.tier as string | null) ?? null);
   if (event.type === "payment.confirmed") return paymentConfirmed(ctx, String(p.quoteId), String(p.kind), Number(p.sequence ?? 1), Number(p.amountCents ?? 0));
-  if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null, (p.opsStatus as string | null) ?? null);
+  if (event.type === "project.handoff_ready") return handoffReady(ctx, (p.quoteId as string | null) ?? null, (p.opsStatus as string | null) ?? null);
   if (event.type === "consent.changed") return consentChanged(ctx, String(p.leadId));
   if (event.type === "lead.assigned") return ownerChanged(ctx, (p.dealId as string | null) ?? null, (p.leadId as string | null) ?? null, String(p.ownerId ?? ""));
   if (event.type === "deal.stage_changed") return stageChanged(ctx, String(p.dealId), String(p.to ?? ""), p.lost === true, p.reopened === true);
@@ -173,10 +180,11 @@ function splitName(full: string) {
 async function contactFor(ctx: Ctx, lead: typeof leads.$inferSelect, source?: string | null) {
   const { firstname, lastname } = splitName(lead.nome);
   const first = source !== undefined;
-  const origin = first ? source ?? lead.sourceKind ?? lead.fonte : null;
   // Provenienza della prima visita: solo alla nuova richiesta, mai sovrascritta dopo.
   const a = first ? ((lead.attribution ?? {}) as LeadAttribution) : {};
-  return upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable({ firstname, lastname, phone: lead.telefono, proemios_origine: origin, proemios_lead_id: lead.id, proemios_utm_source: a.utmSource, proemios_utm_medium: a.utmMedium, proemios_utm_campaign: a.utmCampaign, proemios_landing: a.landingPath, ...(await consentProps(lead)) }, ctx.available.contacts));
+  const campaign = [a.utmSource, a.utmMedium, a.utmCampaign].filter(Boolean).join(" / ");
+  const origin = first ? [source ?? lead.sourceKind ?? lead.fonte, campaign, a.landingPath].filter(Boolean).join(" · ") : null;
+  return upsertContact(ctx.client, lead.email.toLowerCase(), onlyAvailable({ firstname, lastname, phone: lead.telefono, proemios_origine: origin, ...(await consentProps(lead)) }, ctx.available.contacts));
 }
 /**
  * Permessi letti dal registro al momento dell'invio, mai dal contenuto
@@ -189,15 +197,16 @@ async function consentProps(lead: typeof leads.$inferSelect) {
   const promo = (c: "email" | "whatsapp") => (promotionalAllowed(state, c) ? "sì" : state.marketing[c] === "revoked" || state.marketing[c] === "opposed" ? "revocato" : "no");
   const preferred = lead.contactPreferences?.preferred;
   return {
-    proemios_consenso_marketing: promo("email"),
-    proemios_stato_consensi: CONSENT_LABELS[state.label],
-    proemios_marketing_email: promo("email"),
-    proemios_marketing_whatsapp: promo("whatsapp"),
-    proemios_ricontatto_telefono: yes(requestContactAllowed(state, "phone")),
-    proemios_opposizione: yes(state.opposed),
-    proemios_non_contattare: yes(state.doNotContact),
-    proemios_canale_preferito: preferred ? { email: "email", phone: "telefono", whatsapp: "WhatsApp" }[preferred] : null,
-    proemios_consensi_aggiornati: state.lastChangeAt,
+    proemios_stato_consensi: [
+      ...(state.doNotContact ? ["NON CONTATTARE"] : []),
+      CONSENT_LABELS[state.label],
+      `promozioni via email: ${promo("email")}`,
+      `promozioni su WhatsApp: ${promo("whatsapp")}`,
+      `ricontatto telefonico sulla richiesta: ${yes(requestContactAllowed(state, "phone"))}`,
+      ...(state.opposed ? ["opposizione alle promozioni"] : []),
+      ...(preferred ? [`preferisce: ${{ email: "email", phone: "telefono", whatsapp: "WhatsApp" }[preferred]}`] : []),
+      ...(state.lastChangeAt ? [`aggiornato: ${String(state.lastChangeAt).slice(0, 10)}`] : []),
+    ].join(" · "),
   };
 }
 async function consentChanged(ctx: Ctx, leadId: string) {
@@ -216,7 +225,7 @@ async function leadFeedback(ctx: Ctx, leadId: string, reason: string) {
 /** Punteggio aggiornato: cambia quando il cliente accetta o avvia il pagamento. */
 function scoreProps(lead: typeof leads.$inferSelect) {
   const detail = lead.leadScoreDetail;
-  return { proemios_punteggio: lead.leadScore, proemios_priorita: detail ? LEAD_BAND_LABELS[detail.band] : null, proemios_motivi_punteggio: detail ? detail.reasons.map((r) => r.label).join("; ").slice(0, 900) : null };
+  return { proemios_priorita: detail ? `${LEAD_BAND_LABELS[detail.band]} · ${lead.leadScore}/100 · ${detail.reasons.map((r) => r.label).join("; ")}`.slice(0, 1000) : null };
 }
 /** Dati commerciali della richiesta per la trattativa: cosa chiede, quanto è lungo il testo, quanto vale e con che priorità. */
 async function commercialProps(lead: typeof leads.$inferSelect) {
@@ -229,24 +238,25 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
   const next = step ? `${detail?.band === "high" ? "Oggi: " : ""}${step}`.replace(/^./, (c) => c.toUpperCase()) : detail?.band === "high" ? "Chiamare o scrivere oggi: il contatto è pronto a decidere" : detail?.band === "medium" ? "Scrivere entro la scadenza e proporre il passo successivo" : "Qualificare: capire progetto, tempi e budget";
   // Valore del preventivo: percorso consigliato più i servizi aggiuntivi a prezzo fisso, come mostrato al cliente.
   const total = quote?.prezzoTotale != null ? (request ? (request.totals.baseCents + request.totals.extrasCents) / 100 : quote.prezzoTotale) : null;
+  const services = input.singleService ?? (input.requestedServices?.length ? input.requestedServices.join(", ") : null);
+  const extras = request?.extrasSummary.lines.map((l) => `${l.name} (${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)})`).join(", ");
+  const summary = ([
+    ["Progetto", input.projectType],
+    ["Servizi", services],
+    ["Lunghezza", input.wordCount ? describeLength(estimateFromWords(input.wordCount)) : null],
+    ["Tempi", input.urgency],
+    ["Preventivo (IVA esclusa)", total != null ? euroCents(Math.round(total * 100)) : null],
+    ["Servizi aggiuntivi", extras],
+    ["Genere", request?.genre ? GENRES[request.genre] : null],
+    ["Lavorazione", request ? PROCESSING[request.processing] : null],
+    ["Percorso", request ? JOURNEY_LABELS[request.journey] : null],
+    ["Budget indicato", request?.budget ? BUDGET_LABELS[request.budget] : null],
+    ["Vorrebbe partire", request?.timing ? TIMING_LABELS[request.timing] : null],
+  ] as Array<[string, string | null | undefined]>).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
   return {
-    proemios_tipo_progetto: input.projectType,
-    proemios_servizi_richiesti: input.singleService ?? (input.requestedServices?.length ? input.requestedServices.join(", ") : null),
-    proemios_lunghezza: input.wordCount ? describeLength(estimateFromWords(input.wordCount)) : null,
-    proemios_urgenza: input.urgency,
-    proemios_preventivo_totale: total != null ? total.toFixed(2) : null,
-    ...(total != null ? { amount: total.toFixed(2) } : {}),
-    ...(request ? {
-      proemios_servizi_aggiuntivi: request.extrasSummary.lines.length ? request.extrasSummary.lines.map((l) => `${l.name} (${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)})`).join(", ") : "nessuno",
-      proemios_genere: request.genre ? GENRES[request.genre] : null,
-      proemios_lavorazione: PROCESSING[request.processing],
-      proemios_percorso: JOURNEY_LABELS[request.journey],
-      proemios_budget: request.budget ? BUDGET_LABELS[request.budget] : null,
-      proemios_tempi_partenza: request.timing ? TIMING_LABELS[request.timing] : null,
-    } : {}),
-    proemios_quote_id: quote?.id,
-    ...scoreProps(lead),
-    proemios_prossima_azione: lead.nextAction ?? (detail ? next : null),
+    summary,
+    amount: total != null ? total.toFixed(2) : null,
+    props: { proemios_richiesta: summary.join("\n"), ...scoreProps(lead), proemios_prossima_azione: lead.nextAction ?? (detail ? next : null) },
   };
 }
 /** Responsabile in HubSpot: il collegamento verificato di chi segue la trattativa, altrimenti il responsabile commerciale configurato. */
@@ -256,26 +266,29 @@ async function salesOwner(ctx: Ctx, crmDealId: string | null) {
 }
 
 /** Trattativa HubSpot di una trattativa Proemios: la ritrova, collega quella aperta dal commerciale o la crea. */
-async function ensureDeal(ctx: Ctx, lead: typeof leads.$inferSelect, crmDealId: string | null, contactId: string) {
+async function ensureDeal(ctx: Ctx, lead: typeof leads.$inferSelect, crmDealId: string | null, contactId: string, amount: string | null = null) {
   const cfg = hubSpotConfig();
   const key = crmDealId ?? lead.id;
-  const found = (await findDealBy(ctx.client, "proemios_deal_id", key, ctx.available.deals))?.id ?? null;
+  const found = ctx.deals.get(key) ?? (await findDealBy(ctx.client, "proemios_deal_id", key, ctx.available.deals))?.id;
   if (found) return { id: found, created: false };
-  const props = onlyAvailable({ proemios_deal_id: key, proemios_lead_id: lead.id }, ctx.available.deals);
-  const open = await findOpenDealForContact(ctx.client, contactId, cfg.pipeline);
-  if (open) {
-    await updateDeal(ctx.client, open, props, contactId);
-    return { id: open, created: false };
+  const props = { proemios_deal_id: key };
+  const { linked, open } = await findContactDeals(ctx.client, contactId, cfg.pipeline, key);
+  if (linked ?? open) {
+    // Trattativa già del commerciale: si aggiunge il collegamento, senza toccare titolo, fase, importo o responsabile.
+    if (!linked) await updateDeal(ctx.client, open!, props, contactId);
+    ctx.deals.set(key, (linked ?? open)!);
+    return { id: (linked ?? open)!, created: false };
   }
   const [deal] = crmDealId ? await getDb().select({ title: crmDeals.title }).from(crmDeals).where(eq(crmDeals.id, crmDealId)) : [];
   const owner = await salesOwner(ctx, crmDealId);
-  const id = await createDeal(ctx.client, { ...props, dealname: `Proemios · ${deal?.title ?? lead.nome}`.slice(0, 250), pipeline: cfg.pipeline, dealstage: cfg.leadStage, ...(owner ? { hubspot_owner_id: owner } : {}) }, contactId);
+  const id = await createDeal(ctx.client, { ...props, dealname: `Proemios · ${deal?.title ?? lead.nome}`.slice(0, 250), pipeline: cfg.pipeline, dealstage: cfg.leadStage, ...(amount ? { amount } : {}), ...(owner ? { hubspot_owner_id: owner } : {}) }, contactId);
+  ctx.deals.set(key, id);
   return { id, created: true };
 }
 
 /** Trattativa HubSpot già collegata (nessuna creazione: se manca, la crea l'evento della richiesta con il responsabile corrente). */
 async function linkedDeal(ctx: Ctx, crmDealId: string | null, leadId: string | null) {
-  for (const key of [crmDealId, leadId]) if (key) { const found = await findDealBy(ctx.client, "proemios_deal_id", key, ctx.available.deals); if (found) return found.id; }
+  for (const key of [crmDealId, leadId]) if (key) { const found = ctx.deals.get(key) ?? (await findDealBy(ctx.client, "proemios_deal_id", key, ctx.available.deals))?.id; if (found) return found; }
   return null;
 }
 /** Nuovo responsabile in Proemios → responsabile in HubSpot, solo con un collegamento verificato: senza, non si sovrascrive niente. */
@@ -301,12 +314,12 @@ async function leadCreated(ctx: Ctx, leadId: string, crmDealId: string | null, s
   const [lead] = await getDb().select().from(leads).where(eq(leads.id, leadId));
   if (!lead) return;
   const contactId = await contactFor(ctx, lead, source);
-  const deal = await ensureDeal(ctx, lead, crmDealId, contactId);
-  const props = await commercialProps(lead);
+  const { props, amount, summary } = await commercialProps(lead);
+  // L'importo si scrive solo su una trattativa nuova: su quella aperta dal commerciale decide lui.
+  const deal = await ensureDeal(ctx, lead, crmDealId, contactId, amount);
   await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), null);
   const owner = await salesOwner(ctx, crmDealId);
-  const brief = [props.amount ? `Preventivo: € ${Number(props.amount).toLocaleString("it-IT")} (IVA esclusa)` : "", props.proemios_percorso ? `Percorso: ${props.proemios_percorso}` : "", props.proemios_servizi_aggiuntivi && props.proemios_servizi_aggiuntivi !== "nessuno" ? `Servizi aggiuntivi: ${props.proemios_servizi_aggiuntivi}` : "", props.proemios_lavorazione ? `Lavorazione: ${props.proemios_lavorazione}` : ""].filter(Boolean).join(". ");
-  await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. ${brief ? `${brief}. ` : ""}La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
+  await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. ${summary.length ? `${summary.join(". ")}. ` : ""}La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
 }
 
 async function quoteContext(quoteId: string) {
@@ -327,7 +340,7 @@ async function quoteAccepted(ctx: Ctx, quoteId: string, tier: string | null) {
   const pkg = q.pkg ?? ((q.quote.pacchettiGenerati as QuotePackage[] | null) ?? []).find((p) => p.tier === tier) ?? null;
   const contactId = await contactFor(ctx, q.lead);
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
-  await updateDeal(ctx.client, deal.id, onlyAvailable({ dealstage: hubSpotConfig().acceptedStage, ...(pkg ? { amount: pkg.total.toFixed(2) } : {}), proemios_quote_id: quoteId, proemios_servizio: q.service, proemios_pacchetto: pkg?.name ?? tier, proemios_stato: "contratto accettato, acconto da pagare", ...scoreProps(q.lead), proemios_prossima_azione: "Seguire il pagamento dell'acconto" }, ctx.available.deals), contactId);
+  await updateDeal(ctx.client, deal.id, onlyAvailable({ dealstage: hubSpotConfig().acceptedStage, ...(pkg ? { amount: pkg.total.toFixed(2) } : {}), proemios_stato: ["contratto accettato, acconto da pagare", q.service, pkg?.name ?? tier].filter(Boolean).join(" · "), ...scoreProps(q.lead), proemios_prossima_azione: "Seguire il pagamento dell'acconto" }, ctx.available.deals), contactId);
 }
 
 async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequence: number, amountCents: number) {
@@ -338,8 +351,8 @@ async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequenc
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
   const euro = (amountCents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2 });
   const label = kind === "deposit" ? "acconto" : `saldo${sequence > 1 ? ` (rata ${sequence})` : ""}`;
-  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da Stripe`, proemios_stato: kind === "deposit" ? "acconto incassato" : "saldo incassato" };
-  if (kind === "deposit") Object.assign(props, { dealstage: cfg.wonStage, closedate: ctx.now.toISOString(), ...(q.pkg ? { amount: q.pkg.total.toFixed(2), proemios_pacchetto: q.pkg.name } : {}), proemios_servizio: q.service });
+  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_incassi: `${label}: € ${euro} verificato da Stripe`, proemios_stato: [kind === "deposit" ? "acconto incassato" : "saldo incassato", q.service, q.pkg?.name].filter(Boolean).join(" · ") };
+  if (kind === "deposit") Object.assign(props, { dealstage: cfg.wonStage, closedate: ctx.now.toISOString(), ...(q.pkg ? { amount: q.pkg.total.toFixed(2) } : {}) });
   await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), contactId);
   if (kind !== "deposit") return;
   if (q.pkg) await ensureLineItems(ctx.client, deal.id, q.pkg.lineItems.map((l) => ({ name: l.label, priceCents: Math.round(l.amount * 100), quantity: 1, sku: l.key })), quoteId);
@@ -347,12 +360,12 @@ async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequenc
   await ensureDealTask(ctx.client, deal.id, contactId, ops, { subject: `Acconto incassato: avvia la produzione · ${q.lead.nome}`, body: `${q.pkg?.name ?? "Servizio"} per ${q.lead.nome}. In Proemios: accetta il passaggio alla produzione, controlla i materiali, assegna l'editor.`, marker: `[acconto ${quoteId}]` }, 4, ctx.now);
 }
 
-async function handoffReady(ctx: Ctx, projectId: string, quoteId: string | null, opsStatus: string | null) {
+async function handoffReady(ctx: Ctx, quoteId: string | null, opsStatus: string | null) {
   if (!quoteId) return;
   const q = await quoteContext(quoteId);
   if (!q) return;
   const { OPS_LABELS } = await import("./crm-handoff");
   const contactId = await contactFor(ctx, q.lead);
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
-  await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_project_id: projectId, proemios_stato_produzione: opsStatus ? (OPS_LABELS as Record<string, string>)[opsStatus] ?? opsStatus : null }, ctx.available.deals), null);
+  await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_stato: `produzione: ${opsStatus ? (OPS_LABELS as Record<string, string>)[opsStatus] ?? opsStatus : "progetto creato"}` }, ctx.available.deals), null);
 }

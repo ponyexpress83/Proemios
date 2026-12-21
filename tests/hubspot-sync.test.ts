@@ -14,7 +14,7 @@ import * as schema from "@/db/schema";
 import * as platform from "@/db/platform-schema";
 import * as crm from "@/db/crm-schema";
 import * as identity from "@/db/auth-schema";
-import { businessDue } from "@/lib/platform/hubspot";
+import { businessDue, CUSTOM_PROPERTIES, HUBSPOT_FREE_PROPERTY_LIMIT } from "@/lib/platform/hubspot";
 
 const shared = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/db", () => ({ getDb: () => shared.db, dbConfigurato: () => true }));
@@ -38,6 +38,12 @@ function fakeHubSpot() {
     portalId: 12345 as number,
     calls: [] as string[],
     failNext: 0,
+    failPath: null as null | { match: RegExp; status: number },
+    /** Proprietà personalizzate ammesse in tutto dal portale: 10 come nel piano gratuito. */
+    customLimit: 10,
+    stages: ["appointmentscheduled", "qualifiedtobuy", "contractsent", "closedwon", "closedlost"].map((id) => ({ id, label: `Fase ${id}` })),
+    /** La ricerca di HubSpot si aggiorna in ritardo: con true non vede nessuna trattativa. */
+    searchLag: false,
     seq: 0,
   };
   const id = () => String(++s.seq);
@@ -49,12 +55,19 @@ function fakeHubSpot() {
     const path = url.pathname;
     s.calls.push(`${method} ${path}`);
     if (s.failNext > 0 && path !== "/account-info/v3/details") { s.failNext--; return reply({ message: "rate limit" }, 429); }
+    if (s.failPath?.match.test(`${method} ${path}`)) return reply({ message: "rifiutato" }, s.failPath.status);
     let m: RegExpMatchArray | null;
+    if (method === "GET" && path === "/crm/v3/pipelines/deals/default") return reply({ label: "Vendite", stages: s.stages });
+    if (method === "GET" && /^\/crm\/v3\/objects\/(tasks|line_items)$/.test(path)) return reply({ results: [] });
     if (method === "GET" && path === "/account-info/v3/details") return reply({ portalId: s.portalId });
     if (method === "GET" && (m = path.match(/^\/crm\/v3\/owners\/(\w+)$/))) { const o = s.owners.find((x) => x.id === m![1]); return o ? reply(o) : reply({ message: "not found" }, 404); }
-    if (method === "GET" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) return reply({ results: [...s.props[m[1]!]!].map((name) => ({ name })) });
+    if (method === "GET" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) return reply({ results: [...s.props[m[1]!]!].map((name) => ({ name, hubspotDefined: !name.startsWith("proemios_") && !name.startsWith("altra_") })) });
     if (method === "POST" && /^\/crm\/v3\/properties\/(contacts|deals)\/groups$/.test(path)) return reply({}, 201);
-    if (method === "POST" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) { s.props[m[1]!]!.add(body.name); return reply({}, 201); }
+    if (method === "POST" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) {
+      const custom = [...s.props.contacts!, ...s.props.deals!].filter((n) => n.startsWith("proemios_") || n.startsWith("altra_")).length;
+      if (custom >= s.customLimit) return reply({ message: "property limit reached" }, 400);
+      s.props[m[1]!]!.add(body.name); return reply({}, 201);
+    }
     if (method === "POST" && path === "/crm/v3/objects/contacts/batch/upsert") {
       const input0 = body.inputs[0];
       const existing = s.contacts.get(input0.id) ?? { id: id(), properties: {} };
@@ -65,10 +78,10 @@ function fakeHubSpot() {
     if (method === "GET" && path === "/crm/v3/owners") return reply({ results: s.owners.filter((o) => o.email === url.searchParams.get("email")) });
     if (method === "POST" && path === "/crm/v3/objects/deals/search") {
       const f = body.filterGroups[0].filters[0];
-      return reply({ results: [...s.deals.values()].filter((d) => d.properties[f.propertyName] === f.value).map((d) => ({ id: d.id, properties: { ...d.properties, hs_is_closed: String(d.properties.dealstage === "closedwon") } })) });
+      return reply({ results: s.searchLag ? [] : [...s.deals.values()].filter((d) => d.properties[f.propertyName] === f.value).map((d) => ({ id: d.id, properties: { ...d.properties, hs_is_closed: String(["closedwon", "closedlost"].includes(String(d.properties.dealstage))) } })) });
     }
     if (method === "GET" && (m = path.match(/^\/crm\/v4\/objects\/contacts\/(\w+)\/associations\/deals$/))) return reply({ results: [...s.deals.values()].filter((d) => d.contacts.has(m![1]!)).map((d) => ({ toObjectId: d.id })) });
-    if (method === "POST" && path === "/crm/v3/objects/deals/batch/read") return reply({ results: body.inputs.map((i: { id: string }) => s.deals.get(i.id)).filter(Boolean).map((d: { id: string; properties: Record<string, unknown> }) => ({ id: d.id, properties: { ...d.properties, hs_is_closed: String(d.properties.dealstage === "closedwon") } })) });
+    if (method === "POST" && path === "/crm/v3/objects/deals/batch/read") return reply({ results: body.inputs.map((i: { id: string }) => s.deals.get(i.id)).filter(Boolean).map((d: { id: string; properties: Record<string, unknown> }) => ({ id: d.id, properties: { ...d.properties, hs_is_closed: String(["closedwon", "closedlost"].includes(String(d.properties.dealstage))) } })) });
     if (method === "POST" && path === "/crm/v3/objects/deals") {
       const d = { id: id(), properties: { ...body.properties }, contacts: new Set<string>(body.associations.map((a: { to: { id: string } }) => a.to.id)), lines: [] as string[], tasks: [] as string[] };
       s.deals.set(d.id, d);
@@ -132,14 +145,17 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     const hs = fakeHubSpot();
     expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 3, failed: 0 });
     const contact = hs.s.contacts.get("marta.rossi@example.test")!;
-    expect(contact.properties).toMatchObject({ firstname: "Marta", lastname: "Rossi", proemios_origine: "preventivatore", proemios_lead_id: leadId, proemios_utm_source: "google", proemios_utm_medium: "cpc", proemios_utm_campaign: "lancio-dicembre", proemios_landing: "/servizi/editing", proemios_consenso_marketing: "sì" });
+    expect(contact.properties).toMatchObject({ firstname: "Marta", lastname: "Rossi", proemios_origine: "preventivatore · google / cpc / lancio-dicembre · /servizi/editing" });
+    expect(contact.properties.proemios_stato_consensi).toContain("promozioni via email: sì");
     expect(hs.s.deals.size).toBe(1);
     const deal = [...hs.s.deals.values()][0]!;
-    expect(deal.properties).toMatchObject({ dealname: "Proemios · Romanzo di Marta", pipeline: "default", dealstage: "closedwon", amount: "2200.00", proemios_deal_id: dealId, proemios_quote_id: quoteId, proemios_pacchetto: "Consigliato", proemios_stato: "acconto incassato", hubspot_owner_id: "o-sales" });
+    expect(deal.properties).toMatchObject({ dealname: "Proemios · Romanzo di Marta", pipeline: "default", dealstage: "closedwon", amount: "2200.00", proemios_deal_id: dealId, proemios_stato: "acconto incassato · romanzo · Consigliato", hubspot_owner_id: "o-sales" });
     expect(deal.properties.proemios_incassi).toContain("acconto: € 880,00");
     // Dati commerciali per chi vende: cosa chiede, quanto è lungo, quanto vale, con che priorità.
-    expect(deal.properties).toMatchObject({ proemios_tipo_progetto: "romanzo", proemios_servizi_richiesti: "editing, layout", proemios_urgenza: "standard", proemios_preventivo_totale: "2200.00", proemios_punteggio: 55, proemios_priorita: "Priorità media", proemios_motivi_punteggio: "Richiesta ricevuta; Preventivo generato e salvato" });
-    expect(deal.properties.proemios_lunghezza).toBe("52.000 parole · circa 312.000 battute · circa 173,4 cartelle · circa 174 pagine");
+    expect(deal.properties.proemios_priorita).toBe("Priorità media · 55/100 · Richiesta ricevuta; Preventivo generato e salvato");
+    const request = String(deal.properties.proemios_richiesta);
+    for (const line of ["Progetto: romanzo", "Servizi: editing, layout", "Tempi: standard", "Lunghezza: 52.000 parole · circa 312.000 battute · circa 173,4 cartelle · circa 174 pagine"]) expect(request).toContain(line);
+    expect(request).toMatch(/Preventivo \(IVA esclusa\): .*2\.?200,00/);
     expect(deal.lines.map((l) => hs.s.lines.get(l)!.name)).toEqual(["Editing professionale", "Impaginazione cartacea"]);
     const tasks = deal.tasks.map((t) => hs.s.tasks.get(t)!);
     expect(tasks.map((t) => t.hs_task_subject)).toEqual(["Primo contatto: Marta Rossi", "Acconto incassato: avvia la produzione · Marta Rossi"]);
@@ -157,19 +173,29 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     const hs = fakeHubSpot();
     const cid = "900";
     hs.s.contacts.set("marta.rossi@example.test", { id: cid, properties: {} });
-    hs.s.deals.set("901", { id: "901", properties: { pipeline: "default", dealstage: "qualifiedtobuy", dealname: "Aperta dal commerciale" }, contacts: new Set([cid]), lines: [], tasks: [] });
+    hs.s.deals.set("901", { id: "901", properties: { pipeline: "default", dealstage: "qualifiedtobuy", dealname: "Aperta dal commerciale", amount: "990" }, contacts: new Set([cid]), lines: [], tasks: [] });
     await emit("lead.created", `${leadId}-b`, { leadId, dealId, source: "telefono" }, new Date("2026-11-12T09:00:00Z"));
     await syncHubSpot({ fetchImpl: hs.fetch });
     expect(hs.s.deals.size).toBe(1);
-    expect(hs.s.deals.get("901")!.properties).toMatchObject({ proemios_deal_id: dealId, dealname: "Aperta dal commerciale" });
+    // Titolo, fase e importo restano quelli del commerciale.
+    expect(hs.s.deals.get("901")!.properties).toMatchObject({ proemios_deal_id: dealId, dealname: "Aperta dal commerciale", dealstage: "qualifiedtobuy", amount: "990" });
   });
 
   it("waits and retries in order when HubSpot is busy, then records a permanent failure without blocking the queue", async () => {
     const hs = fakeHubSpot();
     await emit("lead.created", `${leadId}-c`, { leadId, dealId, source: "sito" }, new Date("2026-11-12T09:00:00Z"));
+    // Portale occupato prima di cominciare: niente viene consumato e non si contano tentativi.
     hs.s.failNext = 1;
     expect(await syncHubSpot({ fetchImpl: hs.fetch })).toMatchObject({ processed: 0, failed: 0, waiting: 1 });
+    expect((await hubSpotSyncState())!.done).toEqual([]);
+    // Occupato durante l'evento: si riprova contando i tentativi.
+    hs.s.failPath = { match: /contacts\/batch\/upsert/, status: 429 };
+    expect(await syncHubSpot({ fetchImpl: hs.fetch })).toMatchObject({ processed: 0, failed: 0, waiting: 1 });
     expect((await hubSpotSyncState())!.attempts).not.toEqual({});
+    // Permesso mancante: è configurazione, l'evento aspetta quanto serve.
+    hs.s.failPath = { match: /contacts\/batch\/upsert/, status: 403 };
+    for (let i = 0; i < 6; i++) expect(await syncHubSpot({ fetchImpl: hs.fetch })).toMatchObject({ processed: 0, failed: 0, waiting: 1 });
+    hs.s.failPath = null;
     expect(await syncHubSpot({ fetchImpl: hs.fetch })).toMatchObject({ processed: 1 });
     // Un evento senza dati corrispondenti in Proemios viene saltato e non blocca i successivi.
     await emit("payment.confirmed", "pi_bad", { quoteId: "00000000-0000-0000-0000-000000000000", dealId, kind: "deposit", sequence: 1, amountCents: 1 }, new Date("2026-11-12T09:00:05Z"));
@@ -261,6 +287,64 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     }
   });
 
+  it("fits the free plan (10 custom properties in total): loss closes the deal, restarts and slow search never duplicate it", async () => {
+    expect(CUSTOM_PROPERTIES.length).toBeLessThanOrEqual(HUBSPOT_FREE_PROPERTY_LIMIT);
+    const t0 = new Date("2026-12-14T09:00:00Z");
+    const hs = fakeHubSpot();
+    hs.s.searchLag = true;
+    await emit("lead.created", `${leadId}-free`, { leadId, dealId, source: "preventivatore" }, t0);
+    await emit("deal.stage_changed", `${dealId}:free-lost`, { dealId, from: "new", to: "lost", lost: true, reopened: false }, new Date(t0.getTime() + 1000));
+    expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 2, failed: 0 });
+    expect((await hubSpotSyncState())!.missingProperties).toEqual([]);
+    expect([...hs.s.deals.values()].map((d) => d.properties.dealstage)).toEqual(["closedlost"]);
+    // Ripartenza da capo con la trattativa già chiusa e la ricerca in ritardo: resta una sola.
+    await db.delete(platform.platformSettings).where(eq(platform.platformSettings.key, "hubspot-sync"));
+    expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 2, failed: 0 });
+    expect(hs.s.deals.size).toBe(1);
+  });
+
+  it("goes on without a secondary property and says so, but stops before writing when an essential one or a stage is missing", async () => {
+    const t0 = new Date("2026-12-14T10:00:00Z");
+    await emit("lead.created", `${leadId}-setup`, { leadId, dealId, source: "preventivatore" }, t0);
+    await emit("lead.feedback", `${leadId}-setup`, { leadId, reason: "Prezzo" }, new Date(t0.getTime() + 1000));
+    const full = fakeHubSpot();
+    full.s.customLimit = 1;
+    const out = await syncHubSpot({ fetchImpl: full.fetch, now: t0 });
+    expect(out).toMatchObject({ processed: 0, failed: 0, waiting: 2 });
+    expect(String((out as { blocked?: string }).blocked)).toContain("proemios_stato_consensi");
+    expect((await hubSpotSyncState())!.done).toEqual([]); expect(full.s.contacts.size).toBe(0);
+    const noStage = fakeHubSpot();
+    noStage.s.stages = noStage.s.stages.filter((x) => x.id !== "closedlost");
+    expect(String((await syncHubSpot({ fetchImpl: noStage.fetch, now: t0 }) as { blocked?: string }).blocked)).toContain("HUBSPOT_DEAL_STAGE_LOST=closedlost");
+    expect(noStage.s.calls.some((c) => c.startsWith("POST"))).toBe(false);
+    // Due proprietà già usate da altri: restano fuori solo le ultime dell'elenco.
+    const tight = fakeHubSpot();
+    tight.s.props.deals!.add("altra_uno").add("altra_due");
+    expect(await syncHubSpot({ fetchImpl: tight.fetch, now: t0 })).toMatchObject({ processed: 2, failed: 0 });
+    expect((await hubSpotSyncState())!.missingProperties).toEqual(["proemios_motivo_mancato_acquisto"]);
+  });
+
+  it("reads portal, stages, properties and read permissions for the diagnostics without writing anything", async () => {
+    const hs = fakeHubSpot();
+    hs.s.props.deals!.add("altra_uno");
+    hs.s.failPath = { match: /objects\/tasks$/, status: 403 };
+    const { diagnostics } = await import("@/lib/platform/diagnostics");
+    setHubSpotOwnersFetch(hs.fetch);
+    const item = async () => (await diagnostics()).find((i) => i.key === "hubspot_portal")!;
+    try {
+      const denied = await item();
+      expect(denied.state).toBe("error"); expect(denied.detail).toContain("non può leggere: attività");
+      hs.s.failPath = null; setHubSpotOwnersFetch(hs.fetch);
+      const ok = await item();
+      expect(ok.state).toBe("verified");
+      expect(ok.detail).toContain("nuova richiesta → «Fase appointmentscheduled»");
+      expect(ok.detail).toContain("altre proprietà personalizzate di contatti e trattative: 1");
+      expect(hs.s.calls.every((c) => c.startsWith("GET"))).toBe(true);
+      hs.s.portalId = 148973952; setHubSpotOwnersFetch(hs.fetch);
+      expect((await item()).detail).toContain("non a quello autorizzato");
+    } finally { setHubSpotOwnersFetch(undefined); }
+  });
+
   it("schedules tasks inside working hours (Mon-Fri 10-17, Rome)", () => {
     // Venerdì 16:00 a Roma + 4 ore lavorative → lunedì 13:00.
     const due = businessDue(new Date("2026-11-13T15:00:00Z"), 4);
@@ -278,9 +362,9 @@ describe("HubSpot: dettagli del preventivo", () => {
       const hs = fakeHubSpot();
       expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
       const deal = [...hs.s.deals.values()][0]!;
-      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_preventivo_totale: "2320.00", proemios_genere: "Narrativa", proemios_lavorazione: "Solo lavorazione umana, senza AI generativa", proemios_percorso: "Con un colloquio di approfondimento", proemios_prossima_azione: "Fissare il colloquio di approfondimento" });
-      expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Traduzione (su preventivo)");
-      expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Copertina per la stampa (");
+      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_prossima_azione: "Fissare il colloquio di approfondimento" });
+      const request = String(deal.properties.proemios_richiesta);
+      for (const line of ["Genere: Narrativa", "Lavorazione: Solo lavorazione umana, senza AI generativa", "Percorso: Con un colloquio di approfondimento", "Traduzione (su preventivo)", "Copertina per la stampa ("]) expect(request).toContain(line);
       const task = hs.s.tasks.get(deal.tasks[0]!)!;
       expect(task.hubspot_owner_id).toBe("o-sales");
       expect(String(task.hs_task_body)).toContain("Percorso: Con un colloquio di approfondimento");
@@ -298,6 +382,6 @@ describe("HubSpot: dettagli del preventivo", () => {
     const hs = fakeHubSpot();
     expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 2, failed: 0 });
     const contact = hs.s.contacts.get("marta.rossi@example.test")!;
-    expect(contact.properties).toMatchObject({ proemios_consenso_marketing: "revocato", proemios_marketing_email: "revocato", proemios_marketing_whatsapp: "revocato", proemios_stato_consensi: "Consenso promozionale revocato" });
+    for (const part of ["Consenso promozionale revocato", "promozioni via email: revocato", "promozioni su WhatsApp: revocato"]) expect(String(contact.properties.proemios_stato_consensi)).toContain(part);
   });
 });

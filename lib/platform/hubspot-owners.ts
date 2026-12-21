@@ -10,7 +10,7 @@ import { getDb } from "@/db";
 import { user } from "@/db/auth-schema";
 import { crmHubspotOwners } from "@/db/crm-schema";
 import { memberships } from "@/db/platform-schema";
-import { authorizedPortalId, createHubSpotClient, HubSpotError, ownerIdByEmail, type HubSpotFetch } from "./hubspot";
+import { authorizedPortalId, createHubSpotClient, HubSpotError, inspectHubSpot, ownerIdByEmail, type HubSpotFetch } from "./hubspot";
 import { can } from "./permissions";
 import { audit, demand, demandRecent, type Actor } from "./access";
 import { forbidden, json, notFound, PlatformError, readBody } from "./http";
@@ -19,6 +19,13 @@ let fetchImpl: HubSpotFetch | undefined;
 /** Solo per i test: HubSpot simulato. */
 export function setHubSpotOwnersFetch(f: HubSpotFetch | undefined) {
   fetchImpl = f;
+  readiness = null;
+}
+let readiness: { at: number; value: Awaited<ReturnType<typeof inspectHubSpot>> } | null = null;
+/** Controllo in sola lettura del portale per la diagnostica. Un esito riuscito vale cinque minuti; un errore si ricontrolla subito. */
+export async function hubSpotReadiness() {
+  if (!readiness || Date.now() - readiness.at > 5 * 60_000) readiness = { at: Date.now(), value: await inspectHubSpot(client()) };
+  return readiness.value;
 }
 
 function client() {

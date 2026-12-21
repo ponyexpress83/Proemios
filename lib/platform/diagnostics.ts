@@ -127,15 +127,17 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   {
     const { hubSpotEnabled, hubSpotSyncState } = await import("./hubspot-sync");
     const hs = process.env.HUBSPOT_ACCESS_TOKEN ? await hubSpotSyncState() : null;
-    out.push(!process.env.HUBSPOT_ACCESS_TOKEN
-      ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "not_configured", detail: "Nessun token: contatti, trattative e attività non vanno in HubSpot.", action: "Creare una app privata in HubSpot e impostare HUBSPOT_ACCESS_TOKEN (vedi docs/PROEMIOS_HUBSPOT.md)." }
-      : !process.env.HUBSPOT_PORTAL_ID?.trim()
-        ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "error", detail: "Token presente ma portale autorizzato non dichiarato: nessuna operazione su HubSpot.", action: "Impostare HUBSPOT_PORTAL_ID con l'id del portale Proemios (mai quello di un'altra attività)." }
-      : !hubSpotEnabled()
-        ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "configured", detail: "Token presente, sincronizzazione spenta in anteprima (HUBSPOT_SYNC_PREVIEW=1 per provarla)." }
+    const base = { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true } as const;
+    if (!process.env.HUBSPOT_ACCESS_TOKEN) out.push({ ...base, state: "not_configured", detail: "Nessun token: contatti, trattative e attività non vanno in HubSpot.", action: "Creare una app privata in HubSpot e impostare HUBSPOT_ACCESS_TOKEN (vedi docs/PROEMIOS_HUBSPOT.md)." });
+    else if (!process.env.HUBSPOT_PORTAL_ID?.trim()) out.push({ ...base, state: "error", detail: "Token presente ma portale autorizzato non dichiarato: nessuna operazione su HubSpot.", action: "Impostare HUBSPOT_PORTAL_ID con l'id del portale Proemios (mai quello di un'altra attività)." });
+    else {
+      out.push(!hubSpotEnabled()
+        ? { ...base, state: "configured", detail: "Token presente, sincronizzazione spenta in anteprima (HUBSPOT_SYNC_PREVIEW=1 per provarla)." }
         : hs?.lastError && (!hs.lastSuccessAt || (hs.lastRunAt ?? "") > hs.lastSuccessAt)
-          ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "error", detail: `Ultimo errore: ${hs.lastError.slice(0, 160)}`, action: "Controllare token, scope e portale." }
-          : { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: hs?.lastSuccessAt ? "verified" : "configured", detail: hs?.lastSuccessAt ? `Ultima sincronizzazione riuscita il ${new Date(hs.lastSuccessAt).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}${hs.failed.length ? ` · ${hs.failed.length} eventi non sincronizzati` : ""}.` : "Token presente; nessun evento sincronizzato finora." });
+          ? { ...base, state: "error", detail: `Ultimo errore: ${hs.lastError.slice(0, 160)}`, action: "Controllare token, scope e portale. Gli eventi in attesa ripartono da soli." }
+          : { ...base, state: hs?.lastSuccessAt ? "verified" : "configured", detail: hs?.lastSuccessAt ? `Ultima sincronizzazione riuscita il ${new Date(hs.lastSuccessAt).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}${hs.failed.length ? ` · ${hs.failed.length} eventi non sincronizzati` : ""}.` : "Token presente; nessun evento sincronizzato finora." });
+      out.push(await hubSpotPortalItem());
+    }
   }
   out.push(!aiEnv ? { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: "not_configured", detail: process.env.ANTHROPIC_API_KEY ? "Chiave presente ma lavorazioni non abilitate (EDITORIAL_AI_ENABLED)." : "Nessuna chiave Anthropic: le lavorazioni AI non partono.", action: "Impostare ANTHROPIC_API_KEY ed EDITORIAL_AI_ENABLED=1 dopo aver approvato fornitore, conservazione dei dati e costi." } : !aiRules ? { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: "configured", detail: "Chiave presente, ma regole dell'AI (modello e tetti di spesa) non approvate.", action: "Approvare le regole in Impostazioni CRM → AI." } : { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: aiOk.length ? "verified" : "configured", detail: aiOk.length ? `Ultima chiamata riuscita il ${aiOk[0]!.at.toLocaleDateString("it-IT")} · modello ${aiRules.model}.` : `Modello ${aiRules.model}; nessuna chiamata riuscita negli ultimi 30 giorni.` });
   const { googleStatus } = await import("./documents/google");
@@ -143,6 +145,32 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   out.push(!g.configured ? { key: "google", label: "Google Docs", optional: true, state: "not_configured", detail: "Client OAuth non impostato: i documenti si lavorano nell'editor di Proemios." } : g.status === "connected" ? { key: "google", label: "Google Docs", optional: true, state: "configured", detail: `Collegato${g.accountEmail ? ` all'account ${g.accountEmail}` : ""}. Le proposte restano in Proemios (modalità suggerimenti di Google non verificata).` } : { key: "google", label: "Google Docs", optional: true, state: g.status === "not_connected" || g.status === "pending" ? "not_configured" : "error", detail: g.lastError ? `Collegamento da rifare: ${g.lastError}` : "Client OAuth impostato, account non ancora collegato.", action: "Collegare l'account da Impostazioni CRM → Diagnostica." });
   out.push({ key: "app", label: "Indirizzo dell'applicazione", optional: false, state: process.env.APP_URL || process.env.BETTER_AUTH_URL ? "configured" : "not_configured", detail: `Link nelle email verso ${appOrigin()}.` });
   return out;
+}
+/** Portale HubSpot letto adesso, senza scrivere: fasi configurate, proprietà e permessi di lettura della chiave. */
+async function hubSpotPortalItem(): Promise<Diagnostic> {
+  const base = { key: "hubspot_portal", label: "HubSpot: portale, fasi e proprietà (sola lettura)", optional: true } as const;
+  const { hubSpotReadiness } = await import("./hubspot-owners");
+  const { CUSTOM_PROPERTIES, HUBSPOT_FREE_PROPERTY_LIMIT } = await import("./hubspot");
+  try {
+    const r = await hubSpotReadiness();
+    const wrong = r.stages.filter((s) => !s.label);
+    const total = CUSTOM_PROPERTIES.length + r.otherCustom;
+    const problems = [
+      ...wrong.map((s) => `${s.env}=${s.id} non esiste nella pipeline`),
+      ...(r.denied.length ? [`la chiave non può leggere: ${r.denied.join(", ")}`] : []),
+    ];
+    const notes = [
+      `Pipeline «${r.pipeline}»: ${r.stages.map((s) => `${s.use} → ${s.label ? `«${s.label}»` : "mancante"}`).join("; ")}`,
+      r.missing.length ? `proprietà Proemios da creare alla prima sincronizzazione: ${r.missing.length} su ${CUSTOM_PROPERTIES.length} (${r.missing.join(", ")})` : `proprietà Proemios presenti: ${CUSTOM_PROPERTIES.length}`,
+      `altre proprietà personalizzate di contatti e trattative: ${r.otherCustom}`,
+      ...(r.missing.length && total > HUBSPOT_FREE_PROPERTY_LIMIT ? [`col piano gratuito (${HUBSPOT_FREE_PROPERTY_LIMIT} in tutto) non ci starebbero`] : []),
+    ].join(". ");
+    return problems.length
+      ? { ...base, state: "error", detail: `${problems.join("; ")}. ${notes}.`, action: "Correggere le variabili HUBSPOT_DEAL_STAGE_* o i permessi della chiave (docs/PROEMIOS_HUBSPOT.md)." }
+      : { ...base, state: "verified", detail: `${notes}. I permessi di scrittura si provano solo con una scrittura autorizzata.`, action: "Controllare che i nomi delle fasi corrispondano all'uso indicato." };
+  } catch (error) {
+    return { ...base, state: "error", detail: `Lettura non riuscita: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, action: "Controllare token, permessi e HUBSPOT_PORTAL_ID." };
+  }
 }
 export async function diagnosticsCollection(request: Request, actor: Actor) {
   if (request.method !== "GET") throw notFound();
