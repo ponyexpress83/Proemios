@@ -70,6 +70,21 @@ La sincronizzazione legge il registro degli eventi stabili (`crm_events`) nel la
 
 **Primo avvio.** La sincronizzazione parte da «adesso»: le richieste di prova già nel database non finiscono in HubSpot. Per recuperare il passato imposta `HUBSPOT_SYNC_FROM` con una data ISO. In anteprima la sincronizzazione resta spenta salvo `HUBSPOT_SYNC_PREVIEW=1`, da usare solo con un portale di prova.
 
+## Verifica sull'anteprima, in sola lettura (21/12/2026)
+
+Portale corretto: **Smart Content Srls, id 149747518**. Il portale Acathesis (148973952) non si usa mai: con un id diverso da `HUBSPOT_PORTAL_ID` il client si ferma prima di qualsiasi chiamata (errore 412, nessun evento consumato).
+
+Sull'anteprima, con la chiave del servizio Proemios già impostata e **senza** `HUBSPOT_SYNC_PREVIEW`:
+
+1. `HUBSPOT_PORTAL_ID=149747518` su Vercel Preview.
+2. Impostazioni CRM → Diagnostica: «HubSpot» deve indicare il portale riconosciuto. Se compare l'errore di portale, la chiave appartiene a un altro account: non forzare.
+3. Spazio del team → Edgar → «Responsabile HubSpot»: il suggerimento per email (`edgar.alberti@proemios.io`) usa solo la lettura `GET /crm/v3/owners/{id}`. Confermare il collegamento non scrive nulla in HubSpot.
+4. Se HubSpot risponde 401 o 403, il messaggio nomina lo scope che manca (di solito `crm.objects.owners.read`): si aggiunge alla chiave del servizio, non si cambia il codice.
+
+Nessuna scrittura di prova: la sincronizzazione resta spenta in anteprima. La prima scrittura vera avviene in produzione, con la tua autorizzazione, su un contatto sintetico che poi si cancella.
+
+Endpoint usati: `crm/v3/objects`, `crm/v3/properties`, `crm/v3/owners`, `crm/v4/associations`, `account-info/v3/details`, tutti nelle versioni correnti. Il percorso è **scritto e verificato in test con HubSpot simulato**; con il portale vero **non è ancora provato**, perché da questo ambiente l'anteprima non è raggiungibile.
+
 ## Stato
 
 | Voce | Stato |

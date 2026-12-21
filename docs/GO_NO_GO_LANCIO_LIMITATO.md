@@ -1,12 +1,17 @@
 # Lancio limitato «richieste e preventivi»: GO/NO-GO
 
-Aggiornato il 21 dicembre 2026, sera. Ramo `claude/proemios-complete-v1-w78xtx`, PR 35 in bozza. Nessun merge, nessun deploy, nessuna scrittura su dati reali.
+Aggiornato il 21 dicembre 2026, pomeriggio (consolidamento pre-lancio). Ramo `claude/proemios-complete-v1-w78xtx`, PR 35 in bozza. Nessun merge, nessun deploy, nessuna scrittura su dati reali.
 
-**Verdetto: NO-GO oggi, per due configurazioni esterne.** Fatte quelle e ripetuto il collaudo sull'anteprima, diventa **GO CON LIMITI**: HubSpot può arrivare dopo. La sincronizzazione parte dagli eventi registrati, quindi nessun lead va perso.
+**Verdetto: GO CON LIMITI sul codice; messa in linea NO-GO finché non passano tre verifiche esterne.**
+1. Collaudo dell'anteprima con i commit di oggi.
+2. Edgar invitato in produzione.
+3. La tua decisione su HubSpot dal primo giorno.
+
+Resend è verificato e l'email funziona. HubSpot può arrivare dopo: la sincronizzazione parte dagli eventi registrati, quindi nessun lead va perso.
 
 | Esito | Condizione |
 |---|---|
-| **NO-GO** (oggi) | Le email non partono (dominio Resend «failed») e in produzione non esiste l'account di Edgar |
+| **NO-GO** (oggi) | In produzione non esiste ancora l'account di Edgar e i commit di oggi non sono stati collaudati sull'anteprima (non raggiungibile da qui). Il dominio Resend è **verificato** dal 21/12 |
 | **GO CON LIMITI** | Dominio Resend verificato · Edgar invitato, con la verifica in due passaggi · collaudo della sezione 4 superato sull'anteprima. Si accettano: HubSpot non ancora collegato, vendite confermate dal team, Ernesto senza AI |
 | **GO** | Anche HubSpot sul portale Proemios, con `HUBSPOT_PORTAL_ID`, Edgar collegato al suo responsabile e la sezione 4, punto 3 superata |
 
@@ -17,15 +22,17 @@ In produzione ogni funzione critica ha il suo interruttore. Senza la variabile a
 | Funzione | Variabile | Nel lancio limitato |
 |---|---|---|
 | Pagamento online | `CHECKOUT_ENABLED` | spento: il preventivatore e le proposte dicono «conferma con il team» |
-| Caricamento dei manoscritti | `MANUSCRIPT_UPLOADS_ENABLED` | spento |
+| Caricamento dei manoscritti e analisi automatica | `MANUSCRIPT_UPLOADS_ENABLED` | spento: anche con le chiavi configurate; `POST /api/analisi` risponde 403 |
 | Accettazione online delle proposte | `CONTRACT_ACCEPTANCE_ENABLED` | spento: le condizioni di vendita non sono ancora approvate dal legale |
-| AI editoriale e analisi del manoscritto | `EDITORIAL_AI_ENABLED` + regole `ai-rules` | spenta |
+| AI editoriale | `EDITORIAL_AI_ENABLED` + regole `ai-rules` | spenta |
+| Dettatura vocale | `NEXT_PUBLIC_DETTATURA` | spenta (vuoto) |
 | Ernesto con AI (bozze, domande libere) | `ERNESTO_ENABLED` + `salesAssistant` e tetto `salesMonthlyCapUsd` | spento. Senza AI Ernesto funziona: segnali, priorità, azioni da confermare |
 
 Attivi:
 - homepage e servizi;
 - preventivatore, con i prezzi calcolati dal server;
-- richieste e contatti;
+- richieste e contatti, compresi i progetti su misura (archivio, genealogia, autobiografia, impresa, comunicazione, ufficio stampa, Studio) senza prezzo automatico;
+- pagina «Crediti e licenze» e pagina «Proemios Studio — in arrivo» (solo richieste di informazioni);
 - Kalamos;
 - email;
 - area di Edgar con Ernesto senza AI.
@@ -33,6 +40,17 @@ Attivi:
 HubSpot è attivo solo se collegato.
 
 ## 2. Collaudo eseguito oggi
+
+**Pomeriggio, dopo il consolidamento.** Build di oggi con i flag di produzione, in locale:
+- **collaudo del sito:** F01–F36 34 PASS · 0 FAIL · 2 NOT TESTED;
+- **vitest:** 378/378;
+- **axe WCAG 2.1 AA:** 0 violazioni su 10 pagine × 2 larghezze;
+- **Kalamos:** nessuna richiesta di rete con il testo;
+- **funzioni spente:** 403 all'accesso diretto;
+- **dieci clienti sintetici:** tutti PASS (tabella in `docs/REPORT_UNICO_2026-12-21.md` §15);
+- **Resend:** dominio verificato e due email di prova «delivered». Lo stato dice solo che il server le ha accettate, non che non siano finite nello spam.
+
+Il mattino:
 
 | Area | Come | Esito |
 |---|---|---|
@@ -49,12 +67,13 @@ HubSpot è attivo solo se collegato.
 
 | # | Cosa | Perché | Guida |
 |---|---|---|---|
-| 1 | **Aggiungere i 4 record DNS di Resend** (DKIM `resend._domainkey`, MX e TXT su `send`, CNAME `rsend`), poi «Verify». Consigliato anche un DMARC `p=none` | Senza, nessuna email parte | `docs/RESEND_PROEMIOS_IO.md`: valori reali letti da Resend; gli MX di Google Workspace restano intatti |
+| 1 | ~~Record DNS di Resend~~: **fatto**, dominio verificato. Resta da decidere il DMARC (casella per i rapporti) e da controllare a vista che le email non finiscano nello spam | Consegna affidabile | `docs/RESEND_PROEMIOS_IO.md`; posta delle persone: `docs/GOOGLE_WORKSPACE_MIGRAZIONE.md` (MX invariati) |
 | 2 | **Invitare Edgar** dallo spazio del team (modello «Venditore»); Edgar attiva la verifica in due passaggi. Poi orari e capacità in Configurazione guidata → Assegnazione | Senza un venditore attivo le richieste vanno in coda al titolare | `docs/ERNESTO.md`, «Account di Edgar» |
 | 3 | Su Vercel: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_SALES` (Edgar), `EMAIL_OPERATIONS` (Alberto), `RESEND_WEBHOOK_SECRET`, `CRON_SECRET` | Email e moduli in produzione | `docs/ENVIRONMENT_VARIABLES.md` |
-| 4 | Per il GO pieno: portale HubSpot **di Proemios** (mai Acathesis), app privata, `HUBSPOT_ACCESS_TOKEN` + `HUBSPOT_PORTAL_ID`, un posto per Edgar, collegamento dal pannello del team | Lead e trattative in HubSpot | `docs/PROEMIOS_HUBSPOT.md` |
+| 4 | Per il GO pieno: `HUBSPOT_PORTAL_ID=149747518` (Smart Content Srls, mai Acathesis 148973952) accanto alla chiave del servizio già impostata in anteprima; verifica in sola lettura e collegamento di Edgar al suo responsabile | Lead e trattative in HubSpot | `docs/PROEMIOS_HUBSPOT.md`, «Verifica sull'anteprima» |
 | 5 | Prima della migrazione: ramo Neon `backup-pre-lancio-AAAAMMGG` e chiave `age` per la copia esterna | Ripristino verificato prima di toccare la produzione | `docs/BACKUP_RIPRISTINO.md` |
-| 6 | Un nuovo token Vercel nelle impostazioni dell'ambiente di Claude (mai in chat), oppure Valerio esegue il collaudo della sezione 4 | Il token salvato è scaduto e da qui non raggiungo l'anteprima | — |
+| 6 | Un nuovo token Vercel nelle impostazioni dell'ambiente di Claude (mai in chat) e l'host dell'anteprima consentito dalla rete, oppure Valerio esegue il collaudo della sezione 4 | Il token salvato risponde 403 e da qui non raggiungo l'anteprima | — |
+| 7 | Una chiave Neon che veda il database di collaudo `proemios-pr35-collaudo` (facoltativa) | Quella attuale vede solo la produzione | `docs/BACKUP_RIPRISTINO.md` |
 
 ## 4. Collaudo da ripetere sull'anteprima con i servizi veri
 

@@ -1,6 +1,6 @@
 # Resend: verifica di proemios.io e notifiche di consegna
 
-Data: 21/12/2026. Valori letti dall'API di Resend per il dominio `proemios.io` (regione `eu-west-1`, creato il 15/12/2026). Stato attuale: **failed**, perché i record non risultano nel DNS. I valori sotto sono pubblici (la chiave DKIM è una chiave pubblica): nessun segreto.
+Data: 21/12/2026. Valori letti dall'API di Resend per il dominio `proemios.io` (regione `eu-west-1`, creato il 15/12/2026). Stato al 21/12 pomeriggio (letto dall'API di Resend): **verified**, invio abilitato. Le ultime due email di prova (preventivo al cliente e notifica a Edgar, da `noreply@proemios.io` a caselle `proemios.io`) risultano `delivered`. «Delivered» significa accettata dal server di destinazione, non arrivata in Posta in arrivo invece che nello spam: va controllato a vista nella casella. I valori sotto sono pubblici (la chiave DKIM è una chiave pubblica): nessun segreto.
 
 ## 1. Record da aggiungere
 
@@ -15,7 +15,7 @@ Nel pannello DNS dove è gestito `proemios.io` (se i nameserver sono quelli di V
 
 Poi in Resend → Domains → proemios.io → **Verify DNS records**. La propagazione richiede da pochi minuti ad alcune ore.
 
-**Cosa non toccare.** I record MX della radice (`proemios.io`, Google Workspace) e l'SPF della radice restano come sono: Resend usa il sottodominio `send` per il percorso di ritorno, quindi non serve aggiungere `include:amazonses.com` all'SPF principale. Non creare un secondo record SPF sulla radice.
+**Cosa non toccare.** I record MX della radice (`proemios.io`; oggi Namecheap Private Email, in futuro Google Workspace, vedi `docs/GOOGLE_WORKSPACE_MIGRAZIONE.md`) e l'SPF della radice restano come sono: Resend usa il sottodominio `send` per il percorso di ritorno, quindi non serve aggiungere `include:amazonses.com` all'SPF principale. Non creare un secondo record SPF sulla radice.
 
 ## 2. DMARC
 
