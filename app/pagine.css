@@ -284,3 +284,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Link dentro le note: sottolineati, non solo colorati (WCAG 1.4.1). La regola globale dei link toglie la sottolineatura. */
+.proemios-public .glossa a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
