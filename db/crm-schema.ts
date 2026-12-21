@@ -375,3 +375,52 @@ export const jobLocks = pgTable("job_locks", {
   owner: text("owner").notNull(),
   lockedUntil: ts("locked_until").notNull(),
 });
+
+/**
+ * Collegamento commerciale → owner HubSpot, verificato con l'Owners API sul
+ * portale autorizzato. L'email aiuta a trovare l'owner ma non basta: vale solo
+ * il collegamento salvato da un amministratore. Disattivarlo toglie subito
+ * l'owner dalle nuove sincronizzazioni.
+ */
+export const crmHubspotOwners = pgTable("crm_hubspot_owners", {
+  userId: text("user_id").primaryKey().references(() => user.id),
+  portalId: text("portal_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  ownerEmail: text("owner_email"),
+  active: boolean("active").notNull().default(true),
+  verifiedAt: ts("verified_at").notNull(),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: updated(),
+}, (t) => [uniqueIndex("crm_hubspot_owner_unique").on(t.portalId, t.ownerId)]);
+
+/**
+ * Azioni proposte da Ernesto e da confermare: il token è monouso, legato a
+ * chi conferma e ai dati del momento (impronta). Se la trattativa cambia, la
+ * conferma viene rifiutata e serve una nuova proposta.
+ */
+export const ernestoActions = pgTable("ernesto_actions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorId: text("actor_id").notNull().references(() => user.id),
+  dealId: uuid("deal_id"),
+  kind: text("kind").notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  summary: text("summary").notNull(),
+  basis: text("basis").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  status: text("status").notNull().default("pending"),
+  expiresAt: ts("expires_at").notNull(),
+  decidedAt: ts("decided_at"),
+  result: jsonb("result").$type<Record<string, unknown>>(),
+  createdAt: created(),
+}, (t) => [index("ernesto_actions_actor_idx").on(t.actorId, t.status)]);
+
+/** Conversazioni con Ernesto: private per commerciale, senza recapiti dei clienti. */
+export const ernestoMessages = pgTable("ernesto_messages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorId: text("actor_id").notNull().references(() => user.id),
+  dealId: uuid("deal_id"),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  tools: jsonb("tools").$type<Array<{ name: string; ok: boolean }>>().notNull().default([]),
+  createdAt: created(),
+}, (t) => [index("ernesto_messages_actor_idx").on(t.actorId, t.createdAt)]);
