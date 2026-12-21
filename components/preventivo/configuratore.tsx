@@ -492,7 +492,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
                   </div>
                 </details>
               )}
-              {manuscript && analysisReady && (
+              {!SHOWCASE_MODE && manuscript && analysisReady && (
                 <div className="optional-analysis-step mt-8">
                   <p>Vuoi una prima valutazione del manoscritto? È facoltativa e distinta dal conteggio: metriche del testo e una prima indicazione automatica degli interventi. Richiede nome, email e presa visione della privacy.</p>
                   {!analysisOpen && !analysisReport && <Bottone variante="secondario" className="mt-3" onClick={() => setAnalysisOpen(true)}>Aggiungi la valutazione facoltativa</Bottone>}
