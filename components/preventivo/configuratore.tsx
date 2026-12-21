@@ -23,7 +23,7 @@ import { describeLength, estimateFromWords, measureText, type TextLength } from 
 import type { MaterialAmount } from "@/config/pricing";
 import { UI } from "@/config/copy";
 import { euro, numero } from "@/lib/format";
-import { buildRequestDetails, defaultServiceCatalog, euroCents, vatLabel, wordsFrom, wordsTo, EDITING_LEVELS, EXTRA_CATEGORIES, GENRES, BUDGET_LABELS, TIMING_LABELS, LENGTH_UNITS, PROCESSING, type ExtraCategory, type ExtraItem, type LengthUnit, type QuoteDetails, type QuoteRequestDetails, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
+import { buildRequestDetails, defaultServiceCatalog, euroCents, vatLabel, withVat, wordsFrom, wordsTo, EDITING_LEVELS, EXTRA_CATEGORIES, GENRES, BUDGET_LABELS, TIMING_LABELS, LENGTH_UNITS, PROCESSING, type ExtraCategory, type ExtraItem, type LengthUnit, type QuoteDetails, type QuoteRequestDetails, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
 
 interface Stato {
   tipo: ProjectType | null;
