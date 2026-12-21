@@ -20,7 +20,7 @@ export function vociPacchetto(p: Pacchetto): { key: string; label: string; amoun
 
 /**
  * Gli importi di un pacchetto come li paga il cliente: imponibile, IVA,
- * totale, acconto da pagare ora e saldo, tutti con l'IVA calcolata come al
+ * totale, acconto alla conferma e saldo, tutti con l'IVA calcolata come al
  * checkout (stessa formula di `moneyBreakdown`), così la stima non mostra un
  * acconto senza IVA accanto a un totale con IVA.
  */
@@ -30,7 +30,7 @@ export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
   const righe: [string, string, boolean?][] = [
     ...(vat.vatMode === "exempt" ? [] : ([["Imponibile", euroCents(tot.netCents)], [vatLabel(vat), euroCents(tot.taxCents)]] as [string, string][])),
     [`Totale${iva}`, euroCents(tot.grossCents), true],
-    [`Acconto da pagare ora${iva}`, euroCents(acc.grossCents), true],
+    [`Acconto alla conferma${iva}`, euroCents(acc.grossCents), true],
     [`Saldo alla consegna${iva}`, euroCents(tot.grossCents - acc.grossCents)],
   ];
   return (

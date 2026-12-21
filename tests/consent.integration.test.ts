@@ -88,6 +88,9 @@ describe("§49 lead, consensi e recuperi", () => {
     expect(lead.consensoMarketing).toBe(false);
     const mails = await outboxFor("anna.senza@example.test");
     expect(mails.map((m) => m.subject)).toContain("Il tuo preventivo · Proemios");
+    // Un solo servizio: il titolo non parla di tre percorsi.
+    const html = mails.find((m) => m.subject === "Il tuo preventivo · Proemios")!.html;
+    expect(html).toContain("La stima per il tuo libro"); expect(html).not.toContain("Tre percorsi");
     const rows = await db.select().from(platform.consentRecords).where(eq(platform.consentRecords.email, "anna.senza@example.test"));
     expect(rows.find((r) => r.purpose === "marketing" && r.channel === "email")?.status).toBe("declined");
     expect(rows.every((r) => r.noticeVersion && r.textVersion && r.source === "preventivo")).toBe(true);

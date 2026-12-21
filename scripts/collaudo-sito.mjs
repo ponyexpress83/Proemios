@@ -227,9 +227,9 @@ await flow("F15", "Caso di riferimento: 80.000 parole, solo editing, prioritaria
 await flow("F16", "Importi chiari: imponibile, IVA, totale, acconto e saldo che tornano", async () => {
   const box = page.getByTestId("importi").first();
   const t = await box.innerText();
-  for (const k of ["Imponibile", "IVA", "Totale", "Acconto da pagare ora", "Saldo alla consegna"]) ok(t.includes(k), "manca " + k);
+  for (const k of ["Imponibile", "IVA", "Totale", "Acconto alla conferma", "Saldo alla consegna"]) ok(t.includes(k), "manca " + k);
   const val = async (k) => euro(await box.locator("div", { hasText: k }).last().locator("dd").innerText());
-  const [tot, acc, saldo] = [await val("Totale"), await val("Acconto da pagare ora"), await val("Saldo alla consegna")];
+  const [tot, acc, saldo] = [await val("Totale"), await val("Acconto alla conferma"), await val("Saldo alla consegna")];
   ok(Math.abs(acc + saldo - tot) < 0.011, `${acc} + ${saldo} ≠ ${tot}`);
   return `totale ${tot}, acconto ${acc}, saldo ${saldo}`;
 });
@@ -255,7 +255,7 @@ await flow("F19", "Preventivo da percorso: pacchetti con acconto e saldo", async
     await avanti(page); await page.waitForTimeout(250);
   }
   const t = await page.locator("main").innerText();
-  ok(/Acconto da pagare ora/.test(t) && /Saldo alla consegna/.test(t), "pacchetti senza acconto/saldo");
+  ok(/Acconto alla conferma/.test(t) && /Saldo alla consegna/.test(t), "pacchetti senza acconto/saldo");
 });
 await flow("F20", "Preventivo personalizzato con più servizi", async () => {
   await go("/preventivo?tipo=saggio&stato=finito-da-revisionare&parole=60000");
