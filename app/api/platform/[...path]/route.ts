@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectBrief } from "@/lib/platform/briefs";
 import { flushMailAfterResponse } from "@/lib/platform/mail";
 import { billingProfile } from "@/lib/platform/billing";
 import { quoteConfirm, quotePrefer } from "@/lib/platform/purchase";
@@ -122,6 +123,7 @@ const handler = route(async (request) => {
       if (action === "files" && parts[3] === "register") return registerDirectUpload(request, actor, id);
       if (action === "files" && !parts[3]) return projectUpload(request, actor, id);
       if (action === "reminders") return projectReminders(request, actor, id);
+      if (action === "brief") return projectBrief(request, actor, id);
       break;
     case "files":
       if (id && action === "download" && request.method === "GET") return fileDownload(actor, id);

@@ -32,7 +32,7 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | 05 Preventivatore, lead, HubSpot | **completato con limitazioni documentate** (audit §10): caso di riferimento 1.877 € → 2.289,94 € bloccato da un test, prima domanda visibile su telefono, tre esiti con nome. HubSpot e Resend reali BLOCKED senza credenziali |
 | 06 Area autore, contratti, Stripe, fatture | **completato con limitazioni documentate** (audit §11): requisiti già coperti da test di integrazione; la registrazione separa termini di utilizzo e condizioni di vendita. Stripe test e Fatture in Cloud sandbox BLOCKED senza credenziali |
 | 07–12 | in corso, nell'ordine (06B prima del 07) |
-| 06B Contratti, briefing, comunicazioni | **inserito nella roadmap** (`docs/ROADMAP_06B_CONTRATTI.md`): architettura nel 03, integrazioni nel 04–06, completamento prima del 07. Nulla implementato |
+| 06B Contratti, briefing, comunicazioni | **completato con limitazioni documentate** (audit §12): registro legale, accettazioni distinte con prova, modalità AI nel contratto, fascicolo con approvazione e gate prima del motore AI, email neutre, bozze legali in `docs/legale`. Contratti personalizzati, commenti per sezione e bounce: NON IMPLEMENTATI |
 
 ## Sprint B–E (non iniziati)
 

@@ -16,6 +16,8 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 | Stati commerciali, regola di acquistabilità, soglie sconto/rate | `lib/platform/commercial.ts` |
 | Pipeline CRM (stati derivati + manuali) | `lib/platform/pipeline.ts`, `lib/platform/crm.ts` |
 | Contratto (scheda d'ordine, condizioni versionate, PDF, recesso) | `lib/platform/contracts.ts`, `config/contract-terms.ts`, `lib/platform/pdf.ts` |
+| Registro dei documenti legali, accettazioni distinte (registrazione / acquisto) con versione e impronta, bozze legali | `lib/legal/registry.ts`, `lib/platform/legal.ts`, tabella `platform_legal_acceptances` (migrazione `drizzle/0018_*`), `docs/legale/`, test `tests/legal-registry.test.ts` |
+| Fascicolo del progetto (briefing collaborativo, versioni, approvazione di Alberto, gate prima delle lavorazioni AI) | `lib/platform/briefs.ts`, `components/platform/project-brief.tsx`, route `projects/:id/brief`, tabella `platform_project_briefs`, `docs/ROADMAP_06B_CONTRATTI.md` |
 | Pagamenti, piano rate, rimborsi, webhook Stripe, creazione progetto | `lib/platform/payments.ts`, `lib/platform/schedule.ts`, `app/api/webhooks/stripe/route.ts` |
 | Progetti e fasi | `lib/platform/projects.ts` |
 | Promemoria e recuperi | `lib/platform/reminders.ts`, `lib/platform/recovery.ts` |
@@ -87,7 +89,8 @@ Proemios è un'app Next.js 15 (App Router, React 19, TypeScript) con Postgres vi
 - Un'azienda per installazione: non aggiungere `tenant_id` a metà e non presentare il prodotto come multi-azienda (vedi `docs/CRM_ARCHITETTURA.md`).
 - Le migrazioni girano tutte in una transazione su un database nuovo: nei dati di migrazione confrontare i valori enum aggiunti nella stessa serie come testo (`"colonna"::text`).
 
-- AI editoriale: Claude produce solo proposte; il testo cambia solo per decisione di una persona (nuova revisione con blocco ottimistico). Nessuna lavorazione parte senza `EDITORIAL_AI_ENABLED=1`, regole `ai-rules` approvate, incasso verificato e contratto; una richiesta di revisione fuori contratto o senza cicli indicati non avvia mai lavorazioni. Il cliente non vede lavorazioni AI, costi, note interne o proposte del team. L'assistente commerciale restituisce solo bozze. Ogni chiamata registra il costo in `ai_usage`.
+- Documenti legali: solo i `published` del registro sono vincolanti; un testo pubblicato non cambia senza versione nuova (impronta nel test). Le bozze di `docs/legale` non si pubblicano senza revisione legale e approvazione del titolare.
+- AI editoriale: Claude produce solo proposte; il testo cambia solo per decisione di una persona (nuova revisione con blocco ottimistico). Nessuna lavorazione parte senza `EDITORIAL_AI_ENABLED=1`, regole `ai-rules` approvate, incasso verificato, contratto e fascicolo del progetto approvato; una richiesta di revisione fuori contratto o senza cicli indicati non avvia mai lavorazioni. Il cliente non vede lavorazioni AI, costi, note interne o proposte del team. L'assistente commerciale restituisce solo bozze. Ogni chiamata registra il costo in `ai_usage`.
 - Analisi del manoscritto: il testo dell'autore entra solo come dato nel messaggio utente; il modello non ha strumenti e non decide prezzi; l'estratto non supera il limite dichiarato nell'informativa (8.000 parole). Ogni criticità porta una citazione dal testo.
 - File caricati: i contenuti attivi si rifiutano sempre, anche con l'antivirus. Senza antivirus DOCX e PDF si accettano solo con `UPLOAD_ALLOW_INSPECTED=1`; non cambiare questo predefinito e non presentare il controllo interno come un antivirus.
 - Strumenti MCP: solo lettura, stesso motore dei prezzi del sito, nessun dato salvato e nessun manoscritto ricevuto. Gli strumenti che scrivono o leggono dati personali richiedono autenticazione e conferma.

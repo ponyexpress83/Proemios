@@ -7,6 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { BrandMark } from "@/components/editorial/brand";
 import { Book } from "@/components/editorial/book";
 import { platformApi } from "@/components/platform/workspace";
+import { ProjectBrief } from "@/components/platform/project-brief";
 import type { Grant } from "@/lib/platform/permissions";
 import { JOURNEY_LABELS, type JourneyStage } from "@/lib/platform/commercial";
 import { BillingSection } from "./billing";
@@ -230,6 +231,7 @@ function ProjectDetail({ detail, userId, linkedQuote, busy, action, onPayments, 
       <ol className="author-timeline">{stages.map((s, i) => { const done = i < current, now = i === current; return <li key={s.id} className={done ? "done" : now ? "current" : ""}><span>{done ? <CheckCircle2 size={18} /> : i + 1}</span><div><strong>{s.label}</strong><small>{done ? "Completato" : now ? "Fase attuale" : "Da iniziare"}</small></div></li>; })}</ol>
       {linkedQuote && <p>Servizio acquistato: {serviceSummary(linkedQuote)}. <button className="author-text-link" onClick={onPayments}>{paymentNeeded ? "Completa il pagamento →" : "Vedi acconto e saldo →"}</button></p>}
       <p>Queste sono le fasi operative della piattaforma; la produzione esegue esclusivamente le lavorazioni concordate.</p></article>
+    {!paymentNeeded && <ProjectBrief projectId={detail.project.id} cardClass="workspace-card" />}
     <div className="workspace-two-columns">
       <article className="workspace-card"><h2>I tuoi materiali</h2>
         {materials.length ? materials.map(f => <div className="author-action-line" key={f.id}><FolderOpen size={18} /><span><strong>{f.name}</strong><small>Versione {f.version}{f.version === latestVersion(f.name, f.kind) ? " (attuale)" : ""} · {fileStatus[f.status] ?? f.status}</small></span>{f.status === "ready" && <a href={`/api/platform/files/${f.id}/download`}>Scarica</a>}</div>) : <p>Non hai ancora caricato il manoscritto.</p>}

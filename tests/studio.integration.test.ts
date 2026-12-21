@@ -233,6 +233,49 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     expect((await data(await call("editor", `projects/${projectId}`))).humanOnly).toBe(true);
     await db.update(schema.quotes).set({ requestDetails: { processing: "ai_assisted" } }).where(eq(schema.quotes.id, quoteId));
   });
+  it("records both acceptances with version and blocks AI until the project brief is approved by production", async () => {
+    // Registrazione e acquisto restano accettazioni distinte, con versione e impronta delle condizioni.
+    const accepted = await db.select().from(platform.legalAcceptances).where(eq(platform.legalAcceptances.userId, actors.writer!.id));
+    expect(accepted.filter((a) => a.context === "registration").map((a) => a.documentId).sort()).toEqual(["condizioni-generali", "privacy"]);
+    const purchase = accepted.filter((a) => a.context === "purchase");
+    expect(purchase.map((a) => a.documentId)).toContain("condizioni-generali");
+    expect(purchase.every((a) => a.contractId)).toBe(true);
+    expect(purchase.find((a) => a.documentId === "condizioni-generali")!.hash).toMatch(/^[0-9a-f]{64}$/);
+    // La modalità AI entra nel contratto.
+    const [contract] = await db.select().from(platform.contracts).where(eq(platform.contracts.quoteId, quoteId));
+    expect(contract!.orderSheet.aiMode?.key).toBeDefined();
+
+    const blocked = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
+    expect(blocked.status).toBe(409); expect((await blocked.json()).code).toBe("BRIEF_NOT_APPROVED");
+    // Il fascicolo parte dal preventivo e mostra i dati del contratto in sola lettura.
+    const first = await data(await call("writer", `projects/${projectId}/brief`));
+    expect(first.brief.version).toBe(0); expect(first.brief.data.titoloProvvisorio).toBeTruthy();
+    expect(first.contract.service).toBeTruthy(); expect(first.canApprove).toBe(false);
+    expect((await call("stranger", `projects/${projectId}/brief`)).status).toBe(404);
+    expect((await call("seller", `projects/${projectId}/brief`)).status).toBe(404);
+    // Campi sconosciuti rifiutati; invio incompleto rifiutato.
+    expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { prezzo: "0" } })).status).toBe(422);
+    expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "submit", data: { obiettivo: "Pubblicare" } })).status).toBe(422);
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa" } }));
+    // Due salvataggi sulla stessa versione: il secondo riceve un conflitto, niente sovrascrittura.
+    const stale = await call("editor", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { obiettivo: "Altro" } });
+    expect(stale.status).toBe(409); expect((await stale.json()).code).toBe("BRIEF_CONFLICT");
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 1, action: "submit", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX" } }));
+    // L'autore e l'editor non approvano; il responsabile di produzione sì.
+    expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "approve" })).status).toBe(404);
+    expect((await call("editor", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "approve" })).status).toBe(404);
+    expect((await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "clarify" })).status).toBe(422);
+    await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "clarify", note: "Quali parti non vanno toccate?" }));
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 3, action: "submit", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX", intoccabili: "I dialoghi del capitolo primo" } }));
+    expect((await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 4, action: "approve" }))).status).toBe("approved");
+    // Una modifica dopo l'approvazione ferma di nuovo le lavorazioni finché non torna approvata.
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 5, action: "save", data: { obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX", esigenze: "Consegna prima di maggio" } }));
+    const again = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
+    expect((await again.json()).code).toBe("BRIEF_NOT_APPROVED");
+    await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 6, action: "approve" }));
+    const view = await data(await call("writer", `projects/${projectId}/brief`));
+    expect(view.brief.history.map((h: { version: number }) => h.version)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+  });
   it("processes in chunks, retries a dropped connection without repeating work, stores structured proposals and notifies the editor", async () => {
     const started = await data(await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" }), 201);
     expect((await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" })).status).toBe(409);

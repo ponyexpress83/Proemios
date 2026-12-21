@@ -612,6 +612,8 @@ export type OrderSheet = {
   deliveries: string;
   deadlines: string;
   startConditions: string;
+  /** Modalità di lavorazione concordata (con o senza AI generativa): vincola il motore editoriale. Assente nei contratti precedenti. */
+  aiMode?: { key: "no_preference" | "human_only" | "ai_assisted"; label: string };
   amounts: { vatMode: string; vatRateBps: number; netCents: number; taxCents: number; grossCents: number; depositCents: number; balanceCents: number };
   installments: Array<{ kind: "deposit" | "balance"; sequence: number; amountCents: number; label: string }>;
   customer: { name: string; kind: string; taxCode: string | null; vatNumber: string | null; address: string; email: string } | null;
@@ -712,4 +714,51 @@ export const consentRecords = pgTable(
     createdAt: created(),
   },
   (t) => [index("consent_email_idx").on(t.email, t.purpose, t.channel, t.createdAt), index("consent_lead_idx").on(t.leadId)],
+);
+
+/**
+ * Prova delle accettazioni (Prompt 06B §3): quale documento, in quale versione
+ * e con quale impronta, in quale momento (registrazione o acquisto). Una riga
+ * non si modifica: una versione nuova del documento è una riga nuova.
+ */
+export const legalAcceptances = pgTable(
+  "platform_legal_acceptances",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventKey: text("event_key").notNull(),
+    userId: text("user_id").notNull().references(() => user.id),
+    documentId: text("document_id").notNull(),
+    version: text("version").notNull(),
+    hash: text("hash"),
+    /** registration: termini di utilizzo e presa visione dell'informativa · purchase: condizioni di vendita con la scheda d'ordine. */
+    context: text("context").notNull(),
+    contractId: uuid("contract_id"),
+    locale: text("locale").notNull().default("it"),
+    acceptedAt: created(),
+  },
+  (t) => [uniqueIndex("legal_acceptance_event_idx").on(t.eventKey), index("legal_acceptance_user_idx").on(t.userId)],
+);
+
+export const BRIEF_STATUSES = ["draft", "submitted", "needs_clarification", "approved", "change_requested"] as const;
+export type BriefStatus = (typeof BRIEF_STATUSES)[number];
+/**
+ * Fascicolo del progetto (Prompt 06B §6): ogni salvataggio è una versione
+ * nuova; l'ultima è quella in vigore, le precedenti restano come cronologia.
+ * L'indice unico su (progetto, versione) impedisce due salvataggi sulla stessa
+ * versione: chi arriva secondo riceve un conflitto, niente sovrascritture.
+ */
+export const projectBriefs = pgTable(
+  "platform_project_briefs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id").notNull().references(() => projects.id),
+    version: integer("version").notNull(),
+    status: text("status").$type<BriefStatus>().notNull(),
+    data: jsonb("data").$type<Record<string, string>>().notNull(),
+    /** Motivo della versione: richiesta di chiarimento, richiesta di modifica, approvazione. */
+    note: text("note"),
+    createdBy: text("created_by").notNull().references(() => user.id),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("project_brief_version_idx").on(t.projectId, t.version)],
 );

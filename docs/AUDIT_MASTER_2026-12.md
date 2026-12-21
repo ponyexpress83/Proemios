@@ -266,3 +266,46 @@ Rollback: revert del commit «Prompt 05». Scritto nel codice e verificato in lo
 Fino ad allora niente checkout reale (gate P0 del 06B).
 
 Rollback: revert del commit «Prompt 06». Produzione invariata.
+
+## 12. Prompt 06B: contratti, registro legale, fascicolo, comunicazioni (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.** Il nucleo è chiuso prima del motore AI (07), come richiesto. Il dettaglio di cosa è fatto e cosa no è in `docs/ROADMAP_06B_CONTRATTI.md` («Stato»).
+
+Modifiche:
+- **Registro dei documenti legali** (`lib/legal/registry.ts`): pubblicati e bozze, versione, lingua, regime. Solo i pubblicati diventano vincolanti. Un test con l'impronta di ogni versione pubblicata impedisce di cambiare un testo senza versione nuova.
+- **Due accettazioni distinte, con prova.** Alla registrazione si salvano termini e informativa presentata, con versione e impronta. All'acquisto si salvano le condizioni con il contratto, nella stessa transazione. Tabella `platform_legal_acceptances`, migrazione additiva `0018`.
+- **Modalità AI nel contratto.** La scelta del preventivo (senza AI generativa, con AI e revisione, nessuna preferenza) entra nella scheda d'ordine e nel PDF, con un testo che non promette «100% umano». Il motore AI la legge dal contratto.
+- **Fascicolo del progetto.** Parte compilato dal preventivo e mostra i dati del contratto in sola lettura. Ogni salvataggio è una versione con blocco ottimistico, e l'indice unico impedisce le sovrascritture. Stati: in compilazione, inviato, chiarimento richiesto, approvato, modificato. Approva solo chi ha `project.assign` (Alberto, amministratore, titolare), non l'autore né l'editor. Stesso componente nell'area autore e nello spazio del team.
+- **Gate prima del 07:** nessuna lavorazione AI senza fascicolo approvato. Una modifica dopo l'approvazione la ferma di nuovo.
+- **Email di progetto neutre** («Hai un nuovo aggiornamento sul tuo progetto…»), senza titoli, file o contenuti. La chiave dell'evento sostituisce l'ora, quindi niente email doppie.
+- **Bozze legali** in `docs/legale/`: condizioni generali B2C/B2B, condizioni per categoria, incarico e ordine di modifica, termini di utilizzo, riservatezza dei manoscritti, metodologia e AI, recesso con modulo tipo, reclami, tabella delle decisioni legali. Tutte BOZZA, con `[DA COMPLETARE]` dove manca un dato. Nessun dato inventato e nessun link alla piattaforma ODR.
+
+Prove:
+
+| Prova | Esito |
+|---|---|
+| vitest | 347/347 PASS; nuovo test di integrazione su accettazioni, modalità AI, fascicolo e gate |
+| tsc, eslint | PASS |
+| build | PASS |
+| Collaudo F01–F36 | 34 PASS, 0 FAIL, 2 NOT TESTED |
+| Navigatore | fascicolo visibile e senza errori nell'area autore (390 px) e nello spazio del team (1440 px) |
+| Schermate | `docs/audit-master/brief-autore-telefono.png`, `brief-team-desktop.png` |
+
+Nella vista del team resta un 404 preesistente: il pannello del passaggio chiama `crm/handoffs` su un progetto senza preventivo. Non dipende da questa modifica.
+
+**Test §11 del 06B:**
+
+| Punto | Esito | Note |
+|---|---|---|
+| 1 | PASS | proposta, versione esatta, scadenza: test esistenti più il nuovo |
+| 2 | PASS per il recesso online | calcolo proporzionale: NOT IMPLEMENTED, decide una persona |
+| 3 | PASS con Stripe simulato | Stripe test reale BLOCKED |
+| 4 | PASS | fascicolo dal preventivo, conflitti, chiarimento, approvazione, modifica dopo approvazione. Commenti per sezione e addendum: NOT IMPLEMENTED |
+| 5 | PASS per l'email neutra e i messaggi interni invisibili | bounce: NOT IMPLEMENTED |
+| 6 | PASS | gate AI su contratto e fascicolo |
+| 7 | PASS per l'isolamento fra progetti | due tenant: NOT IMPLEMENTED per ADR |
+| 8 | NOT TESTED | CMP prima e dopo il consenso |
+
+**Gate legale P0 invariato:** niente checkout reale né manoscritti reali prima dell'approvazione delle bozze.
+
+Rollback: revert del commit «Prompt 06B». La migrazione `0018` aggiunge solo due tabelle e non tocca quelle esistenti.

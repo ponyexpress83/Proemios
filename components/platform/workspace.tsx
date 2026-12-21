@@ -13,6 +13,7 @@ import { ControlRoomView, ProductionView, StudioView } from "./studio-views";
 import { SellerHomeView } from "./seller-views";
 import { crmMode, HUBSPOT_TABS } from "@/lib/crm-mode";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
+import { ProjectBrief } from "@/components/platform/project-brief";
 const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home"];
 import {
   can,
@@ -1196,6 +1197,7 @@ function ProjectView({ id, user }: { id: string; user: Profile }) {
           </form>
         ) : null}
       </section>
+      {allowed("project.read") ? <ProjectBrief projectId={id} cardClass="platform-card" /> : null}
       {error ? (
         <p role="alert" className="platform-error">
           {error}

@@ -1,6 +1,6 @@
 # Prompt 06B nella roadmap: contratti automatici, briefing, comunicazioni
 
-Inserito il 21 dicembre 2026 su richiesta del titolare. **Questo documento è un piano: nessuna parte del 06B è stata implementata in questo passo.** La PR 35 resta in bozza. Il testo completo dell'incarico è il Prompt 06B (versione 1, 20 dicembre 2026). Qui si fissa dove ogni parte entra nella catena dei 12 prompt e cosa si riusa del codice attuale.
+Inserito il 21 dicembre 2026 su richiesta del titolare. **Aggiornamento del 21 dicembre 2026, notte: il nucleo del 06B è implementato (vedi «Stato» in fondo e `docs/AUDIT_MASTER_2026-12.md` §12).** In origine questo documento era solo un piano. La PR 35 resta in bozza. Il testo completo dell'incarico è il Prompt 06B (versione 1, 20 dicembre 2026). Qui si fissa dove ogni parte entra nella catena dei 12 prompt e cosa si riusa del codice attuale.
 
 ## Principio
 
@@ -64,3 +64,21 @@ Le bozze dei testi legali restano in `docs/` e non si pubblicano. I dati dell'en
 - Dati legali dell'entità che vende (oggi il piè di pagina dice «Un servizio di Smart Content S.r.l.»: da confermare con i dati completi).
 - Consulente legale per le bozze e per la procedura di approvazione specifica delle clausole e di firma.
 - Se e quando serve una firma elettronica avanzata o qualificata per i contratti personalizzati: costo del fornitore da decidere.
+
+## Stato (21 dicembre 2026)
+
+| Parte | Stato |
+|---|---|
+| Registro dei documenti legali con stati e versioni | **scritto e verificato in test**: `lib/legal/registry.ts`, registro in codice (si cambia con revisione approvata). Area di amministrazione con editor: NON IMPLEMENTATA |
+| Immutabilità delle versioni accettate | **verificato in test**: `tests/legal-registry.test.ts` (impronta per versione) |
+| Accettazioni distinte con versione e impronta | **verificato in test**: tabella `platform_legal_acceptances` (migrazione `0018`), registrazione da `lib/auth.ts`, acquisto da `createContract` |
+| Modalità AI nel contratto e blocco del motore | **verificato in test**: `aiMode` nella scheda e nel PDF; `startJob` rifiuta `human_only` letto dal contratto |
+| Fascicolo del progetto (versioni, blocco ottimistico, stati, chiarimenti, approvazione) | **verificato in test**: `lib/platform/briefs.ts`, `components/platform/project-brief.tsx`, route `projects/:id/brief` |
+| Gate: nessuna lavorazione AI senza fascicolo approvato; una modifica la ferma | **verificato in test** |
+| Email di progetto neutre e senza doppioni | **scritto**: `notifyProject` con chiave dell'evento e testo neutro |
+| Bozze legali | **scritte**: `docs/legale/*` (BOZZA, non pubblicate) |
+| Condizioni per categoria | **bozza**: `docs/legale/condizioni-servizio.md`; il registro le aggancia all'acquisto solo quando pubblicate |
+| Contratto personalizzato da modello, firma esterna | NON IMPLEMENTATO (serve la decisione 4 di `docs/legale/decisioni-legali.md`) |
+| Commenti per sezione del fascicolo, thread separati, allegati nei messaggi, bounce di Resend | NON IMPLEMENTATO: si usano i messaggi del progetto esistenti (pubblici o interni) |
+| Stati di Alberto «briefing da validare», «attesa termine recesso» | parziale: lo stato del fascicolo è visibile nel progetto; la sezione dedicata in Produzione resta al Prompt 08 |
+| Due tenant fittizi nei test | NON IMPLEMENTATO per scelta (ADR 003: un'azienda per installazione) |

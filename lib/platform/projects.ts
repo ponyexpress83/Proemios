@@ -72,6 +72,8 @@ async function notifyProject(
   actor: Actor,
   title: string,
   body: string,
+  /** Evento che ha generato l'avviso: la stessa chiave non manda due email. */
+  key: string,
 ) {
   const members = await getDb()
     .select({ userId: projectMembers.userId })
@@ -96,9 +98,10 @@ async function notifyProject(
       );
   for (const userId of recipients) {
     const [person] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, userId));
-    if (person) await enqueueMail(`notification:${project.id}:${userId}:${Date.now()}`, {
-      to: person.email, subject: `${title} · Proemios`,
-      html: impaginaEmail(esc(title), `<p>${esc(body)}</p><p><a href="${appOrigin()}${hrefFor(userId)}">Apri il progetto</a></p>`),
+    // Email neutra (Prompt 06B §7): nessun titolo, file o contenuto del progetto, solo il rimando all'area riservata.
+    if (person) await enqueueMail(`notification:${project.id}:${key}:${userId}`, {
+      to: person.email, subject: "Aggiornamento sul tuo progetto · Proemios",
+      html: impaginaEmail("Aggiornamento sul tuo progetto", `<p>Hai un nuovo aggiornamento sul tuo progetto. Accedi alla tua area riservata per leggerlo.</p><p><a href="${appOrigin()}${hrefFor(userId)}">Apri il progetto</a></p>`),
     });
   }
 }
@@ -288,6 +291,7 @@ export async function projectDetail(request: Request, actor: Actor, id: string) 
       actor,
       "Il progetto è avanzato",
       "È disponibile un nuovo aggiornamento del progetto.",
+      `stage:${project.stage}:${project.updatedAt.getTime()}`,
     );
   return json({ project });
 }
@@ -380,6 +384,7 @@ export async function projectMessages(request: Request, actor: Actor, id: string
       actor,
       "Nuovo messaggio",
       "C'è un nuovo messaggio nel tuo progetto.",
+      `message:${message!.id}`,
     );
   await audit(actor, "message.created", "project", id, { internal: body.internal });
   return json({ message }, 201);
@@ -510,6 +515,7 @@ export async function saveUpload(actor: Actor, access: Awaited<ReturnType<typeof
     file.status === "ready"
       ? "È disponibile un nuovo file nel progetto."
       : "Un nuovo file è in attesa del controllo di sicurezza.",
+    `file:${file.id}`,
   );
   const { storageKey: _storageKey, hash: _hash, ...visible } = file;
   return json({ file: visible }, file.status === "quarantine" ? 202 : 201);
@@ -607,6 +613,7 @@ export async function fileApproval(request: Request, actor: Actor, id: string) {
     actor,
     body.decision === "approved" ? "Consegna approvata" : "Richieste di revisione",
     "L'autore ha aggiornato la decisione sulla consegna.",
+    `approval:${id}:${body.decision}`,
   );
   return json({ ok: true });
 }

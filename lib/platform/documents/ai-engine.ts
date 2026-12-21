@@ -18,6 +18,7 @@ import { json, notFound, PlatformError, readBody } from "../http";
 import { aiBlocker, approvedAiRules, callModel, estimateMicros } from "../ai-client";
 import { automationControl } from "../automation";
 import { loadDocument, currentRevision, notifyProduction, projectContract } from "./service";
+import { briefApproved } from "../briefs";
 
 /** Servizi e massima invasività ammessa. «notesOnly»: produce osservazioni, non modifiche al testo. */
 export const SERVICES = {
@@ -136,8 +137,10 @@ export async function startJob(actorId: string | null, documentId: string, input
   const doc = await loadDocument(documentId);
   const [project] = await getDb().select().from(projects).where(eq(projects.id, doc.projectId));
   if (!project?.startedAt) throw new PlatformError(409, "NOT_STARTED", "Il progetto non ha ancora un incasso verificato che ne autorizzi l'avvio.");
-  if (!(await projectContract(project))) throw new PlatformError(409, "NO_CONTRACT", "Manca un contratto accettato per questo progetto.");
-  if (await humanOnlyProject(project.quoteId)) throw new PlatformError(409, "HUMAN_ONLY", "Il cliente ha chiesto una lavorazione solo umana, senza AI generativa: su questo progetto le lavorazioni AI non partono.");
+  const contract = await projectContract(project);
+  if (!contract) throw new PlatformError(409, "NO_CONTRACT", "Manca un contratto accettato per questo progetto.");
+  if (contract.orderSheet.aiMode?.key === "human_only" || (await humanOnlyProject(project.quoteId))) throw new PlatformError(409, "HUMAN_ONLY", "Il cliente ha chiesto una lavorazione solo umana, senza AI generativa: su questo progetto le lavorazioni AI non partono.");
+  if (!(await briefApproved(project.id))) throw new PlatformError(409, "BRIEF_NOT_APPROVED", "Il fascicolo del progetto non è ancora approvato: le lavorazioni partono dopo l'approvazione.");
   const open = await getDb().select({ id: aiJobs.id }).from(aiJobs).where(and(eq(aiJobs.documentId, documentId), inArray(aiJobs.status, ["queued", "running", "paused"])));
   if (open.length) throw new PlatformError(409, "AI_BUSY", "C'è già una lavorazione AI aperta su questo documento.");
   const rules = (await approvedAiRules())!;
