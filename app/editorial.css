@@ -3149,3 +3149,11 @@ body:has(.proemios-public),
   .proemios-public .pricing-list li{flex-direction:column;align-items:flex-start;gap:6px}
 }
 @media (prefers-reduced-motion: reduce){.proemios-public .entry-card{transition:none}}
+
+/* Pagine servizio: sezioni differenziate (per chi è, escluso, fasi, metodo, AI) */
+.proemios-public .servizio-sub { margin-top: 34px; font-size: 1.35rem; }
+.proemios-public .servizio-escluso svg { color: #a63b2c; }
+.proemios-public .servizio-extra { margin: 14px 0 12px; padding-left: 1.1em; line-height: 1.9; font-size: 0.95rem; }
+.proemios-public .detail-panel small { display: block; color: #626477; font-size: 0.8rem; line-height: 1.6; }
+.proemios-public .servizio-fasi li { font-size: 1.3rem; }
+.proemios-public .servizio-fasi li small { display: block; font: 0.9rem/1.6 var(--sans); color: #626477; margin-top: 4px; }

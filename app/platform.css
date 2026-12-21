@@ -589,6 +589,12 @@
     flex-direction: row;
     overflow-x: auto;
     padding-block: 4px;
+    /* Ombre di scorrimento: compaiono solo sul lato dove ci sono altre schede. */
+    background:
+      linear-gradient(to right, var(--pm-rosso) 40%, transparent) left / 32px 100% no-repeat local,
+      linear-gradient(to left, var(--pm-rosso) 40%, transparent) right / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(18, 21, 46, 0.28), transparent) left / 14px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(18, 21, 46, 0.28), transparent) right / 14px 100% no-repeat scroll;
   }
   .platform-sidebar nav button {
     white-space: nowrap;
@@ -748,3 +754,6 @@
 .consent-request { color: #3b4a6b; }
 .consent-revoked { color: #8a5a00; }
 .consent-stop { color: #a32020; }
+
+/* Cifre allineate anche quando un'etichetta va su due righe. */
+.platform-metrics .platform-card { display: flex; flex-direction: column; justify-content: space-between; }

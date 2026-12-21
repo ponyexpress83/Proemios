@@ -15,10 +15,20 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | Correzioni preventivatore e Kalamos (totale IVA inclusa, riquadro largo, pulsante file in italiano) | scritto · in test | commit 3d618a6 |
 | Sicurezza: `npm audit --omit=dev` a 0 (zod 4.6.7, Next 15.5.31, postcss 8.5.25) | scritto · in test | commit 5e37b3d |
 | Area team e area autore con i caratteri nuovi | in test (22/22 e 6/6 voci) | commit b031ea0, audit §8 |
-| Pagine servizio differenziate (pubblico, problema, incluso/escluso, processo, risultati, aggiuntivi, metodo, preferenze AI, CTA) | da fare | |
-| Preventivatore su telefono (prima domanda sotto la piega), esiti distinti simulazione / preventivo definitivo / acquisto diretto | da fare | audit P2.5 |
-| Magazine: indice con categorie, ricerca, paginazione; le 12 bozze restano non pubblicate | in parte: bozze nascoste, homepage mostra solo le 3 guide pubblicate | |
+| Pagine servizio differenziate (pubblico, problema, incluso/escluso, processo, risultati, aggiuntivi, metodo, preferenze AI, CTA) | scritto · in test | Prompt 01, audit §9 |
+| Area team su telefono: bordo sfumato sulle schede scorrevoli, cifre dei riquadri allineate | scritto · in test | Prompt 01, audit §9 |
+| Preventivatore su telefono (prima domanda sotto la piega), esiti distinti simulazione / preventivo definitivo / acquisto diretto | rinviato al Prompt 05 (nessuna regressione nel Prompt 01: F01–F34 PASS) | audit P2.5 |
+| Magazine: indice con categorie, ricerca, paginazione; le 12 bozze restano non pubblicate | in parte: bozze nascoste, homepage mostra solo le 3 guide pubblicate; indice rinviato al Prompt 10 | |
 | Corsivo nell'apertura delle pagine interne (Lighthouse 80–83 su `/come-funziona`, `/chi-siamo`) | da fare | audit P2.9 |
+
+## Catena dei 12 prompt operativi
+
+| Prompt | Stato |
+|---|---|
+| 01 Homepage, design, percorsi commerciali | **completato con limitazioni documentate** (audit §9); in attesa di approvazione per passare al 02 |
+| 02 Sicurezza Next/zod | anticipato in parte (commit 5e37b3d: audit di produzione a 0); restano Vitest 5 e drizzle-kit (solo sviluppo), header, CSP, upload e test negativi |
+| 03–12 | non iniziati |
+| 06B Contratti, briefing, comunicazioni | **inserito nella roadmap** (`docs/ROADMAP_06B_CONTRATTI.md`): architettura nel 03, integrazioni nel 04–06, completamento prima del 07. Nulla implementato |
 
 ## Sprint B–E (non iniziati)
 
@@ -37,3 +47,4 @@ Raccolte in un solo elenco, come chiesto. Nessuna è stata presa al posto tuo.
 7. **Servizi a pagamento** proposti ma non attivati: Cloudflare Zero Trust, Sentry, Bitwarden per il team. Servono la tua scelta e il budget.
 8. **Strumenti MCP, campagne, abbonamenti**: restano spenti (`MCP_ENABLED`, nessun invio a contatti reali) finché non decidi.
 9. **Vitest 5** (avvisi solo negli strumenti di sviluppo): aggiornamento di versione principale da fare in un passo a sé; non tocca il sito pubblicato.
+10. **Contratti (Prompt 06B)**: dati legali completi dell'entità venditrice, consulente legale per le bozze e per l'approvazione specifica delle clausole, scelta e costo di un'eventuale firma elettronica avanzata per i contratti personalizzati. Dettagli in `docs/ROADMAP_06B_CONTRATTI.md`.

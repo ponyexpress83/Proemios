@@ -147,3 +147,56 @@ Caratteri: titoli in Source Serif 4, interfaccia e pulsanti in Manrope, logotipo
 - Telefono, area team: «Esci» stava più in basso di «Sicurezza e sessioni» e «Assistenza» (pulsante centrato, link allineati in alto). Ora le tre voci sono allineate (`app/platform.css`).
 
 **Da fare:** sul telefono le schede dell'area team scorrono in orizzontale senza un segno che ce ne sono altre («Studio» resta tagliata sul bordo); la scheda «Accettate senza acconto» va a capo e sposta il numero. Non provati: ruoli diversi dal titolare in questo giro (i permessi per ruolo sono coperti dai test di integrazione).
+
+## 9. Prompt 01 completato: pagine servizio, area team, collaudo (21 dicembre 2026)
+
+**Stato iniziale verificato:** HEAD 1493c8d, PR 35 in bozza, senza conflitti, CI verde. La homepage più corta (§7) e le correzioni dell'area team (§8) erano già fatte: non sono state rifatte.
+
+**Pagine servizio differenziate** (`lib/editorial-content.ts`, `ServicePage` in `components/editorial/internal-pages.tsx`). Ognuna delle sette pagine (bozze, editing, ghostwriting, impaginazione, copertina, pubblicazione, promozione) ha ora sezioni sue:
+- per chi è;
+- il problema che risolve;
+- cosa comprende e cosa non comprende;
+- quattro fasi;
+- cosa puoi aspettarti, senza promesse di vendita;
+- servizi aggiuntivi: solo nomi già presenti nel catalogo `service-catalog` o nel preventivatore, nessun prezzo, «su preventivo» dove manca la tariffa;
+- il metodo;
+- la preferenza sull'AI, con le stesse tre scelte del preventivatore. «Solo lavorazione umana» blocca le lavorazioni AI (`humanOnlyProject`).
+
+Le pagine non promettono nulla sui rilevatori di AI e non parlano di umanizzazione. La promozione separa il budget pubblicitario (Amazon Ads, social) dal compenso di gestione. Il pulsante preseleziona il servizio (`/preventivo?servizio=…`; la promozione va a `/contatti?motivo=promozione`). Due test nuovi controllano campi, servizi aggiuntivi e parole vietate.
+
+**Area team sul telefono** (`app/platform.css`):
+- le schede scorrevoli mostrano un'ombra solo sul lato dove ce ne sono altre (CSS, senza script);
+- le cifre dei riquadri restano allineate anche quando un'etichetta va su due righe.
+
+Un primo tentativo con un bordo sfumato copriva la scheda attiva: sostituito.
+
+**Verifiche** (locale, `next start`, database locale):
+
+| Prova | Esito |
+|---|---|
+| 36 pagine pubbliche × 360, 390, 768, 1024, 1440, 1920 | nessuno sbordo orizzontale, nessun errore JavaScript, nessuna risposta 4xx/5xx; 59 link interni tutti raggiungibili |
+| Collaudo del sito F01–F36 | 34 PASS · 0 FAIL · 2 NOT TESTED (F35 pagamento e F36 HubSpot: servono le chiavi di test) |
+| axe | nessuna violazione sulle sette pagine servizio e su `/` a 360 e 1920 |
+| Lighthouse telefono | `/servizi/editing` 97/100 (LCP 1,2 s), `/servizi/promozione` 87/100 (LCP 3,9 s: corsivo dell'apertura, P2.9) |
+| Area team, 22 voci a 1440 e 390 | ok dopo le modifiche |
+| vitest | 336/336 |
+| tsc | pulito |
+| eslint su app, components, lib, tests, scripts | 1 avviso preesistente |
+| Altezze homepage | 1920: 7.978 px; 360: 10.909 px |
+
+Un solo messaggio nella console, solo in locale: su `/aiuto` a 768 px il server rimanda a `localhost` mentre la prova gira su `127.0.0.1`. È la configurazione locale, non il sito.
+
+Schermate: `docs/audit-master/servizio-editing-desktop.jpg`, `servizio-promozione-telefono.jpg`, `team-schede-telefono.png`.
+
+**SEO:** nessun URL cambiato. I contenuti tolti dalla homepage nel §7 (domande frequenti, area autore) vivono in `/come-funziona` con i loro dati strutturati FAQ. Le pagine servizio mantengono canonical, dati strutturati del servizio (senza prezzo) e breadcrumb.
+
+**Fuori scope, con motivo:**
+- preventivatore sul telefono (prima domanda sotto la piega) ed esiti distinti simulazione / preventivo definitivo / acquisto: sono del Prompt 05;
+- indice del Magazine: Prompt 10;
+- corsivo nelle aperture interne (P2.9): problema di prestazioni preesistente.
+
+Nessuna regressione nel preventivatore: F01–F07 e la griglia del singolo servizio sono passati.
+
+**Vulnerabilità:** `npm audit --omit=dev` dà 0 avvisi. L'audit completo dà 7 avvisi, solo negli strumenti di sviluppo (Vitest 5, drizzle-kit). Restano nel Prompt 02; nessun P0 runtime.
+
+Scritto nel codice e verificato in locale; **non ancora visto sull'anteprima Vercel**, produzione invariata.

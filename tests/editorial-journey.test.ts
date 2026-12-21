@@ -8,7 +8,9 @@ import {
 import { quotePrefill, quoteStep, applyAnalysisWords, hasManuscript } from "@/lib/quote-brief";
 import { quoteWizardUrl } from "@/lib/quote-assistant";
 import { computeQuote } from "@/lib/pricing";
-import { paths } from "@/lib/editorial-content";
+import { paths, services } from "@/lib/editorial-content";
+import { defaultServiceCatalog } from "@/lib/service-catalog";
+import { SERVIZI } from "@/components/preventivo/opzioni";
 import { AUTHOR_SECTIONS, authorSection } from "@/components/author/navigation";
 
 describe("narrazione editoriale", () => {
@@ -112,5 +114,24 @@ describe("brief e passaggio facoltativo", () => {
     ]);
     expect(authorSection("payments")).toBe("payments");
     expect(authorSection("admin")).toBe("overview");
+  });
+});
+
+describe("pagine servizio differenziate", () => {
+  it("ogni servizio ha pubblico, problema, escluso, fasi, esiti, metodo e AI", () => {
+    expect(services).toHaveLength(7);
+    for (const s of services) {
+      for (const k of ["audience", "problem", "outcome", "method", "ai"] as const) expect(s[k].length, s.slug + "." + k).toBeGreaterThan(40);
+      expect(s.excludes.length).toBeGreaterThan(0);
+      expect(s.process.length).toBe(4);
+    }
+  });
+  it("i servizi aggiuntivi esistono nel catalogo o nel preventivatore, senza prezzi né promesse vietate", () => {
+    const noti = new Set([...defaultServiceCatalog.items.map((i) => i.name), ...SERVIZI.map((x) => x.label)]);
+    for (const s of services) {
+      for (const a of s.addons) expect(noti.has(a), s.slug + ": " + a).toBe(true);
+      const testo = JSON.stringify(s);
+      expect(testo).not.toMatch(/€|umanizz|detector|100% umano|garantiamo/i);
+    }
   });
 });

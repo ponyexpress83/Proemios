@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "@/components/editorial/link";
-import { ArrowRight, BookOpen, Check, Layers } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Layers, Minus } from "lucide-react";
 import {
   Shell,
   Eyebrow,
@@ -135,17 +135,11 @@ function ServicePage({ slug }: { slug: string }) {
       <section className="section">
         <div className="detail-grid container">
           <div>
-            <Eyebrow>IL PERIMETRO DEL LAVORO</Eyebrow>
-            <h2>Cosa comprende.</h2>
-            <ul className="included">
-              {s.includes.map((x) => (
-                <li key={x}>
-                  <Check />
-                  <span>{x}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="note">{s.note}</div>
+            <Eyebrow>PER CHI È</Eyebrow>
+            <h2>A chi serve.</h2>
+            <p>{s.audience}</p>
+            <h3 className="servizio-sub">Il problema che risolve</h3>
+            <p>{s.problem}</p>
           </div>
           <div className="detail-sidebar">
             <div className="detail-panel">
@@ -159,6 +153,75 @@ function ServicePage({ slug }: { slug: string }) {
             <Link href={href} className="button">
               Richiedi una proposta <ArrowRight size={18} />
             </Link>
+          </div>
+        </div>
+      </section>
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="detail-grid container">
+          <div>
+            <Eyebrow>IL PERIMETRO DEL LAVORO</Eyebrow>
+            <h2>Cosa comprende.</h2>
+            <ul className="included">
+              {s.includes.map((x) => (
+                <li key={x}>
+                  <Check />
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
+            <h3 className="servizio-sub">Cosa non comprende</h3>
+            <ul className="included servizio-escluso">
+              {s.excludes.map((x) => (
+                <li key={x}>
+                  <Minus aria-hidden />
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="note">{s.note}</div>
+          </div>
+          <div className="detail-sidebar">
+            <div className="detail-panel">
+              <h3>Cosa puoi aspettarti</h3>
+              <p>{s.outcome}</p>
+            </div>
+            <div className="detail-panel">
+              <h3>Servizi aggiuntivi</h3>
+              <ul className="servizio-extra">
+                {s.addons.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+              <small>Si scelgono nel preventivo. Le voci senza tariffa approvata restano su preventivo.</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="detail-grid container">
+          <div>
+            <Eyebrow>COME PROCEDE</Eyebrow>
+            <h2>Le fasi del lavoro.</h2>
+            <ol className="path-detail-steps servizio-fasi">
+              {s.process.map(([t, d]) => (
+                <li key={t}>
+                  <span>
+                    {t}
+                    <small>{d}</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="detail-sidebar">
+            <div className="detail-panel">
+              <h3>Il metodo</h3>
+              <p>{s.method}</p>
+            </div>
+            <div className="detail-panel">
+              <h3>Intelligenza artificiale: decidi tu</h3>
+              <p>{s.ai}</p>
+            </div>
           </div>
         </div>
       </section>
