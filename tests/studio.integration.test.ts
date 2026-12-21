@@ -261,6 +261,8 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     const stale = await call("editor", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { obiettivo: "Altro" } });
     expect(stale.status).toBe(409); expect((await stale.json()).code).toBe("BRIEF_CONFLICT");
     await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 1, action: "submit", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX" } }));
+    // Un fascicolo inviato compare nel cruscotto di Alberto come «da validare».
+    expect((await data(await call("coord", "studio/production"))).sections.briefToValidate).toContain(projectId);
     // L'autore e l'editor non approvano; il responsabile di produzione sì.
     expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "approve" })).status).toBe(404);
     expect((await call("editor", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "approve" })).status).toBe(404);
@@ -273,6 +275,7 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     const again = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
     expect((await again.json()).code).toBe("BRIEF_NOT_APPROVED");
     await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 6, action: "approve" }));
+    expect((await data(await call("coord", "studio/production"))).sections.briefToValidate).not.toContain(projectId);
     const view = await data(await call("writer", `projects/${projectId}/brief`));
     expect(view.brief.history.map((h: { version: number }) => h.version)).toEqual([7, 6, 5, 4, 3, 2, 1]);
   });
@@ -584,6 +587,14 @@ describe("control room: real indicators, AI costs and margins, production dashbo
     expect(row.documents[0].id).toBe(documentId);
     expect(coord.sections.clientRevisions).toContain(projectId);
     expect(coord.problems.some((p: { kind: string }) => p.kind === "revision")).toBe(true);
+    // Consumatore senza avvio anticipato: il progetto aspetta il termine di recesso.
+    const [c] = await db.select().from(platform.contracts).where(eq(platform.contracts.quoteId, quoteId));
+    await db.update(platform.contracts).set({ consumer: true, acceptances: { ...c!.acceptances, earlyStart: false }, withdrawalDeadline: new Date(Date.now() + 86400_000), withdrawalRequestedAt: null }).where(eq(platform.contracts.id, c!.id));
+    expect((await data(await call("coord", "studio/production"))).sections.withdrawalWait).toContain(projectId);
+    // Con l'avvio anticipato richiesto espressamente il progetto non aspetta.
+    await db.update(platform.contracts).set({ acceptances: { ...c!.acceptances, earlyStart: true } }).where(eq(platform.contracts.id, c!.id));
+    expect((await data(await call("coord", "studio/production"))).sections.withdrawalWait).not.toContain(projectId);
+    await db.update(platform.contracts).set({ consumer: c!.consumer, acceptances: c!.acceptances, withdrawalDeadline: c!.withdrawalDeadline, withdrawalRequestedAt: c!.withdrawalRequestedAt }).where(eq(platform.contracts.id, c!.id));
     expect((await call("writer", "studio/production")).status).toBe(404);
     expect((await call("seller", "studio/production")).status).toBe(404);
     const queue = await data(await call("owner", "studio/queue"));

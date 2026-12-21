@@ -320,3 +320,32 @@ Rollback: revert del commit «Prompt 06B». La migrazione `0018` aggiunge solo d
 Dettaglio, gate e blocchi in `docs/AI_ENGINE_07.md`.
 
 Prove: vitest 352/352 PASS (5 nuovi), tsc PASS. Benchmark reale e verifica delle condizioni del fornitore: **BLOCKED** (nessuna chiave, nessun budget autorizzato, nessuna verifica documentale fatta). Nessun costo API sostenuto. Rollback: revert del commit «Prompt 07».
+
+## 14. Prompt 08: Studio e cruscotto di Alberto (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.** Studio, cruscotto di produzione, coda AI, revisioni, controllo qualità e consegna esistevano già e sono coperti dai test di integrazione (`tests/studio.integration.test.ts`, 28 test). Ho aggiunto i due stati che chiedeva il 06B §8.
+
+| Richiesta | Stato | Dove |
+|---|---|---|
+| Stati operativi autorevoli | scritto · verificato | `OPS_STATUSES` e `TRANSITIONS` in `lib/platform/crm-handoff.ts`: materiali mancanti → da assegnare → assegnato → in lavorazione → controllo qualità → revisione del cliente → concluso. Ogni passaggio è controllato dal server (materiali presenti, incasso, responsabile QA diverso da chi ha lavorato) |
+| Stati delle lavorazioni AI | scritto · verificato | `ai_jobs.status` (in coda, in corso, da rivedere, in pausa, bloccata, fallita) |
+| **Fascicolo da validare** (nuovo) | scritto · verificato | sezione `briefToValidate`: ultima versione del fascicolo inviata o modificata dopo l'approvazione |
+| **Attesa del termine di recesso** (nuovo) | scritto · verificato | sezione `withdrawalWait`: consumatore, nessun avvio anticipato richiesto, termine non scaduto, nessun recesso chiesto |
+| Cruscotto: nuovi ordini, coda AI, errori, revisioni, assegnazioni, scadenze, carico | scritto · verificato | `productionDashboard` in `lib/platform/documents/production.ts`, vista Produzione |
+| Permessi per persona | scritto · verificato | chi ha solo progetti assegnati vede solo quelli; autore e venditore ricevono 404 |
+| Revisione delle proposte, revisioni DOCX | scritto · verificato | inserimenti e cancellazioni scritti come revisioni native (`w:ins`, `w:del`) sull'originale. **Verificato fuori dai test:** pandoc e LibreOffice 7 aprono il file esportato e mostrano 4 inserimenti e 4 cancellazioni come revisioni da accettare o rifiutare. **Microsoft Word non è stato provato** |
+| Registro delle decisioni | scritto · verificato | ogni accetta, modifica o rifiuta crea una revisione nuova con blocco ottimistico, nel registro `audit` |
+| Gate finale lato server | scritto · verificato | l'AI non approva niente: le proposte diventano testo solo per decisione di una persona. La versione finale va consegnata solo dopo il controllo qualità e, se la regola lo chiede, dopo il saldo |
+| Consegna sicura nell'area autore | scritto · verificato | versione immutabile con DOCX e PDF. Il cliente vede solo il testo approvato |
+| Percorso dall'ordine alla consegna | verificato in integrazione | in sequenza: contratto, incasso simulato, fascicolo, lavorazione AI con trasporto simulato, revisione, controllo qualità, consegna |
+
+Prove:
+- `studio.integration` 28/28 PASS;
+- tsc e eslint PASS sui file toccati; build PASS;
+- vista Produzione in locale a 1440: 0 errori di rete o console (schermata `docs/audit-master/produzione-team-desktop.png`).
+
+Lavorazione AI reale e Word reale: **BLOCKED** (manca la chiave del fornitore; Word non è disponibile qui).
+
+Decisione per Valerio: durante il termine di recesso, senza avvio anticipato richiesto, oggi il progetto è **segnalato** ad Alberto ma **non bloccato**. Bloccare le lavorazioni in quel periodo è una scelta legale e commerciale, da prendere con il legale.
+
+Rollback: revert del commit «Prompt 08».
