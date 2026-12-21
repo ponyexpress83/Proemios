@@ -48,7 +48,7 @@ import {
   type HubSpotFetch,
 } from "./hubspot";
 
-export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "project.handoff_ready", "consent.changed", "lead.feedback"] as const;
+export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "project.handoff_ready", "consent.changed", "lead.feedback", "lead.assigned", "deal.stage_changed"] as const;
 const STATE_KEY = "hubspot-sync";
 const MAX_ATTEMPTS = 5;
 
@@ -160,6 +160,8 @@ async function handleEvent(ctx: Ctx, event: Event) {
   if (event.type === "payment.confirmed") return paymentConfirmed(ctx, String(p.quoteId), String(p.kind), Number(p.sequence ?? 1), Number(p.amountCents ?? 0));
   if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null, (p.opsStatus as string | null) ?? null);
   if (event.type === "consent.changed") return consentChanged(ctx, String(p.leadId));
+  if (event.type === "lead.assigned") return ownerChanged(ctx, (p.dealId as string | null) ?? null, (p.leadId as string | null) ?? null, String(p.ownerId ?? ""));
+  if (event.type === "deal.stage_changed") return stageChanged(ctx, String(p.dealId), String(p.to ?? ""), p.lost === true, p.reopened === true);
   if (event.type === "lead.feedback") return leadFeedback(ctx, String(p.leadId), String(p.reason ?? ""));
 }
 
@@ -269,6 +271,30 @@ async function ensureDeal(ctx: Ctx, lead: typeof leads.$inferSelect, crmDealId: 
   const owner = await salesOwner(ctx, crmDealId);
   const id = await createDeal(ctx.client, { ...props, dealname: `Proemios · ${deal?.title ?? lead.nome}`.slice(0, 250), pipeline: cfg.pipeline, dealstage: cfg.leadStage, ...(owner ? { hubspot_owner_id: owner } : {}) }, contactId);
   return { id, created: true };
+}
+
+/** Trattativa HubSpot già collegata (nessuna creazione: se manca, la crea l'evento della richiesta con il responsabile corrente). */
+async function linkedDeal(ctx: Ctx, crmDealId: string | null, leadId: string | null) {
+  for (const key of [crmDealId, leadId]) if (key) { const found = await findDealBy(ctx.client, "proemios_deal_id", key, ctx.available.deals); if (found) return found.id; }
+  return null;
+}
+/** Nuovo responsabile in Proemios → responsabile in HubSpot, solo con un collegamento verificato: senza, non si sovrascrive niente. */
+async function ownerChanged(ctx: Ctx, crmDealId: string | null, leadId: string | null, userId: string) {
+  const owner = await mappedOwnerId(userId);
+  if (!owner) return;
+  const dealId = await linkedDeal(ctx, crmDealId, leadId);
+  if (dealId) await updateDeal(ctx.client, dealId, { hubspot_owner_id: owner }, null);
+}
+/** Fase di Proemios sulla trattativa HubSpot. «Vinta» resta solo dall'incasso verificato; la perdita chiude la trattativa. */
+async function stageChanged(ctx: Ctx, crmDealId: string, stage: string, lost: boolean, reopened: boolean) {
+  const dealId = await linkedDeal(ctx, crmDealId, null);
+  if (!dealId) return;
+  const cfg = hubSpotConfig();
+  const [deal] = await getDb().select({ lostReasonKey: crmDeals.lostReasonKey }).from(crmDeals).where(eq(crmDeals.id, crmDealId));
+  await updateDeal(ctx.client, dealId, {
+    ...onlyAvailable({ proemios_stato: lost ? `persa${deal?.lostReasonKey ? ` · ${deal.lostReasonKey}` : ""}` : `fase: ${stage}` }, ctx.available.deals),
+    ...(lost ? { dealstage: cfg.lostStage, closedate: ctx.now.toISOString() } : reopened ? { dealstage: cfg.leadStage } : {}),
+  }, null);
 }
 
 async function leadCreated(ctx: Ctx, leadId: string, crmDealId: string | null, source: string | null) {

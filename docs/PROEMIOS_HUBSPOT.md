@@ -21,10 +21,12 @@ La sincronizzazione legge il registro degli eventi stabili (`crm_events`) nel la
 | Acconto verificato da Stripe | Trattativa **vinta**. Righe d'ordine dal pacchetto (una volta sola). **Attività per la produzione** «Acconto incassato: avvia la produzione», assegnata a `HUBSPOT_OPS_OWNER_EMAIL` (Alberto) |
 | Saldo o rata verificati | Incasso registrato sulla trattativa (`proemios_incassi`) |
 | Passaggio alla produzione | Progetto e stato della produzione sulla trattativa |
+| Assegnazione o riassegnazione (instradamento, presa dalla coda, cambio di responsabile) | `hubspot_owner_id` della trattativa già collegata, **solo** se la persona ha un collegamento verificato (Team → HubSpot); senza, HubSpot non viene toccato |
+| Cambio di fase in Proemios | `proemios_stato` con la fase; una trattativa persa passa a `HUBSPOT_DEAL_STAGE_LOST` (predefinita `closedlost`) con la data di chiusura, una riaperta torna alla prima fase. «Vinta» arriva solo dall'acconto verificato |
 
 **Dal preventivatore** arrivano anche, sulla trattativa: `proemios_servizi_aggiuntivi` (con importo o «su preventivo»), `proemios_genere`, `proemios_lavorazione` (con o senza AI), `proemios_percorso` (senza videocall o con colloquio). L'importo e `proemios_preventivo_totale` comprendono i servizi aggiuntivi a prezzo fisso. La prossima azione segue il percorso («Fissare il colloquio di approfondimento» oppure «Verificare la fattibilità e inviare la proposta da confermare, senza videocall»).
 
-**Responsabile della trattativa:** è il commerciale che la segue in Proemios, riconosciuto dalla stessa email in HubSpot. Se non c'è, è `HUBSPOT_SALES_OWNER_EMAIL`.
+**Responsabile della trattativa:** è il commerciale che la segue in Proemios, tramite il collegamento verificato con l'API Owners (non la sola email). Se non c'è, è `HUBSPOT_SALES_OWNER_EMAIL`.
 
 **Scadenze delle attività:** cadono dentro l'orario di lavoro, lun-ven 10-17 ora di Roma (`HUBSPOT_WORK_HOURS`).
 

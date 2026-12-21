@@ -236,6 +236,20 @@ describe("HubSpot: from platform events to the sales CRM", () => {
       await emit("lead.created", `${leadId}-m`, { leadId, dealId, source: "preventivatore" }, t0);
       await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
       expect([...hs.s.deals.values()][0]!.properties.hubspot_owner_id).toBe("4242");
+      // Riassegnazione: solo con un collegamento verificato; senza, HubSpot non viene toccato.
+      const hsDeal = [...hs.s.deals.values()][0]!;
+      hsDeal.properties.hubspot_owner_id = "1111";
+      await emit("lead.assigned", `${leadId}:ignoto`, { leadId, dealId, ownerId: "utente-senza-collegamento", reason: "manual" }, new Date(t0.getTime() + 1000));
+      await emit("lead.assigned", `${leadId}:seller`, { leadId, dealId, ownerId: sellerId, reason: "manual" }, new Date(t0.getTime() + 2000));
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect(hsDeal.properties.hubspot_owner_id).toBe("4242");
+      // Cambio di fase: lo stato si aggiorna, la perdita chiude la trattativa, «vinta» non arriva mai da qui.
+      await emit("deal.stage_changed", `${dealId}:quote`, { dealId, from: "new", to: "quote_sent", lost: false, reopened: false }, new Date(t0.getTime() + 3000));
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect(hsDeal.properties).toMatchObject({ proemios_stato: "fase: quote_sent", dealstage: "appointmentscheduled" });
+      await emit("deal.stage_changed", `${dealId}:lost`, { dealId, from: "quote_sent", to: "lost", lost: true, reopened: false }, new Date(t0.getTime() + 4000));
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect(hsDeal.properties.dealstage).toBe("closedlost");
       // Scollegato: torna il responsabile commerciale configurato.
       await hubspotOwnerMapping(new Request("http://x", { method: "DELETE" }), actor, sellerId);
       const [off] = await db.select().from(crm.crmHubspotOwners).where(eq(crm.crmHubspotOwners.userId, sellerId));

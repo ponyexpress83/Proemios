@@ -29,6 +29,7 @@ export function hubSpotConfig() {
     leadStage: process.env.HUBSPOT_DEAL_STAGE_LEAD?.trim() || "appointmentscheduled",
     acceptedStage: process.env.HUBSPOT_DEAL_STAGE_ACCEPTED?.trim() || "contractsent",
     wonStage: process.env.HUBSPOT_DEAL_STAGE_WON?.trim() || "closedwon",
+    lostStage: process.env.HUBSPOT_DEAL_STAGE_LOST?.trim() || "closedlost",
     salesOwnerEmail: process.env.HUBSPOT_SALES_OWNER_EMAIL?.trim() || null,
     opsOwnerEmail: process.env.HUBSPOT_OPS_OWNER_EMAIL?.trim() || null,
   };
