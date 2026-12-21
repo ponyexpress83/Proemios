@@ -353,7 +353,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
       <div>
         {progress}
         <div className="mb-10">
-          <p className="apparato text-ottone">{risultato.commercialState === "offer" && accountsReady ? "Proposta acquistabile" : "Stima indicativa"}</p>
+          <p className="apparato text-ottone">{risultato.commercialState === "offer" && accountsReady ? "Acquisto diretto · proposta acquistabile" : "Stima indicativa · il preventivo definitivo arriva dopo la verifica"}</p>
           <h2 className="font-display text-inchiostro mt-3 text-3xl font-medium">
             {new Set(risultato.esito.packages.map((p) => p.tier)).size === 1 ? "La proposta per il tuo servizio" : "Tre modi di fare questo libro"}
           </h2>
@@ -438,15 +438,6 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
   return (
     <div className="quote-wizard grid gap-10 lg:grid-cols-[1.7fr_1fr]">
       <div>
-        {current === "tipo" && (
-          <VoiceBrief
-            initialText={s.note}
-            onApply={(input, text) => {
-              setS((prev) => ({ ...prev, tipo: input.projectType ?? prev.tipo, statoTesto: input.textState ?? prev.statoTesto, parole: input.wordCount ?? prev.parole, servizi: [...new Set([...prev.servizi, ...(input.requestedServices || [])])], note: text }));
-              setAnswered((prev) => { const next = new Set(prev); if (input.projectType) next.add("tipo"); if (input.textState) next.add("testo"); if (input.wordCount) next.add("dimensione"); if (input.requestedServices?.length) next.add("servizi"); return next; });
-            }}
-          />
-        )}
         {progress}
         <div className="min-h-[22rem]">
           <h2 ref={question} tabIndex={-1} className="wizard-question">{TITLES[current]}</h2>
@@ -564,6 +555,15 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           <Bottone variante="secondario" misura="grande" onClick={back} disabled={(stepIndex === 0 && !editing) || invio || analysisBusy}>← {UI.indietro}</Bottone>
           <Bottone variante="primario" misura="grande" onClick={() => answer(current)} disabled={!valid(current) || analysisBusy}>{editing && firstMissing === null ? "Salva la modifica →" : `${UI.avanti} →`}</Bottone>
         </div>
+        {current === "tipo" && (
+          <div className="mt-10"><VoiceBrief
+            initialText={s.note}
+            onApply={(input, text) => {
+              setS((prev) => ({ ...prev, tipo: input.projectType ?? prev.tipo, statoTesto: input.textState ?? prev.statoTesto, parole: input.wordCount ?? prev.parole, servizi: [...new Set([...prev.servizi, ...(input.requestedServices || [])])], note: text }));
+              setAnswered((prev) => { const next = new Set(prev); if (input.projectType) next.add("tipo"); if (input.textState) next.add("testo"); if (input.wordCount) next.add("dimensione"); if (input.requestedServices?.length) next.add("servizi"); return next; });
+            }}
+          /></div>
+        )}
       </div>
       <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} singolo={s.soloServizio} />
     </div>
@@ -574,7 +574,7 @@ function Riepilogo({ anteprima, demoMode, statoTesto, dettagli, singolo = false 
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
       <div className="rounded-scheda border-filetto bg-carta-alta border p-6">
-        <p className="apparato text-ottone">La tua stima anonima</p>
+        <p className="apparato text-ottone">Simulazione · stima anonima</p>
         <p className="glossa text-stampa">Indicativa, senza upload né dati personali. Il prezzo definitivo si conferma con il team.</p>
         {statoTesto === "solo-materiali" && <p className="glossa text-stampa mt-3">Parti da materiali o da un’idea: non ti chiediamo un manoscritto.</p>}
         {anteprima ? (

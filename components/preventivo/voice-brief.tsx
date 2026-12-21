@@ -33,8 +33,8 @@ export function VoiceBrief({
     <section className="voice-brief" aria-labelledby="voice-brief-title">
       <div className="voice-brief-heading">
         <div>
-          <h2 id="voice-brief-title">Raccontaci il tuo libro.</h2>
-          <p>{voice.supported ? "Per iscritto o, se preferisci, a voce: partiamo da quello che sai già." : "Scrivilo in poche righe: partiamo da quello che sai già."}</p>
+          <h2 id="voice-brief-title">Preferisci raccontarlo?</h2>
+          <p>{voice.supported ? "In poche righe o a voce: compiliamo noi le risposte con quello che ci dici." : "In poche righe: compiliamo noi le risposte con quello che ci dici."}</p>
         </div>
         {voice.supported && (
         <button

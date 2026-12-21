@@ -200,3 +200,32 @@ Nessuna regressione nel preventivatore: F01–F07 e la griglia del singolo servi
 **Vulnerabilità:** `npm audit --omit=dev` dà 0 avvisi. L'audit completo dà 7 avvisi, solo negli strumenti di sviluppo (Vitest 5, drizzle-kit). Restano nel Prompt 02; nessun P0 runtime.
 
 Scritto nel codice e verificato in locale; **non ancora visto sull'anteprima Vercel**, produzione invariata.
+
+## 10. Prompt 05: preventivatore, lead e HubSpot (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.**
+
+Prima: unità (parole, battute, cartelle da 1.800, pagine), servizi aggiuntivi dal catalogo, IVA dalla regola fiscale, acconto e saldo, percorso con o senza colloquio, lavorazione con o senza AI e «solo lavorazione umana», mappatura HubSpot (`docs/PROEMIOS_HUBSPOT.md`), outbox Resend e matrice delle integrazioni (`docs/RELEASE_STATUS.md`) erano già nel codice. Non li ho rifatti.
+
+Modifiche:
+- **Caso di riferimento bloccato da un test** (`tests/quote-summary.test.ts`): 80.000 parole, solo editing, prioritaria. Risultato: imponibile 1.877,00 €, IVA 412,94 €, totale 2.289,94 €, acconto 916,22 €, saldo 1.373,72 €. Il test usa le stesse funzioni della pagina (`computeQuote`, `withVat`, policy IVA predefinita). Prezzi e `DEPOSIT_RATE` non sono cambiati.
+- **La prima domanda si vede subito.** Su telefono (390 px) e su desktop (1440 px) «Che tipo di libro vuoi realizzare?» sta sopra la piega. Il riquadro della dettatura ora viene dopo la domanda, come alternativa («Preferisci raccontarlo?»). Schermata: `docs/audit-master/preventivo-prima-domanda-telefono.png`.
+- **I tre esiti hanno un nome.** Sono «Simulazione · stima anonima» (riquadro laterale prima dei contatti), «Stima indicativa · il preventivo definitivo arriva dopo la verifica» e «Acquisto diretto · proposta acquistabile». La scheda del percorso resta com'è: senza videocall, colloquio, conferma dall'area.
+
+Prove:
+
+| Prova | Esito |
+|---|---|
+| vitest | 343/343 PASS |
+| tsc | PASS |
+| eslint sui file toccati | PASS |
+| Collaudo F01–F36 | 34 PASS, 0 FAIL, F35 e F36 NOT TESTED |
+| axe su /preventivo a 390 e 1440 px | 0 violazioni |
+
+| Integrazione | Stato |
+|---|---|
+| HubSpot reale | **BLOCKED**: nessun token del portale in questo ambiente; solo test con HubSpot simulato |
+| Resend reale | **BLOCKED**: dominio e chiave da configurare (decisione aperta) |
+| Tracciamento | eventi senza dati personali, già verificati nei test esistenti; nessun nuovo evento |
+
+Rollback: revert del commit «Prompt 05». Scritto nel codice e verificato in locale; non ancora visto sull'anteprima; produzione invariata.
