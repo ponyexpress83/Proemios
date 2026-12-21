@@ -1,5 +1,7 @@
 # Lancio limitato «richieste e preventivi»: GO/NO-GO
 
+> **Aggiornamento del 21 dicembre 2026, sera (`docs/lancio/COLLAUDO_FINALE_2026-12-21.md`). Verdetto: NO-GO.** Il sito regge e il codice resta GO CON LIMITI, ma HubSpot dal primo giorno non è pronto: il piano gratuito ammette 10 proprietà e il codice ne crea 40, con perdite e riassegnazioni non trasmesse e possibili doppioni. Restano aperti anche l'informativa senza HubSpot, il webhook di Resend, le variabili di produzione e le prove che richiedono l'accesso del titolare (diagnostica, Edgar sull'anteprima, Neon). Dove il testo sotto dice altro, vale questo aggiornamento.
+
 Aggiornato il 21 dicembre 2026, pomeriggio (consolidamento pre-lancio). Ramo `claude/proemios-complete-v1-w78xtx`, PR 35 in bozza. Nessun merge, nessun deploy, nessuna scrittura su dati reali.
 
 **Verdetto: GO CON LIMITI sul codice; messa in linea NO-GO finché non passano tre verifiche esterne.**

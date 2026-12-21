@@ -1,5 +1,7 @@
 # Report unico · 21 dicembre 2026
 
+> **Aggiornamento della sera (`docs/lancio/COLLAUDO_FINALE_2026-12-21.md`). Verdetto: NO-GO al lancio con HubSpot dal primo giorno.** Anteprima raggiunta dal browser del titolare: CTA, caso di riferimento, crediti e Studio PASS. Email al cliente in Posta in arrivo, SPF e DKIM pass, DMARC assente. HubSpot letto sul portale 149747518: limite di proprietà e fasi da correggere. Le sezioni 10, 11, 13, 15 e 20 qui sotto descrivono la situazione del pomeriggio.
+
 Ramo `claude/proemios-complete-v1-w78xtx` (PR 35, in bozza). Nessun merge, nessun deploy, nessuna scrittura su dati reali, nessuna email a clienti, nessun accesso al portale HubSpot di Acathesis.
 
 Legenda: **scritto** = nel codice · **verificato** = in test o in collaudo locale · **attivo** = in produzione. Oggi nulla di nuovo è attivo in produzione.

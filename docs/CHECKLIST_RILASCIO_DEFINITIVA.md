@@ -30,13 +30,13 @@ Legenda: ✅ fatto e verificato · 🟡 scritto, da verificare con il servizio v
 | Verifica | Chi | Stato |
 |---|---|---|
 | Accesso all'anteprima protetta con un token Vercel nelle impostazioni dell'ambiente, senza togliere la protezione | Valerio / Cowork | ⬜ |
-| HubSpot in sola lettura: autenticazione, portale 149747518, permessi della chiave, pipeline, proprietà di contatti e trattative, responsabili, Edgar collegato | Cowork | ⬜ |
+| HubSpot in sola lettura: portale, pipeline, proprietà, utenti e automazioni letti; restano autenticazione e permessi della chiave e collegamento di Edgar | Valerio (accesso alla diagnostica) | 🟡 **limite di 10 proprietà da risolvere** |
 | HubSpot, scrittura controllata: un contatto e una trattativa sintetici, dopo aver controllato i workflow attivi; doppioni, errori, ripresa delle sincronizzazioni fallite; poi archiviazione | Cowork, con il sì di Valerio | ⬜ |
-| Edgar da capo a fondo sull'anteprima, con verifica in due passaggi | Cowork | ⬜ |
-| Consegna delle email: arrivo tecnico (Resend) distinto dalla casella (posta in arrivo o spam), webhook di rimbalzo firmato | Cowork | ⬜ |
-| Lighthouse su homepage, preventivatore, contatti (telefono e desktop) | Cowork | ⬜ |
-| Ripristino Neon sul progetto di collaudo, isolato | Cowork | ⬜ |
-| Ufficio stampa, percorsi nuovi, CTA, crediti, notifiche e loro errori, ultimo controllo visivo | Cowork | ⬜ (ufficio stampa ✅ in test di integrazione) |
+| Edgar da capo a fondo sull'anteprima, con verifica in due passaggi | Valerio ed Edgar (accesso) | ⬜ (locale ✅ 18/18) |
+| Consegna delle email: preventivo al cliente in Posta in arrivo, SPF e DKIM pass ✅; notifica a Edgar consegnata, casella da controllare; webhook di rimbalzo non creato | Edgar, Valerio | 🟡 |
+| Lighthouse su homepage, preventivatore, contatti (telefono e desktop) | locale ✅ · anteprima ⬜ | 🟡 |
+| Ripristino Neon sul progetto di collaudo, isolato | Valerio (accesso a Neon) | ⬜ |
+| Ufficio stampa e gli altri 13 tipi ✅ in locale; percorsi nuovi, CTA, crediti, Studio ✅ sull'anteprima; invio dei moduli sull'anteprima da fare dopo aver confermato `HUBSPOT_SYNC_PREVIEW` spenta | Valerio | 🟡 |
 | Funzioni spente: checkout 403, analisi 403, accettazione 503, caricamento nascosto e rifiutato | locale ✅ · anteprima ⬜ | |
 
 Prompt operativo: `docs/PROMPT_COWORK_COLLAUDO_FINALE.md`.
@@ -63,6 +63,8 @@ Prompt operativo: `docs/PROMPT_COWORK_COLLAUDO_FINALE.md`.
 | 6 | Ramo Neon di backup prima della migrazione di produzione, chiave `age` | `docs/BACKUP_RIPRISTINO.md` |
 | 7 | Approvazione delle regole `ai-rules` per Ernesto, solo quando si decide di accenderlo | sopra, C |
 | 8 | Autorizzazione al merge e alla pubblicazione, dopo il report GO/NO-GO finale | `docs/GO_NO_GO_LANCIO_LIMITATO.md` |
+| 9 | HubSpot: restare sul piano gratuito riducendo le proprietà a 10, oppure passare a un piano a pagamento; fasi `HUBSPOT_DEAL_STAGE_LEAD=6611107035` e `HUBSPOT_DEAL_STAGE_ACCEPTED` | `docs/lancio/COLLAUDO_FINALE_2026-12-21.md` |
+| 10 | Webhook di Resend e `RESEND_WEBHOOK_SECRET` | `docs/RESEND_PROEMIOS_IO.md` |
 
 ## E. Serve il legale
 
