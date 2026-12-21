@@ -107,8 +107,9 @@ export async function dailyWork(trigger: "cron" | "manual") {
     if (done) return { skipped: true, reason: "già eseguite oggi" };
   }
   const summary = (await maintenance()) as unknown as Record<string, unknown>;
-  // Rete di sicurezza finché il lavoro frequente non ha un pianificatore.
-  const hubspot = await (await import("./hubspot-sync")).syncHubSpot().catch((error: Error) => ({ error: error.message.slice(0, 200) }));
+  // Rete di sicurezza finché il lavoro frequente non ha un pianificatore, e controllo di tutte le trattative aperte.
+  const { reconcileHubSpot, syncHubSpot } = await import("./hubspot-sync");
+  const hubspot = await reconcileHubSpot().then(() => syncHubSpot({ limit: 200, budgetMs: 120_000 })).catch((error: Error) => ({ error: error.message.slice(0, 200) }));
   return { ...summary, hubspot };
 }
 

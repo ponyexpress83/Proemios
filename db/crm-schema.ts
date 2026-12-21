@@ -394,6 +394,43 @@ export const crmHubspotOwners = pgTable("crm_hubspot_owners", {
 }, (t) => [uniqueIndex("crm_hubspot_owner_unique").on(t.portalId, t.ownerId)]);
 
 /**
+ * Collegamento permanente Proemios ↔ HubSpot, uno per contatto e per
+ * trattativa. `sent` è l'ultimo valore che Proemios ha scritto (o riconosciuto)
+ * per ogni campo: serve a capire se una differenza nasce qui o in HubSpot.
+ */
+export type HubSpotDiscrepancy = { field: string; proemios: string; hubspot: string; message: string; at: string };
+export const hubspotLinks = pgTable("hubspot_links", {
+  portalId: text("portal_id").notNull(),
+  kind: text("kind").$type<"contact" | "deal">().notNull(),
+  localKey: text("local_key").notNull(),
+  hubspotId: text("hubspot_id").notNull(),
+  /** Trattativa aperta dal commerciale in HubSpot e poi collegata. */
+  adopted: boolean("adopted").notNull().default(false),
+  sent: jsonb("sent").$type<Record<string, string>>().notNull().default({}),
+  discrepancies: jsonb("discrepancies").$type<HubSpotDiscrepancy[]>().notNull().default([]),
+  /** Ultima volta in cui ogni informazione obbligatoria risultava uguale. */
+  syncedAt: ts("synced_at"),
+  checkedAt: ts("checked_at"),
+  createdAt: created(),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.portalId, t.kind, t.localKey] }), uniqueIndex("hubspot_link_deal_unique").on(t.portalId, t.hubspotId).where(sql`${t.kind} = 'deal'`)]);
+/** Coda persistente verso HubSpot: una riga per evento (o controllo periodico), con esito, tentativi e prossimo tentativo. */
+export const hubspotSyncJobs = pgTable("hubspot_sync_jobs", {
+  key: text("key").primaryKey(),
+  type: text("type").notNull(),
+  dealKey: text("deal_key"),
+  leadId: text("lead_id"),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  /** pending · synced · incomplete (un'informazione obbligatoria non è allineata) · failed (serve una persona) · skipped */
+  status: text("status").notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: ts("next_attempt_at").notNull().defaultNow(),
+  note: text("note"),
+  createdAt: created(),
+  finishedAt: ts("finished_at"),
+}, (t) => [index("hubspot_job_due_idx").on(t.status, t.nextAttemptAt), index("hubspot_job_deal_idx").on(t.dealKey)]);
+
+/**
  * Azioni proposte da Ernesto e da confermare: il token è monouso, legato a
  * chi conferma e ai dati del momento (impronta). Se la trattativa cambia, la
  * conferma viene rifiutata e serve una nuova proposta.

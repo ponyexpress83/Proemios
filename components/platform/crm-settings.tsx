@@ -106,7 +106,7 @@ export function CrmSettingsView({ user }: { user: Profile }) {
       case "sellers": return <SellerRulesSection {...common} />;
       case "score": return <LeadScoreSection {...common} />;
       case "automation": return <AutomationSection />;
-      case "diagnostics": return <DiagnosticsSection />;
+      case "diagnostics": return <><DiagnosticsSection /><HubSpotSection /></>;
       case "api": return hasPermission(user.grants, "integrations.manage") ? <IntegrationKeys /> : <p className="platform-empty">Le chiavi API e i webhook li gestisce solo chi ha il permesso sulle integrazioni.</p>;
       case "history": return <HistorySection />;
     }
@@ -573,6 +573,32 @@ function AutomationSection() {
       <ul>{Object.entries(st.data?.pending ?? {}).map(([k, n]) => <li key={k}>{n} {PENDING[k] ?? k}</li>)}</ul>
       <h3>Come attivare la manutenzione frequente</h3>
       <p>Il cron di Vercel su piano Hobby gira al massimo una volta al giorno: copre le attività giornaliere (<code>/api/cron</code>). Per scadenze, code, prenotazioni e webhook serve una chiamata a <code>/api/cron/frequent</code> ogni 10–15 minuti, con l&apos;intestazione <code>Authorization: Bearer CRON_SECRET</code>. Opzioni senza costi: il workflow GitHub già incluso nel repository (pubblico, quindi gratuito; parte solo dal ramo predefinito, ogni 5 minuti al massimo e senza garanzie di puntualità) oppure cron-job.org (gratuito). Vercel Pro permette cron al minuto ma è a pagamento: non attivato.</p>
+    </Card>
+  );
+}
+type HubSpotProblem = { dealId: string; title: string; status: string; note: string | null; nextAttemptAt: string | null; hubspotId: string | null; discrepancies: Array<{ field: string; message: string }> };
+const HUBSPOT_STATUS: Record<string, string> = { failed: "Non sincronizzata", incomplete: "Da controllare", pending: "Riprova da sola" };
+/** Trattative che HubSpot e Proemios non vedono uguali, con le sole azioni possibili. */
+function HubSpotSection() {
+  const d = useLoad<{ enabled: boolean; linked: number; aligned: number; counts: Record<string, number>; state: { missingProperties?: string[] } | null; problems: HubSpotProblem[] }>("crm/hubspot-sync");
+  const { run, busy, feedback } = useRun(d.reload);
+  const act = (body: Record<string, unknown>, done: string) => run(() => api("crm/hubspot-sync", "POST", body), done);
+  if (d.error || !d.data) return d.error ? <Card title="Allineamento con HubSpot"><p className="platform-error">{d.error}</p></Card> : null;
+  return (
+    <Card title="Allineamento con HubSpot" action={d.data.enabled ? <button className="platform-text-button" disabled={busy} onClick={() => act({ action: "reconcile" }, "Controllo eseguito.")}>Controlla tutte adesso</button> : <Tag>Spento</Tag>}>
+      <p>{d.data.aligned} trattative allineate su {d.data.linked} collegate{d.data.counts.pending ? `, ${d.data.counts.pending} in attesa` : ""}. «Allineata» vuol dire che fase, importo confermato, responsabile e permessi sono stati riletti da HubSpot e coincidono.</p>
+      {d.data.state?.missingProperties?.length ? <p>Proprietà che HubSpot non ha accettato: {d.data.state.missingProperties.join(", ")}. Il resto funziona.</p> : null}
+      {feedback}
+      {d.data.problems.map((p) => (
+        <div className="platform-row" key={p.dealId}>
+          <span><strong>{p.title}</strong>{p.hubspotId ? <small>HubSpot n. {p.hubspotId}</small> : null}<small>{p.note}</small>{p.nextAttemptAt ? <small>Prossimo tentativo: {new Date(p.nextAttemptAt).toLocaleString("it-IT")}</small> : null}</span>
+          <Tag tone="warn">{HUBSPOT_STATUS[p.status] ?? p.status}</Tag>
+          <span>
+            {p.discrepancies.filter((x) => x.message.includes("riporta")).map((x) => <button key={x.field} className="platform-text-button" disabled={busy} onClick={() => act({ action: "use_proemios", dealId: p.dealId, field: x.field }, "Valore di Proemios riportato in HubSpot.")}>Riporta il valore di Proemios ({{ dealstage: "fase", amount: "importo", hubspot_owner_id: "responsabile" }[x.field] ?? x.field})</button>)}
+            <button className="platform-text-button" disabled={busy} onClick={() => act({ action: "retry", dealId: p.dealId }, "Tentativo eseguito.")}>Riprova</button>
+          </span>
+        </div>
+      ))}
     </Card>
   );
 }

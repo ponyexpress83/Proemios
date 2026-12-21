@@ -29,6 +29,7 @@ export const NOTIFICATION_EVENTS = {
   ai_review_ready: { label: "Revisione AI completata: controllo umano richiesto", default: "both" },
   ai_job_problem: { label: "Lavorazione AI ferma o fallita", default: "both" },
   revision_requested: { label: "Richiesta di revisione del cliente", default: "both" },
+  hubspot_problem: { label: "HubSpot: dato da controllare", default: "both" },
   quality_check: { label: "Documento da controllare in qualità", default: "both" },
 } as const;
 export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS;

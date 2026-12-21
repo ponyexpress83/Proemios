@@ -125,17 +125,18 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   const aiRules = await approvedAiRules();
   const aiEnv = process.env.EDITORIAL_AI_ENABLED === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
   {
-    const { hubSpotEnabled, hubSpotSyncState } = await import("./hubspot-sync");
+    const { hubSpotEnabled, hubSpotOverview, hubSpotSyncState } = await import("./hubspot-sync");
     const hs = process.env.HUBSPOT_ACCESS_TOKEN ? await hubSpotSyncState() : null;
+    const view = process.env.HUBSPOT_ACCESS_TOKEN ? await hubSpotOverview() : null;
     const base = { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true } as const;
     if (!process.env.HUBSPOT_ACCESS_TOKEN) out.push({ ...base, state: "not_configured", detail: "Nessun token: contatti, trattative e attività non vanno in HubSpot.", action: "Creare una app privata in HubSpot e impostare HUBSPOT_ACCESS_TOKEN (vedi docs/PROEMIOS_HUBSPOT.md)." });
     else if (!process.env.HUBSPOT_PORTAL_ID?.trim()) out.push({ ...base, state: "error", detail: "Token presente ma portale autorizzato non dichiarato: nessuna operazione su HubSpot.", action: "Impostare HUBSPOT_PORTAL_ID con l'id del portale Proemios (mai quello di un'altra attività)." });
     else {
       out.push(!hubSpotEnabled()
         ? { ...base, state: "configured", detail: "Token presente, sincronizzazione spenta in anteprima (HUBSPOT_SYNC_PREVIEW=1 per provarla)." }
-        : hs?.lastError && (!hs.lastSuccessAt || (hs.lastRunAt ?? "") > hs.lastSuccessAt)
-          ? { ...base, state: "error", detail: `Ultimo errore: ${hs.lastError.slice(0, 160)}`, action: "Controllare token, scope e portale. Gli eventi in attesa ripartono da soli." }
-          : { ...base, state: hs?.lastSuccessAt ? "verified" : "configured", detail: hs?.lastSuccessAt ? `Ultima sincronizzazione riuscita il ${new Date(hs.lastSuccessAt).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}${hs.failed.length ? ` · ${hs.failed.length} eventi non sincronizzati` : ""}.` : "Token presente; nessun evento sincronizzato finora." });
+        : hs?.lastError || view?.counts.failed || view?.counts.incomplete
+          ? { ...base, state: "error", detail: [hs?.lastError ? `Ultimo errore: ${hs.lastError.slice(0, 160)}` : null, `trattative da controllare: ${view?.problems.length ?? 0}; allineate: ${view?.aligned ?? 0} su ${view?.linked ?? 0}`].filter(Boolean).join(" · "), action: "Aprire «Allineamento con HubSpot» qui sotto. Gli eventi in attesa ripartono da soli." }
+          : { ...base, state: hs?.lastSuccessAt ? "verified" : "configured", detail: hs?.lastSuccessAt ? `Ultima sincronizzazione riuscita il ${new Date(hs.lastSuccessAt).toLocaleString("it-IT", { timeZone: "Europe/Rome" })} · trattative allineate: ${view?.aligned ?? 0} su ${view?.linked ?? 0}.` : "Token presente; nessuna trattativa sincronizzata finora." });
       out.push(await hubSpotPortalItem());
     }
   }

@@ -22,7 +22,7 @@ import { json, notFound, PlatformError, readBody, hashToken, checkMutationOrigin
 import { appOrigin, commissionRuleSchema, moneyBreakdown, pricingVersion } from "./config";
 import { quoteAccess, rebuildPackages, resolvePaymentPolicy, resolvePurchaseRule, ensureQuotePolicy, getSetting } from "./crm";
 import { installmentSchedule } from "./schedule";
-import { attachLead, readSetting, type Tx } from "./crm-relations";
+import { attachLead, emitEvent, readSetting, type Tx } from "./crm-relations";
 import { notify } from "./crm-notify";
 import { routeLead } from "./crm-routing";
 import { limitRequest, requestIdentity } from "./rate-limit";
@@ -62,6 +62,7 @@ async function newVersion(tx: Tx, quoteId: string, actorId: string, change: { cu
       ...(change.paymentPlan !== undefined ? { paymentPlan: change.paymentPlan } : {}),
     })
     .where(eq(quoteRecords.quoteId, quoteId));
+  await emitEvent(tx, "quote.updated", `${quoteId}:v${record.version + 1}`, quoteId, { quoteId, dealId: record.dealId });
   return { version: record.version + 1, record, quote };
 }
 async function approvers(tx: Tx) {
@@ -129,6 +130,7 @@ export async function quoteAmend(request: Request, actor: Actor, id: string) {
     await tx.insert(leadActivities).values({ leadId: access.quote.leadId, dealId: record!.dealId, actorId: actor.id, kind: "negotiation", body: `Proposta riaperta per modifica (v${record!.version + 1}): ${body.reason}. Serve una nuova accettazione.`, outcome: "amended" });
     const [owner] = await tx.select().from(leadOwnership).where(eq(leadOwnership.leadId, access.quote.leadId));
     if (owner?.authorId) await notify(tx, owner.authorId, "client_message", { key: `amend:${id}:${record!.version + 1}`, title: "La proposta è stata aggiornata", body: "Le condizioni sono cambiate: rileggi e conferma la nuova versione.", href: `/area-autore/conferma/${id}` });
+    await emitEvent(tx, "quote.updated", `${id}:v${record!.version + 1}`, id, { quoteId: id, dealId: record!.dealId });
     return record!.version + 1;
   });
   await audit(actor, "quote.amended", "quote", id, { version, reason: body.reason });

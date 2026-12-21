@@ -399,6 +399,7 @@ export async function leadDetail(request: Request, actor: Actor, id: string) {
     await getDb().transaction(async (tx) => {
       await tx.update(leads).set({ assignmentStatus: "assigned", reservedBy: null, reservedUntil: null }).where(eq(leads.id, id));
       await setOwner(tx, { leadId: id, dealId: lead.dealId, to: body.assignedTo!, method: "manual", reason: "manual_assignment", actorId: actor.id });
+      await emitEvent(tx, "lead.assigned", `${id}:${body.assignedTo}:${Date.now()}`, id, { leadId: id, dealId: lead.dealId, ownerId: body.assignedTo, reason: "manual" });
     });
     await getDb().insert(leadActivities).values({ leadId: id, actorId: actor.id, kind: "assignment", body: `Assegnato a ${target.id === actor.id ? "sé stesso" : "un altro responsabile"}.`, outcome: body.assignedTo });
   }
@@ -420,8 +421,11 @@ export async function leadDetail(request: Request, actor: Actor, id: string) {
       updatedAt: new Date(),
     })
     .where(eq(leads.id, id));
-  if (next !== undefined && lead.dealId)
-    await getDb().update(crmDeals).set({ stage: next, closedAt: closing ? new Date() : null, lostNote: closing ? body.lostReason ?? null : null, lastActivityAt: new Date(), updatedAt: new Date() }).where(and(eq(crmDeals.id, lead.dealId), eq(crmDeals.originLeadId, id)));
+  if (next !== undefined && lead.dealId) {
+    const moved = await getDb().update(crmDeals).set({ stage: next, closedAt: closing ? new Date() : null, lostNote: closing ? body.lostReason ?? null : null, lastActivityAt: new Date(), updatedAt: new Date() }).where(and(eq(crmDeals.id, lead.dealId), eq(crmDeals.originLeadId, id))).returning({ id: crmDeals.id });
+    // Anche da qui la fase deve arrivare a HubSpot: è la scheda che il venditore usa ogni giorno.
+    if (moved.length && next !== current) await emitEvent(getDb(), "deal.stage_changed", `${lead.dealId}:${next}:${Date.now()}`, lead.dealId, { dealId: lead.dealId, from: current, to: next, lost: closing, reopened: !closing && ["lost", "unreachable"].includes(current) });
+  }
   if ((body.nextAction !== undefined || body.nextActionAt !== undefined) && lead.dealId)
     await getDb().update(crmDeals).set({ ...(body.nextAction !== undefined ? { nextAction: body.nextAction } : {}), ...(body.nextActionAt !== undefined ? { nextActionAt: body.nextActionAt ? new Date(body.nextActionAt) : null } : {}) }).where(eq(crmDeals.id, lead.dealId));
   if (next !== undefined && next !== current)
@@ -486,6 +490,7 @@ export async function createQuoteForLead(request: Request, actor: Actor, id: str
         offeredBy: actor.id,
         salesAssisted: true,
       });
+    await emitEvent(tx, "quote.updated", `${saved!.id}:created`, saved!.id, { quoteId: saved!.id, dealId: deal.id });
     return saved!;
   });
   await audit(actor, "quote.created", "quote", quote.id);
@@ -860,6 +865,7 @@ export async function quoteOffer(request: Request, actor: Actor, id: string) {
       }).onConflictDoNothing();
     }
     await recordFunnel(tx, "offer_made", id, { by: actor.id });
+    await emitEvent(tx, "quote.updated", `${id}:offer:${Date.now()}`, id, { quoteId: id, dealId: access.record.dealId });
   });
   await audit(actor, "quote.offered", "quote", id, { expiresAt: expiresAt.toISOString() });
   // Senza account collegato, la proposta viaggia con il collegamento personale.
@@ -914,6 +920,7 @@ export async function quoteSend(request: Request, actor: Actor, id: string) {
       .set({ salesAssisted: true, commercialState: "offer", offeredAt: access.record.offeredAt ?? new Date(), offeredBy: access.record.offeredBy ?? actor.id })
       .where(eq(quoteRecords.quoteId, id));
   await markFirstResponse(getDb(), access.quote.leadId, actor.id);
+  await emitEvent(getDb(), "quote.updated", `${id}:sent:${Date.now()}`, id, { quoteId: id, dealId: access.record.dealId });
   await audit(actor, "quote.sent", "quote", id);
   return json({ ok: true, emailStatus: "queued" });
 }

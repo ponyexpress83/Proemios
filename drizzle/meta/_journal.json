@@ -141,6 +141,13 @@
       "when": 1797849563479,
       "tag": "0019_hubspot_owners_ernesto",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797896621264,
+      "tag": "0020_hubspot_sync",
+      "breakpoints": true
     }
   ]
 }

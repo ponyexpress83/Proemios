@@ -22,6 +22,7 @@ import { salesAssistant, sellerRoute } from "./crm-seller";
 import { setupCollection, simulateAssignment } from "./crm-setup";
 import { teamDeactivate, teamDirectory, teamProfile, teamReactivate, templateInvite } from "./crm-team";
 import { hubspotOwnerMapping, hubspotOwnersCollection } from "./hubspot-owners";
+import { hubSpotSyncRoute } from "./hubspot-sync";
 import { ernestoRoute } from "./ernesto/agent";
 
 const uuid = (v: string | undefined): v is string => Boolean(v) && z.string().uuid().safeParse(v).success;
@@ -129,6 +130,9 @@ export async function crmRoute(request: Request, actor: Actor, parts: string[]):
     case "webhooks":
       if (!id) return webhookCollection(request, actor);
       if (uuid(id)) return webhookCollection(request, actor, id, action);
+      break;
+    case "hubspot-sync":
+      if (!id) return hubSpotSyncRoute(request, actor);
       break;
     case "setup":
       if (!id) return setupCollection(request, actor);
