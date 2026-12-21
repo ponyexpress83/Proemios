@@ -47,7 +47,7 @@ La sincronizzazione legge il registro degli eventi stabili (`crm_events`) nel la
 
 ## Configurazione
 
-1. **Portale.** Usa il portale HubSpot di Proemios, **non Acathesis** (148973952). Prima di qualsiasi scrittura verifica il nome del portale in alto a destra.
+1. **Portale.** Usa il portale HubSpot di Proemios, **mai Acathesis** (148973952: attività distinta, ceduta; nessuna scrittura, importazione o sincronizzazione). L'id del portale Proemios va in `HUBSPOT_PORTAL_ID`: prima della prima chiamata di ogni client l'app legge `GET /account-info/v3/details` e, se il token appartiene a un altro portale o l'id manca, non esegue nulla (errore 412 `HubSpotPortalError`, eventi lasciati in coda, messaggio in Diagnostica).
 2. **Pipeline.** Va bene quella predefinita (Sales Pipeline). Se ne crei una dedicata «Proemios», copia gli id di pipeline e fasi da Impostazioni → Oggetti → Trattative → Pipeline e impostali in `HUBSPOT_DEAL_PIPELINE`, `HUBSPOT_DEAL_STAGE_LEAD`, `_ACCEPTED` e `_WON`.
 3. **App privata.** Impostazioni → Integrazioni → App private (o Development → Private apps) → Crea. Scope:
    - `crm.objects.contacts.read`, `crm.objects.contacts.write`;
@@ -58,11 +58,12 @@ La sincronizzazione legge il registro degli eventi stabili (`crm_events`) nel la
    - attività (Tasks): lettura e scrittura, con lo scope che il portale mostra per gli oggetti «tasks».
 4. **Variabili su Vercel** (Production; Sensitive per il token):
    - `HUBSPOT_ACCESS_TOKEN`;
+   - `HUBSPOT_PORTAL_ID`, l'id numerico del portale Proemios (in HubSpot: icona del profilo → id account);
    - `HUBSPOT_SALES_OWNER_EMAIL`, l'email HubSpot del responsabile commerciale;
    - `HUBSPOT_OPS_OWNER_EMAIL`, l'email HubSpot di Alberto.
 
    Il token non va mai in chat né nei file.
-5. **Utenti HubSpot.** Commerciali e Alberto vanno invitati in HubSpot con la stessa email che usano in Proemios: così il responsabile si collega da solo.
+5. **Utenti HubSpot e responsabili.** Commerciali e Alberto vanno invitati in HubSpot (posto gratuito, nessun upgrade necessario per la sincronizzazione). Poi un amministratore collega ogni venditore al suo responsabile da `/api/platform/crm/team/hubspot-owners` (elenco) e `team/:id/hubspot-owner` (GET suggerisce per email, PUT `{ ownerId }` collega, DELETE scollega). Il collegamento vale solo dopo la conferma dell'API Owners sul portale autorizzato, un responsabile non può appartenere a due persone, ogni modifica va nel registro (`hubspot.owner_linked` / `hubspot.owner_unlinked`) e la disattivazione del venditore spegne anche il collegamento. L'email serve solo a suggerire: la trattativa va al responsabile collegato, altrimenti a `HUBSPOT_SALES_OWNER_EMAIL`. Nessuna credenziale personale dei venditori: l'integrazione è aziendale, da server a server.
 6. **Verifica.** Impostazioni CRM → Diagnostica → «HubSpot (CRM commerciale)» passa a «Verificato» dopo la prima sincronizzazione riuscita. Un errore mostra il messaggio di HubSpot (ad esempio uno scope mancante).
 
 **Primo avvio.** La sincronizzazione parte da «adesso»: le richieste di prova già nel database non finiscono in HubSpot. Per recuperare il passato imposta `HUBSPOT_SYNC_FROM` con una data ISO. In anteprima la sincronizzazione resta spenta salvo `HUBSPOT_SYNC_PREVIEW=1`, da usare solo con un portale di prova.
@@ -73,5 +74,6 @@ La sincronizzazione legge il registro degli eventi stabili (`crm_events`) nel la
 |---|---|
 | Client, sincronizzazione, idempotenza, collegamento della trattativa del commerciale, ritentativi in ordine, avvio da «adesso», spento in anteprima, orario di lavoro | verificato nei test locali con HubSpot simulato (`tests/hubspot-sync.test.ts`) |
 | Ruoli ritirati e ritorno in modalità platform | verificato nei test locali (`tests/crm.integration.test.ts`) |
+| Guardia del portale (id mancante o diverso: nessuna chiamata, eventi non consumati) e collegamento venditore ↔ responsabile verificato con l'API Owners | verificato nei test locali con HubSpot simulato (`tests/hubspot-sync.test.ts`) |
 | HubSpot reale | **non verificato**: serve il token della app privata del portale Proemios |
 | Tracciamento HubSpot sul sito, moduli HubSpot, Inbox e WhatsApp | non fatti. Il codice di tracciamento richiederebbe il consenso cookie e l'aggiornamento di privacy e cookie policy |

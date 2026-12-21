@@ -129,6 +129,8 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
     const hs = process.env.HUBSPOT_ACCESS_TOKEN ? await hubSpotSyncState() : null;
     out.push(!process.env.HUBSPOT_ACCESS_TOKEN
       ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "not_configured", detail: "Nessun token: contatti, trattative e attività non vanno in HubSpot.", action: "Creare una app privata in HubSpot e impostare HUBSPOT_ACCESS_TOKEN (vedi docs/PROEMIOS_HUBSPOT.md)." }
+      : !process.env.HUBSPOT_PORTAL_ID?.trim()
+        ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "error", detail: "Token presente ma portale autorizzato non dichiarato: nessuna operazione su HubSpot.", action: "Impostare HUBSPOT_PORTAL_ID con l'id del portale Proemios (mai quello di un'altra attività)." }
       : !hubSpotEnabled()
         ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "configured", detail: "Token presente, sincronizzazione spenta in anteprima (HUBSPOT_SYNC_PREVIEW=1 per provarla)." }
         : hs?.lastError && (!hs.lastSuccessAt || (hs.lastRunAt ?? "") > hs.lastSuccessAt)

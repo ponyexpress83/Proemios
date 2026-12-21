@@ -21,6 +21,7 @@ import { diagnosticsCollection } from "./diagnostics";
 import { salesAssistant, sellerRoute } from "./crm-seller";
 import { setupCollection, simulateAssignment } from "./crm-setup";
 import { teamDeactivate, teamDirectory, teamProfile, teamReactivate, templateInvite } from "./crm-team";
+import { hubspotOwnerMapping, hubspotOwnersCollection } from "./hubspot-owners";
 
 const uuid = (v: string | undefined): v is string => Boolean(v) && z.string().uuid().safeParse(v).success;
 const userId = (v: string | undefined): v is string => Boolean(v) && /^[A-Za-z0-9_-]{8,64}$/.test(v!);
@@ -166,7 +167,9 @@ export async function crmRoute(request: Request, actor: Actor, parts: string[]):
       if (!id) return teamDirectory(request, actor);
       if (id === "templates" && !action) return templateInvite(request, actor);
       if (id === "invite" && !action) return templateInvite(request, actor);
+      if (id === "hubspot-owners" && !action) return hubspotOwnersCollection(request, actor);
       if (!userId(id)) break;
+      if (action === "hubspot-owner") return hubspotOwnerMapping(request, actor, id);
       if (action === "profile") return teamProfile(request, actor, id);
       if (action === "deactivate") return teamDeactivate(request, actor, id);
       if (action === "reactivate") return teamReactivate(request, actor, id);

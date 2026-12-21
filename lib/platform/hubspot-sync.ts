@@ -19,18 +19,19 @@
 import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
-import { user } from "@/db/auth-schema";
 import { crmDeals, crmEvents } from "@/db/crm-schema";
 import { platformSettings, quoteRecords } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
+import { mappedOwnerId } from "./hubspot-owners";
 import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { CONSENT_LABELS, consentState, promotionalAllowed, requestContactAllowed } from "./consent";
 import {
   HubSpotError,
   createDeal,
+  authorizedPortalId,
   createHubSpotClient,
   ensureDealTask,
   ensureHubSpotProperties,
@@ -57,7 +58,7 @@ type Available = Record<"contacts" | "deals", Set<string>>;
 type Ctx = { client: HubSpotClient; available: Available; now: Date };
 
 export function hubSpotEnabled() {
-  if (!process.env.HUBSPOT_ACCESS_TOKEN?.trim()) return false;
+  if (!process.env.HUBSPOT_ACCESS_TOKEN?.trim() || !authorizedPortalId()) return false;
   return process.env.VERCEL_ENV !== "preview" || process.env.HUBSPOT_SYNC_PREVIEW === "1";
 }
 
@@ -89,11 +90,20 @@ export async function syncHubSpot(options: { limit?: number; fetchImpl?: HubSpot
     .limit(limit + state.done.length);
   const pending = rows.filter((r) => !state.done.includes(r.id)).slice(0, limit);
   let processed = 0, failed = 0;
-  let ctx: Ctx | null = null;
   state.lastRunAt = now.toISOString();
+  const ctx: Ctx = { client: createHubSpotClient(process.env.HUBSPOT_ACCESS_TOKEN!.trim(), options.fetchImpl), available: { contacts: new Set(), deals: new Set() }, now };
+  if (pending.length) {
+    try {
+      await ctx.client.verifyPortal();
+    } catch (error) {
+      // Portale sbagliato o non raggiungibile: nessun evento viene consumato, si riprova al prossimo giro.
+      state.lastError = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+      await saveState(state);
+      return { processed: 0, failed: 0, waiting: pending.length, blocked: state.lastError };
+    }
+  }
   for (const event of pending) {
     try {
-      ctx ??= { client: createHubSpotClient(process.env.HUBSPOT_ACCESS_TOKEN!.trim(), options.fetchImpl), available: { contacts: new Set(), deals: new Set() }, now };
       if (!ctx.available.deals.size) ctx.available = await ensureHubSpotProperties(ctx.client);
       await handleEvent(ctx, event);
       processed++;
@@ -136,11 +146,6 @@ async function handleEvent(ctx: Ctx, event: Event) {
 function splitName(full: string) {
   const parts = full.trim().split(/\s+/);
   return { firstname: parts[0] ?? "", lastname: parts.slice(1).join(" ") };
-}
-async function emailOf(userId: string | null | undefined) {
-  if (!userId) return null;
-  const [row] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, userId));
-  return row?.email ?? null;
 }
 /** Contatto per email. L'origine si scrive solo alla nuova richiesta: gli eventi successivi non la sovrascrivono. */
 async function contactFor(ctx: Ctx, lead: typeof leads.$inferSelect, source?: string | null) {
@@ -222,10 +227,10 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
     proemios_prossima_azione: lead.nextAction ?? (detail ? next : null),
   };
 }
-/** Responsabile in HubSpot: chi segue la trattativa in Proemios, altrimenti il responsabile commerciale configurato. */
+/** Responsabile in HubSpot: il collegamento verificato di chi segue la trattativa, altrimenti il responsabile commerciale configurato. */
 async function salesOwner(ctx: Ctx, crmDealId: string | null) {
   const [deal] = crmDealId ? await getDb().select({ ownerId: crmDeals.ownerId }).from(crmDeals).where(eq(crmDeals.id, crmDealId)) : [];
-  return (await ownerIdByEmail(ctx.client, await emailOf(deal?.ownerId))) ?? (await ownerIdByEmail(ctx.client, hubSpotConfig().salesOwnerEmail));
+  return (await mappedOwnerId(deal?.ownerId)) ?? (await ownerIdByEmail(ctx.client, hubSpotConfig().salesOwnerEmail));
 }
 
 /** Trattativa HubSpot di una trattativa Proemios: la ritrova, collega quella aperta dal commerciale o la crea. */

@@ -19,6 +19,9 @@ import { businessDue } from "@/lib/platform/hubspot";
 const shared = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/db", () => ({ getDb: () => shared.db, dbConfigurato: () => true }));
 import { syncHubSpot, hubSpotSyncState } from "@/lib/platform/hubspot-sync";
+import { hubspotOwnerMapping, setHubSpotOwnersFetch } from "@/lib/platform/hubspot-owners";
+import { ROLE_GRANTS } from "@/lib/platform/permissions";
+import type { Actor } from "@/lib/platform/access";
 
 let database: PGlite;
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -31,7 +34,8 @@ function fakeHubSpot() {
     deals: new Map<string, { id: string; properties: Record<string, unknown>; contacts: Set<string>; lines: string[]; tasks: string[] }>(),
     lines: new Map<string, Record<string, unknown>>(),
     tasks: new Map<string, Record<string, unknown>>(),
-    owners: [{ id: "o-ops", email: "alberto@example.test" }, { id: "o-sales", email: "vendite@example.test" }],
+    owners: [{ id: "o-ops", email: "alberto@example.test" }, { id: "o-sales", email: "vendite@example.test" }, { id: "4242", email: "edgar@example.test" }],
+    portalId: 12345 as number,
     calls: [] as string[],
     failNext: 0,
     seq: 0,
@@ -44,8 +48,10 @@ function fakeHubSpot() {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const path = url.pathname;
     s.calls.push(`${method} ${path}`);
-    if (s.failNext > 0) { s.failNext--; return reply({ message: "rate limit" }, 429); }
+    if (s.failNext > 0 && path !== "/account-info/v3/details") { s.failNext--; return reply({ message: "rate limit" }, 429); }
     let m: RegExpMatchArray | null;
+    if (method === "GET" && path === "/account-info/v3/details") return reply({ portalId: s.portalId });
+    if (method === "GET" && (m = path.match(/^\/crm\/v3\/owners\/(\w+)$/))) { const o = s.owners.find((x) => x.id === m![1]); return o ? reply(o) : reply({ message: "not found" }, 404); }
     if (method === "GET" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) return reply({ results: [...s.props[m[1]!]!].map((name) => ({ name })) });
     if (method === "POST" && /^\/crm\/v3\/properties\/(contacts|deals)\/groups$/.test(path)) return reply({}, 201);
     if (method === "POST" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) { s.props[m[1]!]!.add(body.name); return reply({}, 201); }
@@ -100,7 +106,7 @@ beforeAll(async () => {
   for (const name of (await readdir("drizzle")).filter((n) => n.endsWith(".sql")).sort()) await database.exec(await readFile(join("drizzle", name), "utf8"));
   db = drizzle(database, { schema }); shared.db = db;
   delete process.env.VERCEL_ENV;
-  Object.assign(process.env, { HUBSPOT_ACCESS_TOKEN: "synthetic-hubspot-token", HUBSPOT_SYNC_FROM: "2000-01-01T00:00:00.000Z", HUBSPOT_OPS_OWNER_EMAIL: "alberto@example.test", HUBSPOT_SALES_OWNER_EMAIL: "vendite@example.test" });
+  Object.assign(process.env, { HUBSPOT_ACCESS_TOKEN: "synthetic-hubspot-token", HUBSPOT_PORTAL_ID: "12345", HUBSPOT_SYNC_FROM: "2000-01-01T00:00:00.000Z", HUBSPOT_OPS_OWNER_EMAIL: "alberto@example.test", HUBSPOT_SALES_OWNER_EMAIL: "vendite@example.test" });
   const [seller] = await db.insert(identity.user).values({ id: "seller-1", name: "Venditrice", email: "vendite@example.test", emailVerified: true }).returning();
   sellerId = seller!.id;
   const [lead] = await db.insert(schema.leads).values({ nome: "Marta Rossi", email: "Marta.Rossi@example.test", telefono: "+39 333 0000000", fonte: "preventivo", consensoMarketing: true, attribution: { utmSource: "google", utmMedium: "cpc", utmCampaign: "lancio-dicembre", landingPath: "/servizi/editing" }, leadScore: 55, leadScoreDetail: { ruleVersion: "test", band: "medium", reasons: [{ key: "base", label: "Richiesta ricevuta", points: 10 }, { key: "quoteGenerated", label: "Preventivo generato e salvato", points: 10 }], signals: {}, at: "2026-12-12T00:00:00.000Z" } }).returning();
@@ -183,6 +189,59 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     try { expect(await syncHubSpot({ fetchImpl: hs.fetch })).toEqual({ skipped: "HubSpot non configurato" }); } finally { delete process.env.VERCEL_ENV; }
     const token = process.env.HUBSPOT_ACCESS_TOKEN; delete process.env.HUBSPOT_ACCESS_TOKEN;
     try { expect(await syncHubSpot({ fetchImpl: hs.fetch })).toEqual({ skipped: "HubSpot non configurato" }); } finally { process.env.HUBSPOT_ACCESS_TOKEN = token; }
+  });
+
+  it("never operates on a portal other than the authorized one, and consumes no events while blocked", async () => {
+    const t0 = new Date("2026-11-12T09:00:00Z");
+    await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);
+    const hs = fakeHubSpot();
+    hs.s.portalId = 148973952;
+    const out = await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+    expect(out).toMatchObject({ processed: 0, failed: 0, waiting: 1 });
+    expect(String((out as { blocked?: string }).blocked)).toContain("non a quello autorizzato");
+    expect(hs.s.calls).toEqual(["GET /account-info/v3/details"]);
+    const state = await hubSpotSyncState();
+    expect(state?.done).toEqual([]); expect(state?.failed).toEqual([]);
+    // Senza portale dichiarato la sincronizzazione non parte affatto.
+    const portal = process.env.HUBSPOT_PORTAL_ID; delete process.env.HUBSPOT_PORTAL_ID;
+    try { expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toEqual({ skipped: "HubSpot non configurato" }); } finally { process.env.HUBSPOT_PORTAL_ID = portal; }
+    // Portale corretto: l'evento in attesa passa.
+    hs.s.portalId = 12345;
+    expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+  });
+
+  it("links a seller to a HubSpot owner only after the Owners API confirms it, and uses that owner on the deal", async () => {
+    const [admin] = await db.insert(identity.user).values({ id: "admin-1", name: "Valerio", email: "admin@example.test", emailVerified: true }).returning();
+    await db.insert(platform.memberships).values({ userId: admin!.id, role: "owner" });
+    await db.insert(platform.memberships).values({ userId: sellerId, role: "seller" });
+    const actor: Actor = { id: admin!.id, name: "Valerio", email: "admin@example.test", roles: ["owner"], grants: ROLE_GRANTS.owner, staff: true, mfaEnabled: true, sessionCreatedAt: new Date() };
+    const hs = fakeHubSpot();
+    setHubSpotOwnersFetch(hs.fetch);
+    const put = (ownerId: string) => hubspotOwnerMapping(new Request("http://x", { method: "PUT", body: JSON.stringify({ ownerId }), headers: { "content-type": "application/json" } }), actor, sellerId);
+    try {
+      await expect(put("9999")).rejects.toMatchObject({ code: "OWNER_NOT_FOUND" });
+      hs.s.portalId = 1;
+      await expect(put("4242")).rejects.toMatchObject({ code: "HUBSPOT_WRONG_PORTAL" });
+      hs.s.portalId = 12345;
+      expect((await put("4242")).status).toBe(200);
+      const [row] = await db.select().from(crm.crmHubspotOwners).where(eq(crm.crmHubspotOwners.userId, sellerId));
+      expect(row).toMatchObject({ portalId: "12345", ownerId: "4242", ownerEmail: "edgar@example.test", active: true });
+      const audits = await db.select().from(platform.auditEvents).where(eq(platform.auditEvents.action, "hubspot.owner_linked"));
+      expect(audits).toHaveLength(1);
+      // La trattativa del venditore va al suo responsabile verificato, non a quello predefinito.
+      const t0 = new Date("2026-11-13T09:00:00Z");
+      await emit("lead.created", `${leadId}-m`, { leadId, dealId, source: "preventivatore" }, t0);
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect([...hs.s.deals.values()][0]!.properties.hubspot_owner_id).toBe("4242");
+      // Scollegato: torna il responsabile commerciale configurato.
+      await hubspotOwnerMapping(new Request("http://x", { method: "DELETE" }), actor, sellerId);
+      const [off] = await db.select().from(crm.crmHubspotOwners).where(eq(crm.crmHubspotOwners.userId, sellerId));
+      expect(off!.active).toBe(false);
+    } finally {
+      setHubSpotOwnersFetch(undefined);
+      await db.delete(crm.crmHubspotOwners);
+      await db.delete(platform.memberships).where(eq(platform.memberships.userId, sellerId));
+    }
   });
 
   it("schedules tasks inside working hours (Mon-Fri 10-17, Rome)", () => {

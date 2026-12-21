@@ -27,7 +27,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | Variabile | Funzione | Senza |
 |---|---|---|
 | `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | antivirus per DOCX e PDF | si accettano solo TXT, salvo `UPLOAD_ALLOW_INSPECTED=1` |
-| `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_SALES_OWNER_EMAIL`, `HUBSPOT_OPS_OWNER_EMAIL` | CRM commerciale | i contatti restano solo in Proemios |
+| `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_PORTAL_ID`, `HUBSPOT_SALES_OWNER_EMAIL`, `HUBSPOT_OPS_OWNER_EMAIL` | CRM commerciale; `HUBSPOT_PORTAL_ID` è l'unico portale su cui l'app opera (controllato con `/account-info/v3/details` prima di ogni chiamata) | i contatti restano solo in Proemios; senza `HUBSPOT_PORTAL_ID` nessuna chiamata parte |
 | `FIC_ACCESS_TOKEN`, `FIC_COMPANY_ID`, `FIC_VAT_ID`, `FIC_VAT_ID_EXEMPT`, `FIC_PAYMENT_ACCOUNT_ID` | fatture automatiche | fatture a mano |
 | `ANTHROPIC_API_KEY` | analisi e AI editoriale | funzioni AI spente |
 | `ANALYSIS_ENABLED`, `ANALYSIS_POLICY_APPROVED`, `ANALYSIS_MAX_JOBS_PER_DAY`, `ANALYSIS_PER_USER_DAILY_LIMIT`, `MANUSCRIPT_RETENTION_DAYS` | analisi del manoscritto | l'analisi risponde «non disponibile» |

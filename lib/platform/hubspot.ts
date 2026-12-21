@@ -34,8 +34,40 @@ export function hubSpotConfig() {
   };
 }
 
-export function createHubSpotClient(token: string, fetchImpl: HubSpotFetch = fetch) {
+/** Unico portale su cui l'app può operare (id numerico). Senza, nessuna chiamata parte: evita di scrivere sul portale sbagliato. */
+export function authorizedPortalId() {
+  const id = process.env.HUBSPOT_PORTAL_ID?.trim();
+  return id && /^\d+$/.test(id) ? id : null;
+}
+
+/** Portale non autorizzato o non dichiarato: errore non transitorio, la sincronizzazione si ferma senza consumare eventi. */
+export class HubSpotPortalError extends HubSpotError {
+  constructor(message: string) {
+    super(412, message);
+  }
+}
+
+const ACCOUNT_DETAILS = "/account-info/v3/details";
+
+export function createHubSpotClient(token: string, fetchImpl: HubSpotFetch = fetch, portalId: string | null = authorizedPortalId()) {
+  let verified: Promise<void> | null = null;
+  /** Controlla una volta per client che il token appartenga al portale autorizzato. */
+  function verifyPortal() {
+    verified ??= (async () => {
+      if (!portalId) throw new HubSpotPortalError("HUBSPOT_PORTAL_ID mancante: nessuna operazione su HubSpot finché non è dichiarato il portale autorizzato.");
+      const details = await raw<{ portalId?: number | string }>("GET", ACCOUNT_DETAILS);
+      if (String(details?.portalId ?? "") !== portalId) throw new HubSpotPortalError(`Il token appartiene al portale ${details?.portalId ?? "sconosciuto"}, non a quello autorizzato: nessuna operazione eseguita.`);
+    })().catch((error) => {
+      verified = null;
+      throw error;
+    });
+    return verified;
+  }
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    await verifyPortal();
+    return raw<T>(method, path, body);
+  }
+  async function raw<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetchImpl(`${API}${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -51,7 +83,7 @@ export function createHubSpotClient(token: string, fetchImpl: HubSpotFetch = fet
     const text = await res.text();
     return (text ? JSON.parse(text) : undefined) as T;
   }
-  return { call };
+  return { call, verifyPortal };
 }
 
 export type HubSpotClient = ReturnType<typeof createHubSpotClient>;

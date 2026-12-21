@@ -9,7 +9,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { leads } from "@/db/schema";
 import { user, session } from "@/db/auth-schema";
-import { apiKeys, crmDeals, teamProfiles } from "@/db/crm-schema";
+import { apiKeys, crmDeals, crmHubspotOwners, teamProfiles } from "@/db/crm-schema";
 import { auditEvents, emailOutbox, leadOwnership, memberships, projectMembers, projects, staffInvitations, tasks } from "@/db/platform-schema";
 import { chooseAssignee } from "@/lib/crm-core/assignment";
 import { EXCLUSION_LABELS, profileGaps } from "./crm-setup";
@@ -195,6 +195,8 @@ export async function teamDeactivate(request: Request, actor: Actor, userId: str
     }
     await tx.update(memberships).set({ active: false, updatedAt: new Date() }).where(and(eq(memberships.userId, userId), sql`${memberships.role} <> 'author'`));
     await tx.delete(session).where(eq(session.userId, userId));
+    // Il collegamento al responsabile HubSpot si spegne con la persona (la riga resta per la storia).
+    await tx.update(crmHubspotOwners).set({ active: false, updatedBy: actor.id, updatedAt: new Date() }).where(eq(crmHubspotOwners.userId, userId));
     await tx.insert(teamProfiles).values({ userId, participates: false, deactivatedAt: new Date(), deactivationReason: body.reason, updatedBy: actor.id }).onConflictDoUpdate({ target: teamProfiles.userId, set: { participates: false, deactivatedAt: new Date(), deactivationReason: body.reason, updatedBy: actor.id, updatedAt: new Date() } });
     const keys = await tx.update(apiKeys).set({ revokedAt: new Date() }).where(and(eq(apiKeys.createdBy, userId), isNull(apiKeys.revokedAt))).returning({ id: apiKeys.id });
     const to = body.reassignTo;
