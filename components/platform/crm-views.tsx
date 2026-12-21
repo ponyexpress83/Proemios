@@ -438,7 +438,39 @@ export function PeopleView({ user }: { user: Profile }) {
           </div>
         ))}
       </Card>
+      {manage ? <HubspotOwners /> : null}
     </>
+  );
+}
+
+type OwnerRow = { id: string; name: string; email: string; roles: string[]; mapping: { ownerId: string; ownerEmail: string | null; portalId: string; active: boolean; verifiedAt: string | null; otherPortal: boolean } | null };
+/** Persona del team ↔ responsabile HubSpot: si collega solo dopo la conferma dell'API Owners sul portale autorizzato. */
+function HubspotOwners() {
+  const list = useLoad<{ portal: { authorized: string | null; configured: boolean }; people: OwnerRow[] }>("crm/team/hubspot-owners");
+  const { run, busy, feedback } = useRun(list.reload);
+  const [hint, setHint] = useState<Record<string, string>>({});
+  const d = list.data;
+  return (
+    <Card title="Collegamento a HubSpot">
+      {feedback}
+      {list.error ? <p className="platform-error" role="alert">{list.error}</p> : null}
+      {d ? (
+        !d.portal.configured || !d.portal.authorized
+          ? <p className="platform-notice">HubSpot non è collegato: servono il token dell&apos;app privata e l&apos;id del portale Proemios (HUBSPOT_PORTAL_ID). Il portale di altre attività non va mai usato.</p>
+          : <>
+            <p>Portale autorizzato: <strong>{d.portal.authorized}</strong>. Inserisci l&apos;id del responsabile HubSpot di ogni persona: Proemios lo verifica prima di salvarlo. L&apos;email serve solo come suggerimento.</p>
+            {d.people.map((p) => (
+              <form key={p.id} className="platform-inline" onSubmit={(e) => { e.preventDefault(); const ownerId = String(new FormData(e.currentTarget).get("ownerId") ?? "").trim(); run(() => api(`crm/team/${p.id}/hubspot-owner`, "PUT", { ownerId }), `${p.name} collegato al responsabile ${ownerId}.`); }}>
+                <span><strong>{p.name}</strong> · {p.roles.join(", ")} · {p.mapping?.active && !p.mapping.otherPortal ? <Tag tone="ok">collegato a {p.mapping.ownerId}{p.mapping.ownerEmail ? ` (${p.mapping.ownerEmail})` : ""}</Tag> : <Tag tone="warn">da collegare</Tag>}</span>
+                <label>Id responsabile<input name="ownerId" inputMode="numeric" pattern="[0-9]{1,20}" required defaultValue={hint[p.id] ?? (p.mapping?.active ? p.mapping.ownerId : "")} key={hint[p.id] ?? "x"} /></label>
+                <button type="button" className="platform-text-button" disabled={busy} onClick={() => run(async () => { const r = await api<{ suggestion: string | null }>(`crm/team/${p.id}/hubspot-owner`); if (!r.suggestion) throw new Error("Nessun responsabile HubSpot con la stessa email."); setHint((h) => ({ ...h, [p.id]: r.suggestion! })); }, "Suggerimento inserito: controllalo e conferma.")}>Suggerisci per email</button>
+                <button className="platform-button" disabled={busy}>Verifica e collega</button>
+                {p.mapping?.active ? <button type="button" className="platform-text-button" disabled={busy} onClick={() => { if (confirm(`Scollegare ${p.name} da HubSpot? Le sue trattative andranno al responsabile commerciale predefinito.`)) run(() => api(`crm/team/${p.id}/hubspot-owner`, "DELETE"), "Collegamento disattivato."); }}>Scollega</button> : null}
+              </form>
+            ))}
+          </>
+      ) : null}
+    </Card>
   );
 }
 
