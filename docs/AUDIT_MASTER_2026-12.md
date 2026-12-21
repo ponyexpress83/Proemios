@@ -391,3 +391,21 @@ Prove:
 Da decidere: protezione del ramo principale e ruolo di Ilaria su GitHub; ampliamento delle 3 guide brevi.
 
 Rollback: revert del commit «Prompt 10».
+
+## 17. Prompt 11: MCP, tracciamento, KPI e automazioni (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.**
+
+Il server MCP non è stato rifatto: tre strumenti in sola lettura, spenti per impostazione, già coperti dai test.
+
+Aggiunte:
+- le consegne (`version_delivered`, `final_delivered`) nel funnel economico scritto dal server, senza testo;
+- nel cruscotto, «Contatti al giorno (obiettivo 5–10)» e «Valore medio d'ordine». Quest'ultimo risulta «non disponibile» senza contratti.
+
+Schema degli eventi, KPI, automazioni, matrice delle integrazioni e azioni da approvare in `docs/TRACKING_KPI_11.md`.
+
+Documentazione ufficiale MCP e OpenAI: **BLOCKED**, gli host non sono consentiti dalla rete della sessione. Nessuna pubblicazione MCP, nessun Ads, nessuna campagna.
+
+Prove: vitest, compresi i nuovi controlli in `studio.integration`.
+
+Rollback: revert del commit «Prompt 11».

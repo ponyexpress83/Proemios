@@ -35,7 +35,8 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | 08 Studio e cruscotto di Alberto | **completato con limitazioni documentate** (audit §14): aggiunti «fascicolo da validare» e «attesa termine di recesso»; revisioni DOCX verificate con LibreOffice, Word non provato; AI reale BLOCKED |
 | 09 Collaudo globale e launch gates | **NO-GO per il lancio completo, GO limitato possibile** (audit §15, `docs/GO_NO_GO_09.md`): 34/0/2 nel browser, axe 0 dopo 3 correzioni, Lighthouse a11y 100; mancano documenti legali approvati e prove con i servizi reali |
 | 10 Magazine e SEO | **completato con limitazioni documentate** (audit §16, `docs/magazine/README.md`): un solo sistema MDX con stati, ricerca, filtri, paginazione, correlati; niente pubblicato di nuovo |
-| 11–12 | in corso, nell'ordine |
+| 11 MCP, tracciamento, KPI | **completato con limitazioni documentate** (audit §17, `docs/TRACKING_KPI_11.md`): eventi di consegna nel funnel economico, contatti al giorno e valore medio d'ordine nel cruscotto; documentazione ufficiale MCP/OpenAI BLOCKED |
+| 12 | in corso |
 | 06B Contratti, briefing, comunicazioni | **completato con limitazioni documentate** (audit §12): registro legale, accettazioni distinte con prova, modalità AI nel contratto, fascicolo con approvazione e gate prima del motore AI, email neutre, bozze legali in `docs/legale`. Contratti personalizzati, commenti per sezione e bounce: NON IMPLEMENTATI |
 
 ## Sprint B–E (non iniziati)

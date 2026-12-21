@@ -36,14 +36,18 @@ async function sales(since: Date) {
   const pipelineValue = await n(db.select({ n: sql<number>`coalesce(sum(t.amount),0)::bigint` }).from(sql`(select distinct on (${quoteRecords.dealId}) ${quotes.prezzoTotale} as amount from ${quoteRecords} join ${quotes} on ${quotes.id} = ${quoteRecords.quoteId} join ${crmDeals} on ${crmDeals.id} = ${quoteRecords.dealId} where ${crmDeals.closedAt} is null order by ${quoteRecords.dealId}, ${quotes.createdAt} desc) t`));
   const sent = await n(db.select({ n: sql<number>`count(*)::int` }).from(quoteRecords).where(gte(quoteRecords.offeredAt, since)));
   const accepted = await n(db.select({ n: sql<number>`count(distinct ${contracts.quoteId})::int` }).from(contracts).where(gte(contracts.acceptedAt, since)));
+  const avgTicket = await n(db.select({ n: sql<number>`coalesce(round(avg((${contracts.orderSheet}->'amounts'->>'netCents')::bigint)),0)::bigint` }).from(contracts).where(gte(contracts.acceptedAt, since)));
+  const days = Math.max(1, Math.round((Date.now() - since.getTime()) / DAY));
   const purchases = await n(db.select({ n: sql<number>`count(distinct ${paymentOrders.quoteId})::int` }).from(paymentOrders).where(and(gte(paymentOrders.updatedAt, since), inArray(paymentOrders.status, ["paid", "partially_refunded", "refunded"]))));
   return [
     ok("new_leads", "Nuovi contatti", newLeads, "count", "CRM (richieste)", "/spazio?tab=leads"),
+    ok("leads_per_day", "Contatti al giorno (obiettivo 5–10)", Math.round((newLeads * 10) / days) / 10, "count", `Nuovi contatti / ${days} giorni`, "/spazio?tab=leads"),
     ok("open_deals", "Trattative aperte", openDeals, "count", "CRM (trattative)", "/spazio?tab=deals"),
     ok("quotes_sent", "Preventivi inviati", sent, "count", "Proposte offerte nel periodo", "/spazio?tab=quotes"),
     ok("contracts", "Contratti accettati", accepted, "count", "Schede d'ordine accettate", "/spazio?tab=quotes"),
     ok("purchases", "Acquisti conclusi", purchases, "count", "Incassi verificati (Stripe)", "/spazio?tab=finance"),
     newLeads ? ok("conversion", "Conversione contatti → acquisti", Math.round((purchases * 100) / newLeads), "pct", "Acquisti / nuovi contatti nello stesso periodo (indicativo: non segue la singola persona)") : na("conversion", "Conversione contatti → acquisti", "pct", "CRM", "Nessun nuovo contatto nel periodo."),
+    accepted ? ok("average_ticket", "Valore medio d'ordine", avgTicket, "cents", "Imponibile medio delle schede d'ordine accettate nel periodo", "/spazio?tab=quotes") : na("average_ticket", "Valore medio d'ordine", "cents", "Schede d'ordine accettate", "Nessun contratto accettato nel periodo."),
     ok("pipeline_value", "Valore della pipeline", pipelineValue * 100, "cents", "Imponibile dell'ultima proposta di ogni trattativa aperta", "/spazio?tab=deals"),
   ];
 }

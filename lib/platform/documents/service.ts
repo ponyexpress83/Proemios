@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
+import { recordFunnel } from "../funnel";
 import { user } from "@/db/auth-schema";
 import { contracts, notifications, projectFiles, projectMembers, projects, tasks } from "@/db/platform-schema";
 import { aiJobs, docComments, docRevisions, docSuggestions, docVersions, documents, revisionCycles, type DocParagraph } from "@/db/document-schema";
@@ -243,6 +244,8 @@ export async function approveVersion(actor: Actor, id: string, request: Request)
     const [v] = await tx.insert(docVersions).values({ documentId: id, number, label, kind: body.final ? "final" : "delivery", revisionId: rev.id, contentHash: rev.hash, docxFileId: docxFile?.id ?? null, pdfFileId: pdfFile?.id ?? null, cycleId: body.cycleId ?? null, approvedBy: actor.id, approvedAt: new Date(), createdBy: actor.id }).returning();
     if (body.cycleId) await tx.update(revisionCycles).set({ status: body.deliver ? "delivered" : "approved", deliveredVersionId: v!.id, updatedAt: new Date() }).where(and(eq(revisionCycles.id, body.cycleId), eq(revisionCycles.documentId, id)));
     if (body.deliver) await tx.update(projects).set({ stage: "review", opsStatus: "client_review", updatedAt: new Date() }).where(eq(projects.id, project.id));
+    // Fatto verificato lato server per i KPI: niente testo, solo il numero della versione.
+    if (body.deliver) await recordFunnel(tx, body.final ? "final_delivered" : "version_delivered", project.quoteId, { version: number });
     return v!;
   });
   await audit(actor, "document.version_approved", "document", id, { version: number, label, deliver: body.deliver, hash: rev.hash });

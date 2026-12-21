@@ -381,6 +381,9 @@ describe("delivery, client revisions and contractual rounds", () => {
     const before = await data(await call("writer", `studio/client/${projectId}`));
     expect(before.documents[0].version).toBeNull(); expect(before.documents[0].paragraphs).toEqual([]);
     const version = await data(await call("editor", `studio/documents/${documentId}/versions`, "POST", {}), 201);
+    // La consegna entra nel registro dei KPI come fatto del server, senza testo.
+    const delivered = (await db.select().from(platform.funnelEvents)).filter((e) => e.name === "version_delivered");
+    expect(delivered.length).toBe(1); expect(delivered[0]!.kind).toBe("economic"); expect(JSON.stringify(delivered[0]!.meta)).not.toMatch(/[a-zà-ù]{12,}/i);
     expect(version.version).toMatchObject({ label: "V1", kind: "delivery" });
     expect(version.version.docxFileId).toBeTruthy(); expect(version.version.pdfFileId).toBeTruthy();
     expect((await call("editor", `studio/documents/${documentId}/versions`, "POST", {})).status).toBe(409);
@@ -562,6 +565,9 @@ describe("control room: real indicators, AI costs and margins, production dashbo
     expect(marketing.sections.finance).toBeNull(); expect(Array.isArray(marketing.sections.marketing)).toBe(true);
     expect([403, 404]).toContain((await call("writer", "crm/admin")).status);
     expect([403, 404]).toContain((await call("seller", "crm/admin/margins")).status);
+    const byKey = Object.fromEntries((owner.sections.sales as Array<{ key: string; value: unknown; status: string }>).map((i) => [i.key, i]));
+    expect(typeof byKey.leads_per_day!.value).toBe("number");
+    expect(byKey.average_ticket!.status === "ok" ? Number(byKey.average_ticket!.value) > 0 : byKey.average_ticket!.value === null).toBe(true);
     for (const section of Object.values(owner.sections) as Array<Array<{ status: string; reason?: string; value: unknown }>>)
       for (const i of section) if (i.status === "unavailable") { expect(i.reason).toBeTruthy(); expect(i.value).toBeNull(); }
   });

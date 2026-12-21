@@ -11,7 +11,7 @@ import { limitRequest, requestIdentity } from "./rate-limit";
  * fatto è verificato. Nessun cookie, nessun IP, nessun dato personale.
  */
 export const UI_EVENTS = ["quote_started", "estimate_viewed", "package_chosen", "proposal_viewed", "checkout_opened"] as const;
-export const ECONOMIC_EVENTS = ["quote_saved", "email_verified", "review_requested", "offer_made", "quote_accepted", "checkout_started", "payment_confirmed"] as const;
+export const ECONOMIC_EVENTS = ["quote_saved", "email_verified", "review_requested", "offer_made", "quote_accepted", "checkout_started", "payment_confirmed", "version_delivered", "final_delivered"] as const;
 type Db = Pick<ReturnType<typeof getDb>, "insert">;
 export async function recordFunnel(
   db: Db,
