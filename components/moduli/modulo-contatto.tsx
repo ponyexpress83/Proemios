@@ -142,7 +142,7 @@ export function ModuloContatto({
               </label>
             ))}
           </fieldset>
-          <p className="glossa text-stampa pb-2">Per questi progetti non c’è un prezzo automatico: un consulente legge il tuo briefing e ti propone un preventivo su misura, senza impegno.</p>
+          <p className="glossa text-stampa pb-2">Per questi progetti non c’è un prezzo automatico: un consulente legge il tuo briefing, valuta con te tempi e fattibilità e poi ti propone un preventivo su misura, senza impegno.{CUSTOM_PROJECTS[progetto].limite ? ` ${CUSTOM_PROJECTS[progetto].limite}` : ""}</p>
         </>
       )}
 

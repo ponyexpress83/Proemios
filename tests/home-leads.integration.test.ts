@@ -108,10 +108,13 @@ describe("redesign: raccolta dei contatti", () => {
 
   it("progetto su misura · briefing con tipo e volume, nessun prezzo, contatto per il commerciale", async () => {
     const lead = await postContact({ nome: "Gina Archivio", email: "gina.archivio@example.test", messaggio: "Lettere e foto del nonno, due scatole: vorremmo un libro di famiglia.", motivo: "progetto", progetto: "archivio", volume: 1 });
-    expect(lead.note).toContain("Progetto su misura: Archivio di famiglia");
+    expect(lead.note).toContain("Progetto su misura: Archivio familiare o aziendale");
     expect(lead.note).toContain("Volume indicato: Più scatole o un archivio piccolo");
     expect(lead.note).toContain("Nessun prezzo automatico");
+    expect(lead.note).toContain("valutazione commerciale e operativa prima del preventivo definitivo");
     expect(lead.note).not.toMatch(/€/);
+    const stampa = await postContact({ nome: "Ugo Stampa", email: "ugo.stampa@example.test", messaggio: "Esce il mio romanzo a marzo: cerco un ufficio stampa.", motivo: "progetto", progetto: "ufficio-stampa", volume: 1 });
+    expect(stampa.note).toContain("Progetto su misura: Ufficio stampa. Volume indicato: Una campagna di lancio.");
     expect((await eventsFor(lead.id)).map((e) => e.type)).toContain("lead.created");
     // Un tipo inventato non passa: lo schema accetta solo il catalogo dei progetti su misura.
     await db.delete(platform.requestLimits);

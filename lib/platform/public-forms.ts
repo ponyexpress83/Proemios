@@ -278,7 +278,7 @@ export async function publicContact(request: Request, agency = false) {
   const promozione = !agency && contact.success && contact.data.motivo === "promozione";
   const progetto = !agency && contact.success && contact.data.motivo === "progetto" ? (contact.data.progetto ?? "archivio") : null;
   const volume = progetto && contact.success && contact.data.volume !== undefined ? CUSTOM_PROJECTS[progetto].volume[contact.data.volume] : null;
-  const topic = progetto ? `Progetto su misura: ${CUSTOM_PROJECTS[progetto].label}.${volume ? ` Volume indicato: ${volume}.` : ""} Nessun prezzo automatico: preventivo da preparare.\n` : consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : promozione ? `Richiesta di promozione del libro (${PROMO_LABELS[contact.data.statoLibro ?? "pubblicato"]}).\n` : "";
+  const topic = progetto ? `Progetto su misura: ${CUSTOM_PROJECTS[progetto].label}.${volume ? ` Volume indicato: ${volume}.` : ""} Nessun prezzo automatico: valutazione commerciale e operativa prima del preventivo definitivo.\n` : consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : promozione ? `Richiesta di promozione del libro (${PROMO_LABELS[contact.data.statoLibro ?? "pubblicato"]}).\n` : "";
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const suppliedKey = request.headers.get("idempotency-key");
   if (suppliedKey && !z.string().uuid().safeParse(suppliedKey).success) throw new PlatformError(400, "INVALID_KEY", "Richiesta non valida.");

@@ -435,7 +435,7 @@ export const serviceAreas = [
     title: "Ricerca e raccolta documentale",
     text: "Per i progetti che partono da materiali non ancora ordinati.",
     voci: ["Inventario e organizzazione di documenti", "Digitalizzazione e trascrizione", "Lettere, diari e fotografie", "Ricostruzione cronologica", "Ricerca bibliografica e storica", "Ricerca genealogica, secondo le fonti disponibili", "Interviste e testimonianze", "Archivi personali e aziendali"],
-    links: [["Dall’archivio di famiglia al libro", "/percorsi/archivio-di-famiglia"], ["Chiedi un preventivo su misura", "/contatti?motivo=progetto&tipo=archivio"]],
+    links: [["Dall’archivio di famiglia al libro", "/percorsi/archivio-di-famiglia"], ["Chiedi un preventivo su misura", "/contatti?motivo=progetto&tipo=ricerca-documentale"]],
     modo: "su misura",
   },
   {
@@ -463,7 +463,7 @@ export const serviceAreas = [
     title: "Professionisti e aziende",
     text: "Per chi usa la scrittura per far crescere il proprio lavoro.",
     voci: ["LinkedIn e personal branding", "Articoli e approfondimenti", "Storytelling aziendale", "Libri celebrativi e progetti corporate", "Comunicazione culturale"],
-    links: [["Valorizza la tua attività", "/percorsi/comunicazione-professionale"], ["Libro d’impresa", "/percorsi/storia-impresa"]],
+    links: [["Valorizza la tua attività", "/percorsi/comunicazione-professionale"], ["Libro d’impresa", "/percorsi/storia-impresa"], ["LinkedIn su misura", "/contatti?motivo=progetto&tipo=linkedin"]],
     modo: "su misura",
   },
   {

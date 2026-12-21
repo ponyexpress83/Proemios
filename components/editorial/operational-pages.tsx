@@ -138,10 +138,10 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progett
             </p>
           ) : motivo === "progetto" ? (
             <p className="intro">
-              Archivi di famiglia, ricerche genealogiche, autobiografie, libri d’impresa e
-              comunicazione continuativa cambiano molto da un caso all’altro: per questo non
-              c’è un prezzo automatico. Lasci un briefing, un consulente lo legge e ti propone
-              un preventivo. Nessun impegno finché non confermi.
+              Ricerche e archivi, storie di famiglia, biografie, libri d’impresa, comunicazione,
+              promozione e ufficio stampa cambiano molto da un caso all’altro: per questo non
+              c’è un prezzo automatico. Lasci un briefing, un consulente lo legge, valuta tempi e
+              fattibilità e ti propone un preventivo. Nessun impegno finché non confermi.
             </p>
           ) : motivo === "consulenza" ? (
             <p className="intro">

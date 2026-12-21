@@ -231,6 +231,8 @@ export async function projectDetail(request: Request, actor: Actor, id: string) 
       members,
       // La scelta del cliente nel preventivo segue il progetto fino a chi ci lavora.
       humanOnly: await humanOnlyProject(access.project.quoteId),
+      // L'interfaccia mostra il caricamento solo se il server lo accetta (MANUSCRIPT_UPLOADS_ENABLED in produzione).
+      uploads: featureEnabled("manuscripts"),
     });
   }
   if (request.method !== "PATCH") throw notFound();
