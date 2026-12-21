@@ -106,6 +106,19 @@ describe("redesign: raccolta dei contatti", () => {
     expect(author?.subject).toBe("Richiesta di consulenza ricevuta · Proemios");
   });
 
+  it("progetto su misura · briefing con tipo e volume, nessun prezzo, contatto per il commerciale", async () => {
+    const lead = await postContact({ nome: "Gina Archivio", email: "gina.archivio@example.test", messaggio: "Lettere e foto del nonno, due scatole: vorremmo un libro di famiglia.", motivo: "progetto", progetto: "archivio", volume: 1 });
+    expect(lead.note).toContain("Progetto su misura: Archivio di famiglia");
+    expect(lead.note).toContain("Volume indicato: Più scatole o un archivio piccolo");
+    expect(lead.note).toContain("Nessun prezzo automatico");
+    expect(lead.note).not.toMatch(/€/);
+    expect((await eventsFor(lead.id)).map((e) => e.type)).toContain("lead.created");
+    // Un tipo inventato non passa: lo schema accetta solo il catalogo dei progetti su misura.
+    await db.delete(platform.requestLimits);
+    const { publicContact } = await import("@/lib/platform/public-forms");
+    await expect(publicContact(new Request(`${origin}/api/contatto`, { method: "POST", headers: { origin, "content-type": "application/json", "x-forwarded-for": "203.0.113.250" }, body: JSON.stringify({ nome: "X", email: "x@example.test", messaggio: "Un progetto qualsiasi da valutare.", motivo: "progetto", progetto: "inventato" }) }))).rejects.toMatchObject({ status: 422 });
+  });
+
   it("J/K · il report dell'analisi gratuita riceve solo numeri e rispetta le scelte di contatto", async () => {
     const lead = await postContact({ nome: "Elena Report", email: "elena.report@example.test", messaggio: "Vorrei ricevere il report delle statistiche del mio estratto.", motivo: "report-analisi", statistiche: stats });
     expect(lead.fonte).toBe("analisi");

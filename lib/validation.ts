@@ -1,3 +1,4 @@
+import { CUSTOM_PROJECT_KINDS } from "@/lib/custom-projects";
 import { z } from "zod";
 import { quoteDetailsSchema } from "./service-catalog";
 
@@ -151,7 +152,11 @@ export const contattoSchema = z.object({
    * «report-analisi»: chi ha usato l'analisi gratuita chiede il report via email.
    * «promozione»: proposta di promozione per un libro (anche già pubblicato), va al commerciale.
    */
-  motivo: z.enum(["assistenza", "consulenza", "report-analisi", "promozione"]).optional(),
+  motivo: z.enum(["assistenza", "consulenza", "report-analisi", "promozione", "progetto"]).optional(),
+  /** Con motivo «progetto»: progetto su misura senza prezzo automatico, va al commerciale. */
+  progetto: z.enum(CUSTOM_PROJECT_KINDS).optional(),
+  /** Volume di lavoro indicato dal cliente (0 piccolo, 1 medio, 2 ampio). */
+  volume: z.number().int().min(0).max(2).optional(),
   /** Con motivo «promozione»: a che punto è il libro. */
   statoLibro: z.enum(["pubblicato", "in-uscita", "da-pubblicare"]).optional(),
   consulenza: z.enum(["conoscitivo", "editoriale", "manoscritto"]).optional(),

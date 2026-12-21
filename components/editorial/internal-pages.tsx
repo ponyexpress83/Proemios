@@ -14,7 +14,7 @@ import {
   Agency,
   BeforeAfter,
 } from "./proemios";
-import { services, paths, serviceFaq, sharedFAQ } from "@/lib/editorial-content";
+import { services, paths, serviceFaq, sharedFAQ, serviceAreas } from "@/lib/editorial-content";
 import { METODO_FAQ } from "@/lib/home-faq";
 import { AreaAutoreDemo } from "@/components/home/arte-client";
 
@@ -316,6 +316,7 @@ function PathPage({ slug }: { slug: string }) {
               Queste tappe sono una traccia. Il piano effettivo viene adattato al progetto e
               condiviso prima dell’avvio.
             </p>
+            {"note" in p && p.note && <p className="path-note">{p.note}</p>}
           </div>
           <div className="detail-sidebar">
             <div className="detail-panel">
@@ -491,6 +492,28 @@ export function InternalPage({ route }: { route: string }) {
             <ServicesGrid />
           </div>
         </section>
+        <section className="section aree-sezione" aria-labelledby="aree-title">
+          <div className="container">
+            <Eyebrow>DALL’IDEA AI LETTORI</Eyebrow>
+            <h2 id="aree-title">Tutto quello che serve a un libro, <em>e a chi lo scrive.</em></h2>
+            <p className="aree-intro">Le aree «su misura» non hanno un prezzo automatico: lasci un briefing e un consulente ti prepara un preventivo.</p>
+            <ul className="aree">
+              {serviceAreas.map((a) => (
+                <li key={a.title} className="area">
+                  <p className="area__modo">{a.modo === "listino" ? "Nel preventivatore" : "Su misura"}</p>
+                  <h3>{a.title}</h3>
+                  <p>{a.text}</p>
+                  <ul>{a.voci.map((v) => <li key={v}>{v}</li>)}</ul>
+                  <p className="area__link">
+                    {a.links.map(([t, h]) => (
+                      <Link key={h} href={h} className="text-link">{t} <ArrowRight size={16} /></Link>
+                    ))}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="container">
             <h2>Troviamo l’intervento giusto.</h2>
@@ -632,6 +655,25 @@ export function InternalPage({ route }: { route: string }) {
             </>
           }
         />
+        <section className="section studio-arrivo" aria-labelledby="studio-title">
+          <div className="container studio-arrivo__inner">
+            <div>
+              <p className="studio-arrivo__stato">In arrivo</p>
+              <h2 id="studio-title">Proemios Studio</h2>
+              <p>
+                La piattaforma con cui lavoriamo ogni giorno, pensata per case editrici, agenzie,
+                studi di editing e organizzazioni culturali: progetti, briefing, revisioni,
+                versioni e approvazioni in un unico spazio, con il vostro marchio, i vostri ruoli e
+                il vostro catalogo.
+              </p>
+              <p className="studio-arrivo__nota">
+                Non è ancora disponibile per l’uso esterno. Oggi potete affidarci i servizi
+                editoriali; alla piattaforma possiamo lavorare insieme a un progetto pilota.
+              </p>
+            </div>
+            <a className="button" href="/contatti?motivo=progetto&tipo=studio">Richiedi informazioni <ArrowRight size={18} /></a>
+          </div>
+        </section>
         <Agency />
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="detail-grid container">

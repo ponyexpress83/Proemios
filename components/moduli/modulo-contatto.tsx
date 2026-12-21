@@ -8,6 +8,7 @@ import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } 
 import { Filetto } from "@/components/ui/primitivi";
 import { UI } from "@/config/copy";
 import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
+import { CUSTOM_PROJECTS, CUSTOM_PROJECT_KINDS, type CustomProjectKind } from "@/lib/custom-projects";
 
 type Stato = "compilazione" | "invio" | "inviato" | "errore";
 
@@ -17,6 +18,7 @@ export function ModuloContatto({
   demoMode = false,
   consulenze,
   tipoConsulenza,
+  progettoIniziale,
 }: {
   motivo?: string;
   quote?: string;
@@ -24,6 +26,8 @@ export function ModuloContatto({
   /** Con motivo «consulenza»: le voci attive del catalogo approvato (o della proposta predefinita). */
   consulenze?: ConsultationCatalog;
   tipoConsulenza?: ConsultationKind;
+  /** Con motivo «progetto»: il tipo di progetto su misura da cui si parte. */
+  progettoIniziale?: CustomProjectKind;
 }) {
   const voci = consulenze?.items.filter((i) => i.active) ?? [];
   const [tipo, setTipo] = useState<ConsultationKind | undefined>(
@@ -34,6 +38,8 @@ export function ModuloContatto({
   const [demoResponse, setDemoResponse] = useState(demoMode);
   const [scelte, setScelte] = useState<SceltaContatto>(sceltaIniziale);
   const [telefono, setTelefono] = useState("");
+  const [progetto, setProgetto] = useState<CustomProjectKind>(progettoIniziale ?? "archivio");
+  const [volume, setVolume] = useState<number | undefined>(undefined);
   const [statoLibro, setStatoLibro] = useState<"pubblicato" | "in-uscita" | "da-pubblicare">("pubblicato");
 
   async function invia(e: React.FormEvent<HTMLFormElement>) {
@@ -55,6 +61,7 @@ export function ModuloContatto({
           ...(motivo === "assistenza" ? { motivo: "assistenza" } : {}),
           ...(motivo === "consulenza" && tipo ? { motivo: "consulenza", consulenza: tipo } : {}),
           ...(motivo === "promozione" ? { motivo: "promozione", statoLibro } : {}),
+          ...(motivo === "progetto" ? { motivo: "progetto", progetto, ...(volume !== undefined ? { volume } : {}) } : {}),
           messaggio: `${motivo === "editor" ? "Richiesta: confronto con un editor.\n" : motivo === "assistenza" ? "Richiesta di assistenza su un progetto in corso.\n" : ""}${quote ? `Riferimento preventivo: ${quote}.\n` : ""}${String(fd.get("messaggio") ?? "")}`,
           ...scelteDaInviare(scelte, telefono.trim().length > 0),
           sito: String(fd.get("sito") ?? ""),
@@ -117,6 +124,28 @@ export function ModuloContatto({
         </fieldset>
       )}
 
+      {motivo === "progetto" && (
+        <>
+          <Campo id="ct-progetto" label="Che progetto hai in mente?">
+            {(p) => (
+              <select {...p} className="campo-select text-inchiostro w-full rounded-campo border border-filetto-forte bg-carta-alta px-3 py-3" value={progetto} onChange={(e) => { setProgetto(e.target.value as CustomProjectKind); setVolume(undefined); }}>
+                {CUSTOM_PROJECT_KINDS.map((k) => <option key={k} value={k}>{CUSTOM_PROJECTS[k].label}</option>)}
+              </select>
+            )}
+          </Campo>
+          <fieldset className="consult-choice">
+            <legend className="font-ui text-inchiostro text-sm font-medium">Quanto lavoro immagini? <span className="text-stampa font-normal">Facoltativo, serve a preparare il preventivo</span></legend>
+            {CUSTOM_PROJECTS[progetto].volume.map((label, i) => (
+              <label key={label} className={"consult-option consult-option--compact" + (volume === i ? " is-selected" : "")}>
+                <input type="radio" name="volume" value={i} checked={volume === i} onChange={() => setVolume(i)} />
+                <span><strong>{label}</strong></span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="glossa text-stampa pb-2">Per questi progetti non c’è un prezzo automatico: un consulente legge il tuo briefing e ti propone un preventivo su misura, senza impegno.</p>
+        </>
+      )}
+
       {motivo === "promozione" && (
         <fieldset className="consult-choice">
           <legend className="font-ui text-inchiostro text-sm font-medium">Il tuo libro è…</legend>
@@ -143,7 +172,7 @@ export function ModuloContatto({
       <Campo
         id="ct-msg"
         label={motivo === "promozione" ? "Il tuo libro" : "Il tuo progetto"}
-        hint={motivo === "promozione" ? "Titolo, genere, dove si trova (se è in vendita) e cosa vorresti ottenere." : "A che punto sei e cosa ti serve. Bastano due frasi."}
+        hint={motivo === "promozione" ? "Titolo, genere, dove si trova (se è in vendita) e cosa vorresti ottenere." : motivo === "progetto" ? CUSTOM_PROJECTS[progetto].hint : "A che punto sei e cosa ti serve. Bastano due frasi."}
         obbligatorio
       >
         {(p) => (
@@ -176,7 +205,7 @@ export function ModuloContatto({
       )}
 
       <Bottone type="submit" misura="grande" disabled={stato === "invio"}>
-        {stato === "invio" ? UI.caricamento : motivo === "consulenza" ? "Richiedi la consulenza" : motivo === "promozione" ? "Richiedi una proposta di promozione" : "Invia il messaggio"}
+        {stato === "invio" ? UI.caricamento : motivo === "consulenza" ? "Richiedi la consulenza" : motivo === "promozione" ? "Richiedi una proposta di promozione" : motivo === "progetto" ? "Richiedi un preventivo su misura" : "Invia il messaggio"}
       </Bottone>
     </form>
   );

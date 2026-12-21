@@ -181,3 +181,106 @@
 .proemios-public .operative:has(.form-layout) .form-layout > div:first-child a {
   color: var(--a-carta);
 }
+
+/* Servizi: le aree di lavoro dello studio, in schede carta con filetto. */
+.proemios-public .aree-intro {
+  max-width: 40rem;
+  color: var(--a-mute, #55545f);
+}
+.proemios-public .aree {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 14px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.proemios-public .area {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: 10px;
+  padding: 26px 24px 22px;
+  background: #fffdf9;
+  border: 1px solid rgb(32 35 49 / 0.16);
+  border-top: 2px solid var(--a-inchiostro, #202331);
+}
+.proemios-public .area h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+.proemios-public .area > p {
+  margin: 0;
+  color: var(--a-mute, #55545f);
+}
+.proemios-public .area__modo {
+  font-size: 0.72rem !important;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--a-corallo-testo, #b23a26) !important;
+}
+.proemios-public .area ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.93rem;
+}
+.proemios-public .area ul li {
+  padding: 6px 0;
+  border-top: 1px solid rgb(32 35 49 / 0.1);
+}
+.proemios-public .area__link {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+.proemios-public .area__link .text-link {
+  margin: 0;
+}
+.proemios-public .path-note {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--a-corallo, #f16650);
+  background: rgb(255 255 255 / 0.6);
+  font-size: 0.95rem;
+}
+
+/* Per agenzie: Proemios Studio annunciato, non venduto. */
+.proemios-public .studio-arrivo__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 48px;
+  align-items: end;
+  padding: clamp(28px, 4vw, 48px);
+  background: var(--a-notte, #131936);
+  color: var(--a-nebbia, #c9cbd8);
+}
+.proemios-public .studio-arrivo h2 {
+  margin: 6px 0 14px;
+  color: var(--a-carta, #f8f5ef);
+}
+.proemios-public .studio-arrivo .studio-arrivo__inner p {
+  max-width: 42rem;
+  color: var(--a-nebbia, #c9cbd8);
+}
+.proemios-public .studio-arrivo__stato {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid #ffb4a6;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffb4a6;
+}
+.proemios-public .studio-arrivo .studio-arrivo__inner .studio-arrivo__nota {
+  font-size: 0.92rem;
+  color: rgb(248 245 239 / 0.72);
+}
+@media (max-width: 760px) {
+  .proemios-public .studio-arrivo__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

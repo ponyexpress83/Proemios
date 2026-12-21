@@ -1,3 +1,4 @@
+import { CUSTOM_PROJECTS } from "@/lib/custom-projects";
 import { randomBytes, createHash } from "node:crypto";
 import { eq, and, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -275,7 +276,9 @@ export async function publicContact(request: Request, agency = false) {
   const consulenza = !agency && contact.success && contact.data.motivo === "consulenza" ? (contact.data.consulenza ?? "conoscitivo") : null;
   const stats = !agency && contact.success && contact.data.motivo === "report-analisi" ? (contact.data.statistiche ?? null) : null;
   const promozione = !agency && contact.success && contact.data.motivo === "promozione";
-  const topic = consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : promozione ? `Richiesta di promozione del libro (${PROMO_LABELS[contact.data.statoLibro ?? "pubblicato"]}).\n` : "";
+  const progetto = !agency && contact.success && contact.data.motivo === "progetto" ? (contact.data.progetto ?? "archivio") : null;
+  const volume = progetto && contact.success && contact.data.volume !== undefined ? CUSTOM_PROJECTS[progetto].volume[contact.data.volume] : null;
+  const topic = progetto ? `Progetto su misura: ${CUSTOM_PROJECTS[progetto].label}.${volume ? ` Volume indicato: ${volume}.` : ""} Nessun prezzo automatico: preventivo da preparare.\n` : consulenza ? `Richiesta di consulenza: ${CONSULTATION_LABELS[consulenza]}.\n` : stats ? "Report dell'analisi gratuita richiesto (solo statistiche, nessun testo ricevuto).\n" : promozione ? `Richiesta di promozione del libro (${PROMO_LABELS[contact.data.statoLibro ?? "pubblicato"]}).\n` : "";
   const requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
   const suppliedKey = request.headers.get("idempotency-key");
   if (suppliedKey && !z.string().uuid().safeParse(suppliedKey).success) throw new PlatformError(400, "INVALID_KEY", "Richiesta non valida.");
@@ -305,11 +308,11 @@ export async function publicContact(request: Request, agency = false) {
         note: topic + message,
       })
       .returning();
-    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : consulenza ? "consulenza" : promozione ? "promozione" : stats ? "analisi-gratuita" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
+    await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: agency ? "agenzie" : assistenza ? "assistenza" : consulenza ? "consulenza" : promozione ? "promozione" : progetto ? "progetto" : stats ? "analisi-gratuita" : "contatto", choices: formChoices({ marketingEmail: contact.success && !agency ? contact.data.consensoMarketing : false, marketingWhatsapp: contact.success && !agency ? contact.data.marketingWhatsapp : false, phone: Boolean(body.telefono), callback: preferred === "telefono", whatsappContact: preferred === "whatsapp" }) });
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
-    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
+    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : progetto ? "Nuovo progetto su misura" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
     await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,

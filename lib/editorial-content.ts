@@ -242,8 +242,8 @@ export const paths = [
   },
   {
     slug: "memoir",
-    title: "Voglio raccontare una storia vera",
-    short: "Ricordi, esperienze e testimonianze diventano un racconto.",
+    title: "Voglio scrivere la mia autobiografia",
+    short: "La tua vita, o quella di una persona cara, raccontata con la sua voce.",
     description:
       "Ricordi, documenti e interviste diventano il materiale di un racconto. Ti aiutiamo a trovare un filo, conservando il tuo punto di vista e concordando come trattare persone e vicende reali.",
     steps: [
@@ -327,6 +327,46 @@ export const paths = [
     color: "peach",
     icon: "bookmark",
   },
+  {
+    slug: "archivio-di-famiglia",
+    title: "Ho documenti, foto e lettere di famiglia",
+    short: "Dalla scatola dei ricordi a un libro di famiglia, ordinato e documentato.",
+    description:
+      "Lettere, diari, fotografie, documenti e testimonianze sono spesso dispersi o difficili da leggere. Li inventariamo, li trascriviamo e li ordiniamo in una cronologia; dove serve facciamo ricerca storica e genealogica sulle fonti disponibili. Poi trasformiamo il materiale in un progetto editoriale: una storia di famiglia, una biografia o un romanzo ispirato a fatti reali.",
+    steps: [
+      "Colloquio e inventario dei materiali",
+      "Digitalizzazione e trascrizione concordate",
+      "Ricostruzione cronologica, ricerca storica e genealogica",
+      "Interviste e testimonianze",
+      "Progetto del libro, scrittura e revisione",
+    ],
+    materials: [
+      "Lettere, diari, fotografie e documenti, anche in copia",
+      "Nomi, luoghi e date che conosci già",
+      "Persone che possono raccontare",
+    ],
+    note: "La ricerca genealogica e storica dipende dalle fonti esistenti e dall’accesso agli archivi: ti diciamo cosa è possibile verificare e cosa no, senza garantire risultati né certificazioni. Il modo di consegnare e restituire i materiali originali si concorda prima di iniziare.",
+    ctaHref: "/contatti?motivo=progetto&tipo=archivio",
+    color: "sage",
+    icon: "bookmark",
+  },
+  {
+    slug: "comunicazione-professionale",
+    title: "Voglio valorizzare la mia attività",
+    short: "Contenuti scritti con cura per professionisti, artisti e aziende.",
+    description:
+      "Articoli, profilo e post su LinkedIn, comunicati stampa e materiali che raccontano il tuo lavoro con la qualità di un testo editoriale. Partiamo da cosa fai e da chi vuoi raggiungere, costruiamo un piano di contenuti e lo scriviamo con te. Può diventare anche un libro professionale o una storia d’impresa.",
+    steps: [
+      "Obiettivi, pubblico e posizionamento",
+      "Piano editoriale dei contenuti",
+      "Scrittura e revisione, con la tua approvazione",
+      "Pubblicazione e misura dei risultati concordati",
+    ],
+    note: "Proemios scrive e coordina i contenuti; eventuali costi pubblicitari o di servizi di terzi sono separati e concordati prima. Nessuno può garantire uscite sui media, visibilità o risultati commerciali.",
+    ctaHref: "/contatti?motivo=progetto&tipo=comunicazione",
+    color: "sky",
+    icon: "business",
+  },
 ];
 export const workflow = [
   ["Raccontaci il progetto", "Partiamo dal testo, dall’idea e dalle tue aspettative."],
@@ -377,3 +417,60 @@ export const sharedFAQ: [string, string][] = [
     "Il numero di passaggi, le modalità di feedback e le approvazioni vengono stabiliti nel preventivo. Ogni fase ha una consegna riconoscibile.",
   ],
 ];
+
+/**
+ * Le aree di lavoro dello studio, dalla raccolta dei materiali alla promozione.
+ * «listino» = c'è un servizio con prezzo nel preventivatore; «su misura» = briefing e
+ * preventivo preparato dal commerciale, nessun prezzo automatico.
+ */
+export const serviceAreas = [
+  {
+    title: "Scrittura e progettazione editoriale",
+    text: "Per chi ha una storia o una competenza da trasformare in libro.",
+    voci: ["Ghostwriting", "Romanzi e sviluppo della trama", "Autobiografie, biografie e memorie", "Storie di famiglia e romanzi da fatti reali", "Saggi e libri professionali", "Libri aziendali e storie d’impresa"],
+    links: [["Scrittura e ghostwriting", "/servizi/ghostwriting"], ["Dall’idea al libro", "/percorsi/idea-da-sviluppare"]],
+    modo: "listino",
+  },
+  {
+    title: "Ricerca e raccolta documentale",
+    text: "Per i progetti che partono da materiali non ancora ordinati.",
+    voci: ["Inventario e organizzazione di documenti", "Digitalizzazione e trascrizione", "Lettere, diari e fotografie", "Ricostruzione cronologica", "Ricerca bibliografica e storica", "Ricerca genealogica, secondo le fonti disponibili", "Interviste e testimonianze", "Archivi personali e aziendali"],
+    links: [["Dall’archivio di famiglia al libro", "/percorsi/archivio-di-famiglia"], ["Chiedi un preventivo su misura", "/contatti?motivo=progetto&tipo=archivio"]],
+    modo: "su misura",
+  },
+  {
+    title: "Revisione e miglioramento dei testi",
+    text: "Per chi ha un testo e vuole che sia all’altezza della storia.",
+    voci: ["Valutazione del manoscritto e scheda editoriale", "Editing leggero, approfondito e strutturale", "Revisione stilistica", "Correzione bozze", "Revisione di testi scritti con il supporto dell’AI"],
+    links: [["Editing", "/servizi/editing"], ["Correzione bozze", "/servizi/correzione-bozze"]],
+    modo: "listino",
+  },
+  {
+    title: "Produzione e pubblicazione",
+    text: "Per arrivare al libro finito, stampato e in digitale.",
+    voci: ["Copertine e progetto grafico", "Impaginazione per la stampa", "Ebook (EPUB)", "Assistenza alla pubblicazione su Amazon KDP", "Scheda del libro e metadati", "Materiali grafici promozionali"],
+    links: [["Impaginazione", "/servizi/impaginazione"], ["Copertina", "/servizi/copertina"], ["Pubblicazione", "/servizi/pubblicazione"]],
+    modo: "listino",
+  },
+  {
+    title: "Promozione editoriale, artistica e culturale",
+    text: "Per far conoscere un libro, un autore o un progetto culturale.",
+    voci: ["Strategia di lancio", "Rilancio di libri già pubblicati", "Comunicati e ufficio stampa", "Promozione di autori e artisti", "Social e contenuti promozionali", "Amazon Ads e campagne, con budget separato"],
+    links: [["Promozione", "/servizi/promozione"], ["Ufficio stampa su misura", "/contatti?motivo=progetto&tipo=ufficio-stampa"]],
+    modo: "su misura",
+  },
+  {
+    title: "Professionisti e aziende",
+    text: "Per chi usa la scrittura per far crescere il proprio lavoro.",
+    voci: ["LinkedIn e personal branding", "Articoli e approfondimenti", "Storytelling aziendale", "Libri celebrativi e progetti corporate", "Comunicazione culturale"],
+    links: [["Valorizza la tua attività", "/percorsi/comunicazione-professionale"], ["Libro d’impresa", "/percorsi/storia-impresa"]],
+    modo: "su misura",
+  },
+  {
+    title: "Case editrici e agenzie",
+    text: "Servizi editoriali per chi pubblica, e una piattaforma in arrivo.",
+    voci: ["Editing, correzione e impaginazione per conto terzi", "Proemios Studio, la piattaforma di lavoro editoriale: in arrivo"],
+    links: [["Per case editrici e agenzie", "/per-agenzie"]],
+    modo: "su misura",
+  },
+] as const;

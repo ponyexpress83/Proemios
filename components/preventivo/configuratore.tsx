@@ -442,7 +442,13 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
         <div className="min-h-[22rem]">
           <h2 ref={question} tabIndex={-1} className="wizard-question">{TITLES[current]}</h2>
           {current === "tipo" && (
-            <Griglia>{TIPI_PROGETTO.map((o) => <Opzione key={o.valore} scelta={s.tipo === o.valore} label={o.label} nota={o.nota} onClick={() => { agg("tipo", o.valore); if (o.valore === "memoir" && !s.statoTesto) { agg("statoTesto", "solo-materiali"); } if (o.valore === "solo-grafica") agg("statoTesto", "finito-revisionato"); }} />)}</Griglia>
+            <>
+              <Griglia>{TIPI_PROGETTO.map((o) => <Opzione key={o.valore} scelta={s.tipo === o.valore} label={o.label} nota={o.nota} onClick={() => { agg("tipo", o.valore); if (o.valore === "memoir" && !s.statoTesto) { agg("statoTesto", "solo-materiali"); } if (o.valore === "solo-grafica") agg("statoTesto", "finito-revisionato"); }} />)}</Griglia>
+              <p className="glossa text-stampa mt-6" data-testid="su-misura">
+                Parti da un archivio di famiglia, una ricerca genealogica, un libro d’impresa o vuoi una comunicazione continuativa? Qui il prezzo non si calcola in automatico:{" "}
+                <a href="/contatti?motivo=progetto" className="text-inchiostro underline underline-offset-2">chiedi un preventivo su misura</a>.
+              </p>
+            </>
           )}
           {current === "testo" && (
             <Griglia>{STATI_TESTO.map((o) => <Opzione key={o.valore} scelta={s.statoTesto === o.valore} label={o.label} nota={o.nota} onClick={() => agg("statoTesto", o.valore)} />)}</Griglia>

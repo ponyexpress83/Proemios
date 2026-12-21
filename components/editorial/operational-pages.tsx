@@ -1,3 +1,4 @@
+import type { CustomProjectKind } from "@/lib/custom-projects";
 import { featureEnabled } from "@/lib/platform/launch";
 import { demoAttiva } from "@/lib/demo";
 import type { QuotePrefill } from "@/lib/quote-brief";
@@ -79,7 +80,7 @@ export function AnalysisPage({ retention }: { retention: number }) {
     </section>
   );
 }
-export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { motivo?: string; quote?: string; consulenze?: ConsultationCatalog; tipoConsulenza?: ConsultationKind }) {
+export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progetto }: { motivo?: string; quote?: string; consulenze?: ConsultationCatalog; tipoConsulenza?: ConsultationKind; progetto?: CustomProjectKind }) {
   const scelta = motivo === "consulenza" && tipoConsulenza ? consulenze?.items.find((i) => i.key === tipoConsulenza && i.active) : undefined;
   return (
     <section className="operative">
@@ -92,12 +93,20 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { mot
                 ? "ASSISTENZA SUL TUO PROGETTO"
                 : motivo === "consulenza"
                 ? "CONSULENZE"
+                : motivo === "progetto"
+                ? "PROGETTO SU MISURA"
                 : quote
                 ? "PARLIAMO DEL TUO PREVENTIVO"
                 : "PARLIAMONE"}
           </Eyebrow>
           {scelta ? (
             <h1>{scelta.title}</h1>
+          ) : motivo === "progetto" ? (
+            <h1>
+              Raccontaci il progetto,
+              <br />
+              lo <em>costruiamo su misura.</em>
+            </h1>
           ) : motivo === "promozione" ? (
             <h1>
               Il tuo libro merita
@@ -127,6 +136,13 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { mot
               presentazione e primi lettori. Raccontaci il libro e cosa vorresti ottenere: ti
               mandiamo una proposta su misura, senza impegno.
             </p>
+          ) : motivo === "progetto" ? (
+            <p className="intro">
+              Archivi di famiglia, ricerche genealogiche, autobiografie, libri d’impresa e
+              comunicazione continuativa cambiano molto da un caso all’altro: per questo non
+              c’è un prezzo automatico. Lasci un briefing, un consulente lo legge e ti propone
+              un preventivo. Nessun impegno finché non confermi.
+            </p>
           ) : motivo === "consulenza" ? (
             <p className="intro">
               Un professionista al tuo fianco. Scegli il tipo di incontro: ti scriviamo per
@@ -150,7 +166,7 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza }: { mot
         </div>
         <div className="form-card">
           <FormDemoNotice />
-          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} consulenze={consulenze} tipoConsulenza={tipoConsulenza} />
+          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} consulenze={consulenze} tipoConsulenza={tipoConsulenza} progettoIniziale={progetto} />
           <WhatsappInline pathname="/contatti" />
         </div>
       </div>

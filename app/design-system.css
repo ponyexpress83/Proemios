@@ -585,3 +585,13 @@ body.has-mobile-cta a.whatsapp-fab {
   hyphens: auto;
   color: var(--pm-notte);
 }
+.consult-option--compact {
+  align-items: center;
+  min-height: 0;
+}
+.consult-option--compact input {
+  margin-top: 0;
+  /* la regola globale dei campi dà 48px anche ai radio: qui l'area cliccabile è l'intera etichetta */
+  height: auto;
+  min-height: 0;
+}

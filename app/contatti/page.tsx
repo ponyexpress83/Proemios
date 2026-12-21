@@ -1,3 +1,4 @@
+import { customProjectKind } from "@/lib/custom-projects";
 import { ContactPage } from "@/components/editorial/operational-pages";
 import type { Metadata } from "next";
 import { metadatiPagina } from "@/lib/seo";
@@ -28,9 +29,9 @@ export default async function ContattiPage({
   searchParams: Promise<{ motivo?: string; quote?: string; tipo?: string }>;
 }) {
   const sp = await searchParams;
-  const motivo = sp.motivo === "editor" || sp.motivo === "assistenza" || sp.motivo === "consulenza" || sp.motivo === "promozione" ? sp.motivo : undefined;
+  const motivo = sp.motivo === "editor" || sp.motivo === "assistenza" || sp.motivo === "consulenza" || sp.motivo === "promozione" || sp.motivo === "progetto" ? sp.motivo : undefined;
   const quote =
     sp.quote && /^(demo-[a-z]+-\d+|[0-9a-f-]{36})$/.test(sp.quote) ? sp.quote : undefined;
   const tipo = CONSULTATION_KINDS.includes(sp.tipo as ConsultationKind) ? (sp.tipo as ConsultationKind) : undefined;
-  return <ContactPage motivo={motivo} quote={quote} consulenze={motivo === "consulenza" ? await consulenze() : undefined} tipoConsulenza={tipo} />;
+  return <ContactPage motivo={motivo} quote={quote} consulenze={motivo === "consulenza" ? await consulenze() : undefined} tipoConsulenza={tipo} progetto={motivo === "progetto" ? customProjectKind(sp.tipo) : undefined} />;
 }
