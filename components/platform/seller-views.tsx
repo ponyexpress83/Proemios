@@ -1,8 +1,8 @@
 "use client";
 /**
- * Home del venditore e assistente commerciale. Ogni indicatore si apre sulle
- * trattative che lo compongono; l'assistente restituisce solo una bozza da
- * rileggere e inviare a mano: niente invii, sconti o impegni automatici.
+ * Home del venditore ed Ernesto, l'assistente commerciale. Ogni indicatore si
+ * apre sulle trattative che lo compongono; Ernesto segnala, propone azioni da
+ * confermare e scrive bozze: niente invii, sconti o impegni automatici.
  */
 import { useState } from "react";
 import { api, useLoad, useRun, Tag, Card } from "./crm-views";
@@ -33,6 +33,7 @@ export function SellerHomeView() {
   const current = d.buckets.find((b) => b.key === open);
   return (
     <>
+      <ErnestoToday />
       <p>{d.totals.open} trattative aperte per {d.totals.potentialValue.toLocaleString("it-IT")} € + IVA di valore potenziale · {d.totals.won} vinte · {d.totals.lost} perse. Le fasi vengono dai fatti (proposte, accettazioni, incassi), come nel Kanban.</p>
       <p><small>Permessi dei contatti aperti: {d.totals.byConsent.marketing} con promozioni autorizzate · {d.totals.byConsent.requestOnly} solo sulla richiesta · {d.totals.byConsent.revoked} con consenso revocato · {d.totals.byConsent.doNotContact} da non contattare. Le offerte si inviano solo sui canali autorizzati: il sistema blocca le altre.</small></p>
       <div className="studio-indicators">
@@ -67,26 +68,118 @@ export function SellerHomeView() {
 }
 
 type Draft = { channel: string; subject: string | null; draft: string; points: string[]; cautions: string[] };
-export function SalesAssistant({ dealId }: { dealId: string }) {
-  const { run, busy, feedback } = useRun();
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const PURPOSES: Array<[string, string]> = [["follow_up", "Ricontatto"], ["reply", "Risposta all'ultimo messaggio"], ["objection", "Risposta a un dubbio"], ["call_summary", "Sintesi di una telefonata"]];
+type Signal = { key: string; level: "alta" | "media" | "bassa"; text: string; suggestion: string };
+type Pending = { id: string; kind: string; summary: string; token?: string; status?: string; expiresAt: string };
+type ChatDraft = { purpose: string; channel: string; subject: string | null; text: string; allowed: boolean; cautions: string[] };
+const LEVEL = { alta: "warn", media: undefined, bassa: undefined } as const;
+
+/** Panoramica di oggi: le trattative da guardare per prime, con i motivi (regole, non AI). */
+export function ErnestoToday() {
+  const t = useLoad<{ deals: Array<{ id: string; title: string; contact: string | null; stage: string; score: number; signals: Signal[] }> }>("crm/ernesto/today");
+  if (t.error) return <p className="platform-error">{t.error}</p>;
+  if (!t.data) return null;
+  const top = t.data.deals.filter((d) => d.signals.length).slice(0, 5);
   return (
-    <Card title="Assistente commerciale" action={<Tag>Solo bozze</Tag>}>
-      <p><small>Scrive una bozza a partire dalla trattativa e dalle ultime attività. Non invia nulla, non propone sconti né impegni: rileggi, correggi e invia tu dal canale che il cliente ha autorizzato.</small></p>
+    <Card title="Ernesto · da guardare oggi" action={<Tag>Regole, non stime</Tag>}>
+      {!top.length ? <p className="platform-empty">Nessuna trattativa con segnali importanti oggi.</p> : top.map((d) => (
+        <div className="platform-row" key={d.id}>
+          <span><strong><a href={`/spazio?tab=deals&deal=${d.id}`}>{d.title}</a></strong><small>{d.contact ?? "cliente"} · {d.stage}</small>{d.signals.map((s) => <small key={s.key}><Tag tone={LEVEL[s.level]}>{s.level}</Tag> {s.text}</small>)}</span>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** Pannello di Ernesto sulla trattativa: segnali, proposte da confermare, bozze. Niente parte senza il tuo clic. */
+export function SalesAssistant({ dealId }: { dealId: string }) {
+  const info = useLoad<{ analysis: { signals: Signal[]; nextAction: { text: string; at: string } | null }; channels: { request: Channel[]; promotional: Channel[] }; pending: Pending[] }>(`crm/ernesto/deals/${dealId}`);
+  const status = useLoad<{ ai: { enabled: boolean; reason: string | null } }>("crm/ernesto/status");
+  const { run, busy, feedback } = useRun(info.reload);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [proposals, setProposals] = useState<Pending[]>([]);
+  const [chat, setChat] = useState<{ answer: string; drafts: ChatDraft[] } | null>(null);
+  const [panel, setPanel] = useState<"" | "message" | "approval" | "followup" | "chat">("");
+  const aiOn = Boolean(status.data?.ai.enabled);
+  const PURPOSES: Array<[string, string]> = [["follow_up", "Ricontatto"], ["reply", "Risposta all'ultimo messaggio"], ["objection", "Risposta a un dubbio"], ["call_summary", "Sintesi di una telefonata"]];
+  const propose = (kind: string, payload: Record<string, unknown>) => run(async () => { const p = await api<Pending>(`crm/ernesto/deals/${dealId}/propose`, "POST", { kind, payload }); setProposals((x) => [p, ...x]); setPanel(""); }, "Proposta pronta: controllala e conferma.");
+  const decide = (p: Pending, decision: "confirm" | "reject") => run(async () => { await api(`crm/ernesto/actions/${p.id}`, "POST", { token: p.token, decision }); setProposals((x) => x.filter((y) => y.id !== p.id)); }, decision === "confirm" ? "Fatto." : "Proposta annullata.");
+  const next = info.data?.analysis.nextAction;
+  return (
+    <Card title="Ernesto" action={<Tag>Propone, decidi tu</Tag>}>
+      <p><small>Ernesto legge la trattativa con i tuoi permessi, segnala cosa conta e prepara azioni e bozze. Non invia messaggi, non applica sconti e non cambia nulla finché non confermi.</small></p>
       {feedback}
-      <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const notes = String(f.get("notes") ?? "").trim(); run(async () => { const r = await api<{ draft: Draft }>(`crm/deals/${dealId}/assistant`, "POST", { purpose: f.get("purpose"), ...(notes ? { notes } : {}) }); setDraft(r.draft); }, "Bozza pronta."); }}>
-        <label>Cosa ti serve<select name="purpose">{PURPOSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label>Indicazioni (facoltative)<textarea name="notes" rows={2} maxLength={3000} placeholder="Es. ha chiesto i tempi dell'editing" /></label>
-        <button className="platform-button" disabled={busy}>Prepara la bozza</button>
-      </form>
+      {info.error ? <p className="platform-error">{info.error}</p> : null}
+      {info.data ? (
+        info.data.analysis.signals.length
+          ? <ul className="ernesto-signals">{info.data.analysis.signals.map((s) => <li key={s.key}><Tag tone={LEVEL[s.level]}>{s.level}</Tag> {s.text} <small>{s.suggestion}</small></li>)}</ul>
+          : <p className="platform-empty">Nessun segnale: la trattativa è in ordine.</p>
+      ) : <p role="status">Analisi…</p>}
+      {info.data ? <p><small>Canali sulla richiesta: {info.data.channels.request.map((c) => CHANNEL_LABELS[c]).join(", ") || "nessuno"} · offerte: {info.data.channels.promotional.map((c) => CHANNEL_LABELS[c]).join(", ") || "nessuna"}</small></p> : null}
+      <div className="platform-inline" role="group" aria-label="Azioni di Ernesto">
+        <button className="platform-text-button" disabled={busy} onClick={info.reload}>Analizza trattativa</button>
+        <button className="platform-text-button" disabled={busy || !aiOn} title={aiOn ? "" : status.data?.ai.reason ?? ""} onClick={() => setPanel(panel === "message" ? "" : "message")}>Prepara messaggio</button>
+        <button className="platform-text-button" disabled={busy} onClick={() => (next ? propose("next_action", { nextAction: next.text, nextActionAt: next.at }) : setPanel(panel === "followup" ? "" : "followup"))}>Programma follow-up</button>
+        <button className="platform-text-button" disabled={busy} onClick={() => setPanel(panel === "approval" ? "" : "approval")}>Chiedi approvazione</button>
+        <button className="platform-text-button" disabled={busy || !aiOn} title={aiOn ? "" : status.data?.ai.reason ?? ""} onClick={() => setPanel(panel === "chat" ? "" : "chat")}>Chiedi a Ernesto</button>
+      </div>
+      {!aiOn && status.data ? <p><small>Bozze e domande libere non disponibili: {status.data.ai.reason}</small></p> : null}
+      {panel === "followup" ? (
+        <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); propose("next_action", { nextAction: String(f.get("what")), nextActionAt: new Date(String(f.get("when"))).toISOString() }); }}>
+          <label>Cosa<input name="what" required minLength={3} maxLength={300} defaultValue="Ricontattare il cliente" /></label>
+          <label>Quando<input name="when" type="datetime-local" required /></label>
+          <button className="platform-button" disabled={busy}>Prepara</button>
+        </form>
+      ) : null}
+      {panel === "approval" ? (
+        <form className="platform-form" onSubmit={(e) => { e.preventDefault(); propose("approval", { reason: String(new FormData(e.currentTarget).get("reason")), quoteId: null }); }}>
+          <label>Cosa chiedi a Valerio e perché<textarea name="reason" required minLength={10} maxLength={1000} rows={3} placeholder="Es. il cliente chiede il pagamento in tre rate" /></label>
+          <button className="platform-button" disabled={busy}>Prepara la richiesta</button>
+        </form>
+      ) : null}
+      {panel === "message" ? (
+        <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const notes = String(f.get("notes") ?? "").trim(); run(async () => { const r = await api<{ draft: Draft }>(`crm/deals/${dealId}/assistant`, "POST", { purpose: f.get("purpose"), ...(notes ? { notes } : {}) }); setDraft(r.draft); }, "Bozza pronta."); }}>
+          <label>Cosa ti serve<select name="purpose">{PURPOSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label>Indicazioni (facoltative)<textarea name="notes" rows={2} maxLength={3000} placeholder="Es. ha chiesto i tempi dell'editing" /></label>
+          <button className="platform-button" disabled={busy}>Prepara la bozza</button>
+        </form>
+      ) : null}
+      {panel === "chat" ? (
+        <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const message = String(new FormData(e.currentTarget).get("message") ?? "").trim(); run(async () => { const r = await api<{ answer: string; drafts: ChatDraft[]; actions: Pending[] }>("crm/ernesto/chat", "POST", { message, dealId }); setChat({ answer: r.answer, drafts: r.drafts }); setProposals((x) => [...r.actions, ...x]); }, "Risposta pronta."); }}>
+          <label>Domanda<textarea name="message" required maxLength={2000} rows={2} placeholder="Es. come rispondo al dubbio sul prezzo?" /></label>
+          <button className="platform-button" disabled={busy}>Chiedi</button>
+        </form>
+      ) : null}
+      {chat ? (
+        <div className="crm-preview" role="region" aria-label="Risposta di Ernesto">
+          <p>{chat.answer}</p>
+          {chat.drafts.map((d, i) => (
+            <div key={i}>
+              <h3>Bozza ({d.channel}){d.subject ? `: ${d.subject}` : ""}{!d.allowed ? " · canale non ammesso" : ""}</h3>
+              <textarea className="crm-pre" rows={6} defaultValue={d.text} aria-label="Testo della bozza" style={{ width: "100%" }} />
+              {d.cautions.length ? <ul>{d.cautions.map((c, j) => <li key={j}>{c}</li>)}</ul> : null}
+              <button className="platform-text-button" onClick={() => navigator.clipboard?.writeText(d.text)}>Copia il testo</button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {draft ? (
-        <div className="crm-preview" role="region" aria-label="Bozza dell'assistente">
+        <div className="crm-preview" role="region" aria-label="Bozza di Ernesto">
           <h3>Bozza ({draft.channel}){draft.subject ? `: ${draft.subject}` : ""}</h3>
           <textarea className="crm-pre" rows={8} defaultValue={draft.draft} aria-label="Testo della bozza" style={{ width: "100%" }} />
           {draft.points.length ? <ul>{draft.points.map((p, i) => <li key={i}>{p}</li>)}</ul> : null}
           {draft.cautions.length ? <><strong>Da verificare prima di inviare</strong><ul>{draft.cautions.map((p, i) => <li key={i}>{p}</li>)}</ul></> : null}
           <button className="platform-text-button" onClick={() => navigator.clipboard?.writeText(draft.draft)}>Copia il testo</button>
+        </div>
+      ) : null}
+      {proposals.length ? (
+        <div role="region" aria-label="Da confermare">
+          <h3>Da confermare</h3>
+          {proposals.map((p) => (
+            <div className="platform-row" key={p.id}>
+              <span>{p.summary}<small>Scade alle {new Date(p.expiresAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</small></span>
+              <span><button className="platform-button" disabled={busy} onClick={() => decide(p, "confirm")}>Conferma</button> <button className="platform-text-button" disabled={busy} onClick={() => decide(p, "reject")}>Annulla</button></span>
+            </div>
+          ))}
         </div>
       ) : null}
     </Card>
