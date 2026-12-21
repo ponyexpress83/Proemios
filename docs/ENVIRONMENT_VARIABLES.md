@@ -52,7 +52,10 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `MCP_ENABLED` | 0 | 1 accende `/api/mcp` |
 | `ROBOTS_BLOCK_AI_TRAINING` | 0 | 1 esclude i crawler di addestramento AI |
 | `PROEMIOS_PRODUCTION_READY` | 0 | 1 apre l'indicizzazione: solo a checklist completata |
-| `PROEMIOS_LAUNCH_SCOPE` | (vuota) | Solo in produzione. Vuota = lancio limitato: pagamento, caricamento dei manoscritti, analisi e lavorazioni AI e accettazione delle proposte spenti dal server. `completo` solo dopo l'approvazione dei documenti legali e le prove reali (`docs/GO_NO_GO_LANCIO_LIMITATO.md`) |
+| `CHECKOUT_ENABLED` | (vuota) | Solo in produzione: 1 accende il pagamento online. Senza, checkout rifiutato dal server anche con le chiavi Stripe |
+| `MANUSCRIPT_UPLOADS_ENABLED` | (vuota) | Solo in produzione: 1 accetta il caricamento dei manoscritti nei progetti |
+| `CONTRACT_ACCEPTANCE_ENABLED` | (vuota) | Solo in produzione: 1 permette di accettare le proposte (contratto); solo dopo l'approvazione legale delle condizioni di vendita |
+| `ERNESTO_ENABLED` | (vuota) | 1 accende la parte AI di Ernesto (bozze, domande libere), in ogni ambiente; serve anche `salesAssistant: true` e `salesMonthlyCapUsd` nelle regole dell'AI. Analisi, follow-up e approvazioni funzionano anche senza. Indipendente da `EDITORIAL_AI_ENABLED` |
 | `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | vuoto | GA4 dopo il consenso; prima va aggiornata la pagina cookie |
 | `NEXT_PUBLIC_CALENDAR_URL` | vuoto | link per prenotare una chiamata |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | vuoto | sostituisce il numero WhatsApp Business confermato in `config/brand.ts` (solo cifre con prefisso); `off` spegne il pulsante. Il clic non crea contatti |

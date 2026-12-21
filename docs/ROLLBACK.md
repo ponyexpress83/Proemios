@@ -13,7 +13,12 @@ Data: 12/12/2026. Cosa fare se dopo un rilascio qualcosa non va. Dal più legger
 | Email sbagliate | Cabina di regia → Sospendi la manutenzione frequente | la coda non parte |
 | Abuso degli strumenti per assistenti | `MCP_ENABLED=0` | `/api/mcp` risponde 404 |
 | Il sito non deve essere indicizzato | `PROEMIOS_PRODUCTION_READY=0` | robots chiude tutto, pagine `noindex` |
-| Pagamento, file, AI o proposte aperti per errore in produzione | togliere `PROEMIOS_LAUNCH_SCOPE` (o un valore diverso da `completo`) | torna il lancio limitato «richieste e preventivi» |
+| Pagamento aperto per errore in produzione | togliere `CHECKOUT_ENABLED` | checkout rifiutato dal server, il preventivatore torna a «chiedi la proposta» |
+| Caricamento dei manoscritti aperto per errore | togliere `MANUSCRIPT_UPLOADS_ENABLED` | upload dei manoscritti rifiutato |
+| Accettazione delle proposte aperta per errore | togliere `CONTRACT_ACCEPTANCE_ENABLED` | conferma assistita dal consulente |
+| Ernesto (parte AI) da fermare | togliere `ERNESTO_ENABLED` o `salesAssistant` nelle regole | restano analisi e proposte da confermare, senza chiamate al modello |
+| Lavorazioni AI editoriali da fermare | togliere `EDITORIAL_AI_ENABLED` | nessuna lavorazione parte; Ernesto non ne risente |
+| HubSpot collegato al portale sbagliato | togliere o correggere `HUBSPOT_PORTAL_ID` | nessuna chiamata a HubSpot, eventi in coda |
 | Il team vuole il CRM interno | `NEXT_PUBLIC_CRM_MODE=platform` | tornano le schede nascoste; nessun dato perso |
 
 Una variabile cambiata vale dal redeploy successivo.
