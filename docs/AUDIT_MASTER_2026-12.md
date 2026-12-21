@@ -229,3 +229,40 @@ Prove:
 | Tracciamento | eventi senza dati personali, già verificati nei test esistenti; nessun nuovo evento |
 
 Rollback: revert del commit «Prompt 05». Scritto nel codice e verificato in locale; non ancora visto sull'anteprima; produzione invariata.
+
+## 11. Prompt 06: area autore, contratti, Stripe, fatture, ordine (21 dicembre 2026)
+
+**Esito: PRONTO CON LIMITAZIONI DOCUMENTATE.** Il percorso esisteva già ed è coperto da test di integrazione: non l'ho riscritto.
+
+| Requisito | Dove | Prova (test di integrazione, provider simulati) |
+|---|---|---|
+| Ruolo privilegiato non selezionabile alla registrazione, identità non verificate fuori | `lib/auth.ts` | «signup cannot select a staff role…» PASS |
+| Verifica email, recupero accesso, revoca della sessione | Better Auth | «verifies email…», «revocation invalidates…» PASS |
+| Isolamento fra autori e fra venditori | `lib/platform/access.ts` | «persists separate projects…», «seller … cannot see another seller's data» PASS |
+| Proposta versionata, scadenza, accettazione prima del pagamento | `acceptQuote`, `contracts.ts` | «requires economic conditions, versions acceptance…» PASS |
+| Prezzi dal browser rifiutati | `payments.ts` | «rejects browser prices…» PASS |
+| Webhook firmato, eventi doppi, pagamento asincrono | `app/api/webhooks/stripe` | «requires a valid Stripe signature…», «processes duplicate events only once» PASS |
+| Modalità, ordine, importo o account non corrispondenti | `payments.ts` | «rejects mismatched mode, order, amount…» PASS |
+| Pagamento verificato dopo scadenza o fallimento, un solo progetto | `payments.ts` | «keeps a verified payment… opens one project only» PASS |
+| Rimborsi fuori ordine, quattro occhi | `payments.ts` | «retains out-of-order refunds…», «four eyes» PASS |
+| Recesso entro 14 giorni | `contractWithdraw` | «lets a consumer withdraw online…» PASS |
+| Fattura dopo l'incasso, nessun doppione, PDF solo al titolare | `lib/platform/invoices` | «queues the invoice with the payment…» PASS |
+| Rate entro la regola, oltre serve approvazione | `schedule.ts` | «grants company installments within the rule…» PASS |
+
+**Modifica:** la registrazione dichiara le due accettazioni come distinte. I termini di utilizzo si accettano alla registrazione, le condizioni di vendita con la scheda d'ordine prima di ogni acquisto (`components/platform/auth-form.tsx`). Il registro versionato di entrambe le accettazioni appartiene al 06B.
+
+| Integrazione | Stato |
+|---|---|
+| Stripe in modalità test | **BLOCKED**: nessuna chiave di test in questo ambiente. Il webhook è provato con la firma vera di Stripe su un segreto sintetico e con il provider simulato |
+| Fatture in Cloud sandbox | **BLOCKED**: simulato; nessuna fattura reale. Le regole fiscali vanno validate dal commercialista |
+| HubSpot | **BLOCKED** (vedi §10) |
+
+**Decisioni legali che bloccano funzioni (non le risolve il codice):**
+- testi di condizioni generali, termini e informativa approvati da un legale;
+- applicabilità della legge 132/2025 art. 13 e dell'AI Act alle prestazioni;
+- clausole sul diritto d'autore;
+- recesso per servizi personalizzati iniziati.
+
+Fino ad allora niente checkout reale (gate P0 del 06B).
+
+Rollback: revert del commit «Prompt 06». Produzione invariata.

@@ -30,7 +30,8 @@ Dettagli e misure: `docs/AUDIT_MASTER_2026-12.md`. Sicurezza delle dipendenze: `
 | 03 Architettura, permessi, multi-tenant | **completato con limitazioni documentate**: `docs/ADR_003_TENANCY_E_PERMESSI.md` (un'azienda per installazione nel B2C, ingresso del secondo tenant con RLS nel Prompt 12, matrice dei permessi generata dal codice, ruoli del team proposti, modello dati del 06B); `tests/rbac-team.test.ts`. Tenant A/B non implementato per scelta |
 | 04 Vault, Kalamos, conservazione | **completato con limitazioni documentate**: `docs/VAULT_THREAT_MODEL.md`; prova di rete di Kalamos (`npm run verify:kalamos`: 0 fughe su 45 richieste, memoria del browser pulita, nessuna traccia in email, log e database locali). Blob privato, download autenticato, SHA-256 e versioni già nel codice. **P0 aperti**: antivirus, prova sull'anteprima, backup e ripristino, DPA, conservazione da approvare |
 | 05 Preventivatore, lead, HubSpot | **completato con limitazioni documentate** (audit §10): caso di riferimento 1.877 € → 2.289,94 € bloccato da un test, prima domanda visibile su telefono, tre esiti con nome. HubSpot e Resend reali BLOCKED senza credenziali |
-| 06–12 | in corso, nell'ordine |
+| 06 Area autore, contratti, Stripe, fatture | **completato con limitazioni documentate** (audit §11): requisiti già coperti da test di integrazione; la registrazione separa termini di utilizzo e condizioni di vendita. Stripe test e Fatture in Cloud sandbox BLOCKED senza credenziali |
+| 07–12 | in corso, nell'ordine (06B prima del 07) |
 | 06B Contratti, briefing, comunicazioni | **inserito nella roadmap** (`docs/ROADMAP_06B_CONTRATTI.md`): architettura nel 03, integrazioni nel 04–06, completamento prima del 07. Nulla implementato |
 
 ## Sprint B–E (non iniziati)

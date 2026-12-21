@@ -214,10 +214,13 @@ export function AuthForm({
             </>
           ) : null}
           {mode === "register" ? (
+            <>
             <label className="platform-check">
               <input type="checkbox" name="privacy" required />
-              Ho letto l’<Link href="/privacy">informativa privacy</Link> e i <Link href="/termini">termini di utilizzo</Link>.
+              Ho letto l’<Link href="/privacy">informativa privacy</Link> e accetto i <Link href="/termini">termini di utilizzo</Link> del sito.
             </label>
+            <small>Le condizioni di vendita sono un’altra cosa: le leggi e le accetti a parte, con la scheda d’ordine, prima di ogni acquisto.</small>
+            </>
           ) : null}
           {error ? <p role="alert" className="platform-error">{error}</p> : null}
           {notice ? <p role="status" className="platform-notice">{notice}</p> : null}
