@@ -56,7 +56,7 @@ export async function sellerHome(actor: Actor, now = new Date()) {
   const bucket = (key: string, label: string, hint: string, filter: (d: (typeof list)[number]) => boolean): Bucket => ({ key, label, hint, deals: open.filter(filter).map(card) });
   const quietSince = (d: (typeof list)[number]) => (d.deal.lastActivityAt ?? d.deal.updatedAt).getTime();
   const buckets: Bucket[] = [
-    bucket("new", "Nuovi contatti", `Ricevuti nelle ultime ${rules.newLeadHours} ore e ancora senza proposta`, (d) => d.stage === "received" && d.deal.createdAt.getTime() > now.getTime() - rules.newLeadHours * HOUR),
+    bucket("new", "Nuovi contatti", `Ricevuti nelle ultime ${rules.newLeadHours} ore e ancora senza proposta`, (d) => ["received", "quote_in_progress"].includes(d.stage) && d.deal.createdAt.getTime() > now.getTime() - rules.newLeadHours * HOUR),
     bucket("urgent", "Urgenti", "Priorità alta o urgente", (d) => ["urgent", "high"].includes(d.deal.priority)),
     bucket("today", "Da fare oggi", "Prossima azione in scadenza oggi", (d) => Boolean(d.deal.nextActionAt && d.deal.nextActionAt >= startToday && d.deal.nextActionAt < endToday)),
     bucket("overdue", "In ritardo", "Prossima azione già scaduta", (d) => Boolean(d.deal.nextActionAt && d.deal.nextActionAt < startToday)),

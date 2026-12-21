@@ -534,6 +534,13 @@ describe("seller home and sales assistant (drafts only)", () => {
     const home = await data(await call("seller", "crm/seller"));
     const ids = (key: string) => home.buckets.find((b: { key: string }) => b.key === key).deals.map((d: { id: string }) => d.id);
     expect(ids("new")).toContain(deal.deal.id); expect(ids("urgent")).toContain(deal.deal.id); expect(ids("overdue")).toContain(deal.deal.id);
+    // Una richiesta dal preventivatore ha solo la stima automatica: resta tra i nuovi contatti finché il venditore non fa una proposta.
+    const fromCalculator = await data(await call("seller", "crm/deals", "POST", { contact: { name: "Marisa Stima", email: "marisa.stima@example.test" }, title: "Romanzo di Marisa", nextAction: "Primo contatto", nextActionAt: new Date(Date.now() + 2 * 86400_000).toISOString() }), 201);
+    const [calcLead] = await db.insert(schema.leads).values({ nome: "Marisa Stima", email: "marisa.stima@example.test", fonte: "preventivo" }).returning();
+    const [estimate] = await db.insert(schema.quotes).values({ leadId: calcLead!.id, input: { projectType: "romanzo", wordCount: 60000 }, pacchettiGenerati: [], prezzoTotale: 1500, acconto: 600 }).returning();
+    await db.insert(platform.quoteRecords).values({ quoteId: estimate!.id, pricingVersion: "test", dealId: fromCalculator.deal.id, commercialState: "estimate" });
+    const home2 = await data(await call("seller", "crm/seller"));
+    expect(home2.buckets.find((b: { key: string }) => b.key === "new").deals.map((d: { id: string }) => d.id)).toContain(fromCalculator.deal.id);
     expect(home.commissions.accrued.cents).toBeGreaterThan(0);
     expect(JSON.stringify(home)).not.toContain("paola.prospect@example.test");
     expect((await call("writer", "crm/seller")).status).toBe(404);
