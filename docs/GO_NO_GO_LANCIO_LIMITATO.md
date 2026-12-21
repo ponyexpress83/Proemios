@@ -13,7 +13,7 @@ Resend è verificato e l'email funziona. HubSpot può arrivare dopo: la sincroni
 |---|---|
 | **NO-GO** (oggi) | In produzione non esiste ancora l'account di Edgar e i commit di oggi non sono stati collaudati sull'anteprima (non raggiungibile da qui). Il dominio Resend è **verificato** dal 21/12 |
 | **GO CON LIMITI** | Dominio Resend verificato · Edgar invitato, con la verifica in due passaggi · collaudo della sezione 4 superato sull'anteprima. Si accettano: HubSpot non ancora collegato, vendite confermate dal team, Ernesto senza AI |
-| **GO** | Anche HubSpot sul portale Proemios, con `HUBSPOT_PORTAL_ID`, Edgar collegato al suo responsabile e la sezione 4, punto 3 superata |
+| **GO** | Informativa privacy aggiornata con HubSpot e approvata (`docs/legale/FASCICOLO_REVISIONE_LEGALE.md`, §3). Anche HubSpot sul portale Proemios, con `HUBSPOT_PORTAL_ID`, Edgar collegato al suo responsabile e la sezione 4, punto 3 superata |
 
 ## 1. Cosa è attivo nel lancio limitato (deciso dal server, non dall'interfaccia)
 
@@ -26,7 +26,7 @@ In produzione ogni funzione critica ha il suo interruttore. Senza la variabile a
 | Accettazione online delle proposte | `CONTRACT_ACCEPTANCE_ENABLED` | spento: le condizioni di vendita non sono ancora approvate dal legale |
 | AI editoriale | `EDITORIAL_AI_ENABLED` + regole `ai-rules` | spenta |
 | Dettatura vocale | `NEXT_PUBLIC_DETTATURA` | spenta (vuoto) |
-| Ernesto con AI (bozze, domande libere) | `ERNESTO_ENABLED` + `salesAssistant` e tetto `salesMonthlyCapUsd` | spento. Senza AI Ernesto funziona: segnali, priorità, azioni da confermare |
+| Ernesto con AI (bozze, domande libere) | `ERNESTO_ENABLED` + `salesAssistant` e tetto (`salesMonthlyCapEur`, pilota proposto 50 €, e `salesUserMonthlyCapEur` a persona) | spento. Senza AI Ernesto funziona: segnali, priorità, azioni da confermare |
 
 Attivi:
 - homepage e servizi;
