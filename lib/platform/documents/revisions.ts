@@ -204,7 +204,7 @@ export async function decideCycle(actor: Actor, cycleId: string, request: Reques
   const kind = body.kind === "extra_paid" ? "extra" : body.kind === "rejected" ? cycle.kind : body.kind;
   await getDb().update(revisionCycles).set({ kind, status, decidedBy: actor.id, decisionReason: body.reason, quoteId: body.quoteId ?? cycle.quoteId, updatedAt: new Date() }).where(eq(revisionCycles.id, cycleId));
   await audit(actor, "revision.decided", "revision_cycle", cycleId, { kind: body.kind, reason: body.reason });
-  if (body.kind === "rejected") await notifyClient(project, "Richiesta di revisione non accolta", body.reason);
+  if (body.kind === "rejected") await notifyClient(project, "Richiesta di revisione non accolta", body.reason, `cycle-rejected:${cycleId}`);
   if (status === "submitted" && body.startAi) {
     const comments = await getDb().select().from(docComments).where(eq(docComments.cycleId, cycleId));
     const suggestions = await getDb().select().from(docSuggestions).where(eq(docSuggestions.cycleId, cycleId));

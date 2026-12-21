@@ -249,16 +249,16 @@ export async function approveVersion(actor: Actor, id: string, request: Request)
     return v!;
   });
   await audit(actor, "document.version_approved", "document", id, { version: number, label, deliver: body.deliver, hash: rev.hash });
-  if (body.deliver) await notifyClient(project, "Nuova versione del tuo testo", `È disponibile «${label}». Puoi leggerla, commentarla e scaricarla nella tua area.`);
+  if (body.deliver) await notifyClient(project, "Nuova versione del tuo testo", `È disponibile «${label}». Puoi leggerla, commentarla e scaricarla nella tua area.`, `version:${version.id}`);
   return version;
 }
 
 /** Notifica al cliente: in app e per email, con il link alla sua area. Nessun dettaglio interno. */
-export async function notifyClient(project: typeof projects.$inferSelect, title: string, body: string) {
+export async function notifyClient(project: typeof projects.$inferSelect, title: string, body: string, eventKey: string) {
   const href = `/area-autore?progetto=${project.id}`;
   await getDb().insert(notifications).values({ userId: project.authorId, title, body, href });
   const [author] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, project.authorId));
-  if (author) await enqueueMail(`document:${project.id}:${createHash("sha256").update(title + body + Date.now()).digest("hex").slice(0, 16)}`, { to: author.email, subject: title, html: impaginaEmail(title, `<p>${esc(body)}</p><p><a href="${esc(appOrigin())}${href}">Apri la tua area</a></p>`) });
+  if (author) await enqueueMail(`document:${project.id}:${eventKey}`, { to: author.email, subject: title, html: impaginaEmail(title, `<p>${esc(body)}</p><p><a href="${esc(appOrigin())}${href}">Apri la tua area</a></p>`) });
 }
 /** Chi riceve gli avvisi di produzione su un progetto: responsabile operativo, editor assegnati, controllo qualità. */
 export async function productionRecipients(projectId: string) {

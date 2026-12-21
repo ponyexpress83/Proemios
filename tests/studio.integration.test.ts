@@ -397,6 +397,13 @@ describe("delivery, client revisions and contractual rounds", () => {
     expect((await readDocx(new Uint8Array(await docx.arrayBuffer()))).map((p) => p.text)).toContain("Aspettò un poco, poi tornò a casa.");
     expect((await call("stranger", `files/${version.version.docxFileId}/download`)).status).toBe(404);
     expect((await notificationsOf("writer")).some((n) => n.title === "Nuova versione del tuo testo")).toBe(true);
+    // La chiave dell'email dipende dalla versione: ripetere l'avviso non crea un secondo invio.
+    const { notifyClient } = await import("@/lib/platform/documents/service");
+    const [proj] = await db.select().from(platform.projects).where(eq(platform.projects.id, projectId));
+    const mails = async () => (await db.select().from(platform.emailOutbox)).filter((m) => m.eventKey.startsWith(`document:${projectId}:version:${version.version.id}:`)).length;
+    expect(await mails()).toBe(1);
+    await notifyClient(proj!, "Nuova versione del tuo testo", "ripetuto", `version:${version.version.id}`);
+    expect(await mails()).toBe(1);
   });
   it("without contractual rounds a request waits for a person and starts no paid processing", async () => {
     const client = await data(await call("writer", `studio/client/${projectId}`));
