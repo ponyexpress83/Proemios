@@ -4,8 +4,8 @@
  * apre sulle trattative che lo compongono; Ernesto segnala, propone azioni da
  * confermare e scrive bozze: niente invii, sconti o impegni automatici.
  */
-import { useState } from "react";
-import { api, useLoad, useRun, Tag, Card } from "./crm-views";
+import { useEffect, useState } from "react";
+import { api, useLoad, useRun, Tag, Card, DealDetail } from "./crm-views";
 
 type Channel = "email" | "phone" | "whatsapp" | "sms";
 type DealCard = { id: string; title: string; contact: string; stage: string; nextAction: string | null; nextActionAt: string | null; amount: number | null; lastActivityAt: string; consent: { label: "non_contattare" | "revocato" | "marketing" | "solo_richiesta"; text: string; promotional: Channel[]; request: Channel[] } | null };
@@ -24,9 +24,14 @@ type Home = {
 const eur = (c: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(c / 100);
 const when = (v: string | null) => (v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "senza data");
 
-export function SellerHomeView() {
+/** La trattativa si apre qui: in modalità HubSpot la scheda «Trattative» non c'è, il dettaglio con Ernesto sì. */
+export const dealHref = (id: string) => `/spazio?tab=sales-home&deal=${id}`;
+export function SellerHomeView({ user }: { user: Parameters<typeof DealDetail>[0]["user"] }) {
   const h = useLoad<Home>("crm/seller");
   const [open, setOpen] = useState<string | null>(null);
+  const [deal, setDeal] = useState<string | null>(null);
+  useEffect(() => { setDeal(new URLSearchParams(location.search).get("deal")); }, []);
+  if (deal) return <><a className="platform-text-button" href="/spazio?tab=sales-home" onClick={(e) => { e.preventDefault(); history.replaceState(null, "", "/spazio?tab=sales-home"); setDeal(null); h.reload(); }}>← Torna alle mie vendite</a><DealDetail id={deal} user={user} /></>;
   if (h.error) return <p className="platform-error">{h.error}</p>;
   if (!h.data) return <p role="status">Caricamento…</p>;
   const d = h.data, c = d.commissions;
@@ -47,7 +52,7 @@ export function SellerHomeView() {
         <Card title={current.label}>
           {!current.deals.length ? <p className="platform-empty">Niente qui.</p> : current.deals.map((x) => (
             <div className="platform-row" key={x.id}>
-              <span><strong><a href={`/spazio?tab=deals&deal=${x.id}`}>{x.title}</a></strong><small>{x.contact} · {x.stage}{x.amount ? ` · ${x.amount.toLocaleString("it-IT")} € + IVA` : ""}</small><small>{x.nextAction ? `Prossima azione: ${x.nextAction} (${when(x.nextActionAt)})` : "Nessuna prossima azione"} · {quiet(x.lastActivityAt)}</small>{x.consent ? <small><span className={`consent-badge ${CONSENT_CLASS[x.consent.label]}`}>{x.consent.text}</span>{x.consent.label !== "non_contattare" ? ` Sulla richiesta: ${x.consent.request.map((c) => CHANNEL_LABELS[c]).join(", ") || "nessun canale"}${x.consent.promotional.length ? ` · offerte: ${x.consent.promotional.map((c) => CHANNEL_LABELS[c]).join(", ")}` : " · nessuna offerta"}` : " Nessun contatto, nemmeno sulla richiesta."}</small> : null}</span>
+              <span><strong><a href={dealHref(x.id)}>{x.title}</a></strong><small>{x.contact} · {x.stage}{x.amount ? ` · ${x.amount.toLocaleString("it-IT")} € + IVA` : ""}</small><small>{x.nextAction ? `Prossima azione: ${x.nextAction} (${when(x.nextActionAt)})` : "Nessuna prossima azione"} · {quiet(x.lastActivityAt)}</small>{x.consent ? <small><span className={`consent-badge ${CONSENT_CLASS[x.consent.label]}`}>{x.consent.text}</span>{x.consent.label !== "non_contattare" ? ` Sulla richiesta: ${x.consent.request.map((c) => CHANNEL_LABELS[c]).join(", ") || "nessun canale"}${x.consent.promotional.length ? ` · offerte: ${x.consent.promotional.map((c) => CHANNEL_LABELS[c]).join(", ")}` : " · nessuna offerta"}` : " Nessun contatto, nemmeno sulla richiesta."}</small> : null}</span>
             </div>
           ))}
         </Card>
@@ -83,7 +88,7 @@ export function ErnestoToday() {
     <Card title="Ernesto · da guardare oggi" action={<Tag>Regole, non stime</Tag>}>
       {!top.length ? <p className="platform-empty">Nessuna trattativa con segnali importanti oggi.</p> : top.map((d) => (
         <div className="platform-row" key={d.id}>
-          <span><strong><a href={`/spazio?tab=deals&deal=${d.id}`}>{d.title}</a></strong><small>{d.contact ?? "cliente"} · {d.stage}</small>{d.signals.map((s) => <small key={s.key}><Tag tone={LEVEL[s.level]}>{s.level}</Tag> {s.text}</small>)}</span>
+          <span><strong><a href={dealHref(d.id)}>{d.title}</a></strong><small>{d.contact ?? "cliente"} · {d.stage}</small>{d.signals.map((s) => <small key={s.key}><Tag tone={LEVEL[s.level]}>{s.level}</Tag> {s.text}</small>)}</span>
         </div>
       ))}
     </Card>

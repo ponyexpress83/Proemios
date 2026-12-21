@@ -667,7 +667,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             {tab === "people" ? <PeopleView user={user} /> : null}
             {tab === "crm-setup" ? <SetupView /> : null}
             {tab === "crm-settings" ? <CrmSettingsView user={user} /> : null}
-            {tab === "sales-home" ? <SellerHomeView /> : null}
+            {tab === "sales-home" ? <SellerHomeView user={user} /> : null}
             {tab === "control" ? <ControlRoomView user={user} /> : null}
             {tab === "production" ? <ProductionView /> : null}
             {tab === "studio" ? <StudioView user={user} /> : null}

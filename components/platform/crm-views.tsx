@@ -210,7 +210,7 @@ function NewDeal({ onDone, user }: { onDone: () => void; user: Profile }) {
   );
 }
 type DealDetailData = { deal: Deal & { pipelineKey: string; lostReasonKey: string | null; owner: { name: string } | null; custom: Record<string, unknown> }; contact: { id: string; name: string; email: string; phone: string | null } | null; quotes: Array<{ id: string; version: number; commercialState: string; acceptedAt: string | null; total: number | null; paid: boolean }>; activities: Array<{ id: string; kind: string; body: string | null; createdAt: string; name: string | null }>; assignments: Array<{ at: string; to: string | null; method: string; reason: string }>; attributions: Array<{ quoteId: string; version: number; current: boolean; path: string; status: string; closing: string; creditedSellerId: string | null; reasons: Array<{ detail: string }> }>; pipeline: Pipeline; lossReasons: Array<{ key: string; label: string }> };
-function DealDetail({ id, user }: { id: string; user: Profile }) {
+export function DealDetail({ id, user }: { id: string; user: Profile }) {
   const detail = useLoad<DealDetailData>(`crm/deals/${id}`);
   const { run, busy, feedback } = useRun(detail.reload);
   const [link, setLink] = useState("");
