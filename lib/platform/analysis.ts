@@ -17,11 +17,10 @@ import { assertNoActiveContent, binaryUploadsAvailable, inspectedUploadsAllowed,
 import { limitRequest } from "./rate-limit";
 import { enqueueMail } from "./mail";
 import { impaginaEmail } from "@/lib/email";
-import { fullLaunch } from "./launch";
 
 function positiveSetting(key: string) { const n = Number(process.env[key]); return Number.isSafeInteger(n) && n > 0 ? n : 0; }
 export function analysisConfigured() {
-  return fullLaunch() && process.env.ANALYSIS_ENABLED === "1" && process.env.ANALYSIS_POLICY_APPROVED === "1" &&
+  return process.env.ANALYSIS_ENABLED === "1" && process.env.ANALYSIS_POLICY_APPROVED === "1" &&
     aiConfigurata() && authConfigured() && storageConfigured() && mailConfigured() && Boolean(process.env.CRON_SECRET) &&
     positiveSetting("ANALYSIS_MAX_JOBS_PER_DAY") > 0 && positiveSetting("ANALYSIS_PER_USER_DAILY_LIMIT") > 0 &&
     positiveSetting("MANUSCRIPT_RETENTION_DAYS") > 0;

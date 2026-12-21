@@ -15,7 +15,6 @@ import { getDb } from "@/db";
 import { aiUsage } from "@/db/document-schema";
 import { platformSettings } from "@/db/platform-schema";
 import { PlatformError } from "./http";
-import { fullLaunch } from "./launch";
 
 /** Listino Anthropic per milione di token (USD), ottobre 2026. Un modello senza prezzo non si usa: il budget non sarebbe controllabile. */
 export const PRICE_VERSION = "anthropic-listino-2026-10";
@@ -41,6 +40,8 @@ export const aiRulesSchema = z
     /** Servizi che possono partire in automatico (es. revisioni incluse). */
     autoStartServices: z.array(z.string()).max(20).default([]),
     salesAssistant: z.boolean().default(false),
+    /** Tetto mensile di Ernesto, separato da quello delle lavorazioni: senza, Ernesto non parte. */
+    salesMonthlyCapUsd: z.number().positive().max(5000).optional(),
     approvedAt: z.string().optional(),
     approvedBy: z.string().optional(),
   })
@@ -55,22 +56,34 @@ export async function approvedAiRules(): Promise<AiRules | null> {
   return parsed.success ? parsed.data : null;
 }
 export function aiEnvironmentReady() {
-  return fullLaunch() && process.env.EDITORIAL_AI_ENABLED === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
+  return process.env.EDITORIAL_AI_ENABLED === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
 }
 /** Motivo per cui l'AI non può lavorare adesso, o null se può. */
 export async function aiBlocker(): Promise<string | null> {
-  if (!fullLaunch()) return "Lancio limitato: le lavorazioni AI sono spente in produzione (PROEMIOS_LAUNCH_SCOPE).";
   if (process.env.EDITORIAL_AI_ENABLED !== "1") return "AI editoriale non abilitata nell'ambiente (EDITORIAL_AI_ENABLED).";
   if (!process.env.ANTHROPIC_API_KEY) return "Chiave Anthropic assente nell'ambiente.";
   const rules = await approvedAiRules();
   if (!rules) return "Regole dell'AI (modello e limiti di spesa) non ancora approvate.";
-  const spent = await monthSpentMicros();
+  const spent = await monthSpentMicros(new Date(), "editorial");
   if (spent >= rules.monthlyCapUsd * 1_000_000) return `Tetto mensile di spesa AI raggiunto (${(spent / 1_000_000).toFixed(2)} $ su ${rules.monthlyCapUsd} $).`;
   return null;
 }
-export async function monthSpentMicros(now = new Date()) {
+/** Spesa del mese: tutta, solo editoriale (lavorazioni, revisioni, analisi) o solo Ernesto. */
+/** Motivo per cui Ernesto non può rispondere adesso, o null. Indipendente dalle lavorazioni editoriali. */
+export async function ernestoBlocker(): Promise<string | null> {
+  if (process.env.ERNESTO_ENABLED !== "1") return "Ernesto non è abilitato nell'ambiente (ERNESTO_ENABLED).";
+  if (!process.env.ANTHROPIC_API_KEY) return "Chiave Anthropic assente nell'ambiente.";
+  const rules = await approvedAiRules();
+  if (!rules?.salesAssistant) return "Ernesto non è attivato nelle regole dell'AI.";
+  if (!rules.salesMonthlyCapUsd) return "Manca il tetto mensile di spesa di Ernesto nelle regole dell'AI.";
+  const spent = await monthSpentMicros(new Date(), "sales");
+  if (spent >= rules.salesMonthlyCapUsd * 1_000_000) return `Tetto mensile di Ernesto raggiunto (${(spent / 1_000_000).toFixed(2)} $ su ${rules.salesMonthlyCapUsd} $).`;
+  return null;
+}
+export async function monthSpentMicros(now = new Date(), scope: "all" | "editorial" | "sales" = "all") {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [row] = await getDb().select({ n: sql<number>`coalesce(sum(${aiUsage.costMicros}), 0)::bigint` }).from(aiUsage).where(gte(aiUsage.createdAt, start));
+  const purpose = scope === "sales" ? sql`${aiUsage.purpose} = 'sales_assistant'` : scope === "editorial" ? sql`${aiUsage.purpose} <> 'sales_assistant'` : sql`true`;
+  const [row] = await getDb().select({ n: sql<number>`coalesce(sum(${aiUsage.costMicros}), 0)::bigint` }).from(aiUsage).where(and(gte(aiUsage.createdAt, start), purpose));
   return Number(row?.n ?? 0);
 }
 

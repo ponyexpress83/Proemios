@@ -34,7 +34,7 @@ import { appOrigin } from "./config";
 import { assertBalanceForFinalDelivery } from "./final-delivery";
 import { impaginaEmail, esc } from "@/lib/email";
 import { humanOnlyProject } from "./documents/ai-engine";
-import { fullLaunch, LIMITED_LAUNCH_MESSAGE } from "./launch";
+import { featureEnabled, FEATURE_OFF_MESSAGE } from "./launch";
 
 const projectBody = z
   .object({
@@ -420,7 +420,7 @@ export async function saveUpload(actor: Actor, access: Awaited<ReturnType<typeof
   // Esito del controllo dei contenuti attivi: serve a decidere se il file è disponibile senza antivirus.
   let content: ContentInspection = { inspected: true, findings: [] };
   try {
-    if (kind === "manuscript" && !fullLaunch()) throw new PlatformError(503, "LIMITED_LAUNCH", LIMITED_LAUNCH_MESSAGE);
+    if (kind === "manuscript" && !featureEnabled("manuscripts")) throw new PlatformError(503, "FEATURE_OFF", FEATURE_OFF_MESSAGE);
     inspection = inspectUpload(name, bytes, stored ? DIRECT_UPLOAD_MAX_BYTES : undefined);
     if (!inspection.text && !binaryUploadsAvailable()) throw new PlatformError(503, "SCANNER_REQUIRED", "Il controllo di DOCX e PDF non è attivo. Puoi usare un file TXT UTF-8.");
     // Macro, script e oggetti incorporati si rifiutano sempre, prima di salvare qualcosa.
