@@ -1,6 +1,6 @@
 # Checklist di rilascio definitiva: lancio limitato «richieste e preventivi»
 
-Aggiornata il 21 dicembre 2026 (PR 35, ramo `claude/proemios-complete-v1-w78xtx`). Decisione del titolare: **HubSpot funzionante dal primo giorno**, un solo sistema commerciale per Edgar.
+Aggiornata il 22 dicembre 2026 (PR 35, ramo `claude/proemios-complete-v1-w78xtx`). Decisione del titolare: **HubSpot funzionante dal primo giorno**, un solo sistema commerciale per Edgar.
 
 Al lancio il sito deve: presentare i servizi, raccogliere le richieste, dare preventivi indicativi, far gestire a Edgar le trattative. Niente checkout, niente conclusione automatica dei contratti, niente caricamento dei manoscritti, niente lavorazioni AI senza autorizzazione specifica.
 
@@ -30,8 +30,8 @@ Legenda: ✅ fatto e verificato · 🟡 scritto, da verificare con il servizio v
 | Verifica | Chi | Stato |
 |---|---|---|
 | Accesso all'anteprima protetta con un token Vercel nelle impostazioni dell'ambiente, senza togliere la protezione | Valerio / Cowork | ⬜ |
-| HubSpot in sola lettura: portale, pipeline, proprietà, utenti e automazioni letti; restano autenticazione e permessi della chiave e collegamento di Edgar | Valerio (accesso alla diagnostica) | 🟡 **limite di 10 proprietà da risolvere** |
-| HubSpot, scrittura controllata: un contatto e una trattativa sintetici, dopo aver controllato i workflow attivi; doppioni, errori, ripresa delle sincronizzazioni fallite; poi archiviazione | Cowork, con il sì di Valerio | ⬜ |
+| HubSpot in sola lettura: portale, pipeline, proprietà, utenti e automazioni letti; restano autenticazione e permessi della chiave e collegamento di Edgar | Valerio (accesso alla diagnostica) | 🟡 limite di 10 risolto (ne usiamo 3); inventario da leggere con la chiave |
+| HubSpot, scrittura controllata: un contatto e una trattativa sintetici, dopo aver controllato i workflow attivi; doppioni, errori, ripresa delle sincronizzazioni fallite; poi archiviazione | Claude Code con `tests/hubspot-collaudo.test.ts`; **autorizzata** il 21/12, manca la chiave | ⬜ |
 | Edgar da capo a fondo sull'anteprima, con verifica in due passaggi | Valerio ed Edgar (accesso) | ⬜ (locale ✅ 18/18) |
 | Consegna delle email: preventivo al cliente in Posta in arrivo, SPF e DKIM pass ✅; notifica a Edgar consegnata, casella da controllare; webhook di rimbalzo non creato | Edgar, Valerio | 🟡 |
 | Lighthouse su homepage, preventivatore, contatti (telefono e desktop) | locale ✅ · anteprima ⬜ | 🟡 |
@@ -63,7 +63,7 @@ Prompt operativo: `docs/PROMPT_COWORK_COLLAUDO_FINALE.md`.
 | 6 | Ramo Neon di backup prima della migrazione di produzione, chiave `age` | `docs/BACKUP_RIPRISTINO.md` |
 | 7 | Approvazione delle regole `ai-rules` per Ernesto, solo quando si decide di accenderlo | sopra, C |
 | 8 | Autorizzazione al merge e alla pubblicazione, dopo il report GO/NO-GO finale | `docs/GO_NO_GO_LANCIO_LIMITATO.md` |
-| 9 | HubSpot: restare sul piano gratuito riducendo le proprietà a 10, oppure passare a un piano a pagamento; fasi `HUBSPOT_DEAL_STAGE_LEAD=6611107035` e `HUBSPOT_DEAL_STAGE_ACCEPTED` | `docs/lancio/COLLAUDO_FINALE_2026-12-21.md` |
+| 9 | ~~HubSpot: piano e fasi~~ **deciso**: piano gratuito, 3 proprietà, fasi reali già nel codice | `docs/PROEMIOS_HUBSPOT.md` |
 | 10 | Webhook di Resend e `RESEND_WEBHOOK_SECRET` | `docs/RESEND_PROEMIOS_IO.md` |
 
 ## E. Serve il legale
@@ -94,4 +94,4 @@ Dettagli: `docs/ROLLBACK.md`.
 
 ## Verdetto oggi
 
-**Codice: GO CON LIMITI. Lancio: NO-GO** finché non sono chiusi la sezione B (anteprima, HubSpot vero, Edgar, email, Lighthouse, Neon) e il punto E1 (informativa con HubSpot). Il report finale arriva quando il collaudo di Cowork è concluso; solo allora chiederò l'autorizzazione alla pubblicazione.
+**Codice: GO CON LIMITI. Lancio: NO-GO** finché non sono chiusi la sezione B (anteprima, HubSpot vero, Edgar, email, Lighthouse, Neon) e il punto E1 (informativa con HubSpot). Elenco unico delle cose da fare: `docs/REPORT_UNICO_2026-12-22.md` §5.

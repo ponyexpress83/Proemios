@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Ogni suite applica tutte le migrazioni in memoria: con più processi insieme servono più di 10 secondi.
+    hookTimeout: 60_000,
   },
 });
