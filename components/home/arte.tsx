@@ -373,13 +373,13 @@ export function ArteHomePage() {
 }
 
 function CaseStudy() {
- return <section className="ar-sez ar-sez--breve ar-magazine" aria-labelledby="hp-case-title">
+ return <section className="ar-sez ar-sez--breve ar-case-study" aria-labelledby="hp-case-title">
    <div className="hp-wrap"><header className="ar-head">
      <h2 id="hp-case-title">Una storia d’impresa, diventata un libro.</h2>
      <p>Marco De Mestria · <em>Quando le ruote si fermano</em></p>
    </header>
-   <p className="max-w-3xl mb-5">Dalla revisione del testo alla traduzione in inglese, dalla copertina alla pubblicazione e al kit social: un percorso editoriale completo per raccontare la storia di un’azienda.</p>
-   <Link href="/casi-studio" className="hp-btn hp-btn--primary">Scopri il progetto <ArrowRight size={18} aria-hidden /></Link>
+   <p className="ar-case-study__summary">Dalla revisione del testo alla traduzione in inglese, dalla copertina alla pubblicazione e al kit social: un percorso editoriale completo per raccontare la storia di un’azienda.</p>
+   <div className="ar-case-study__actions"><Link href="/casi-studio" className="hp-btn hp-btn--primary">Scopri il progetto <ArrowRight size={18} aria-hidden /></Link></div>
    </div>
  </section>;
 }
