@@ -65,7 +65,7 @@ Tre livelli distinti, ognuno con la sua fonte autorevole.
 | `checkout_started` | economico | sessione Stripe creata | tipo, sequenza |
 | `payment_confirmed` | economico | **solo dal webhook Stripe firmato** | tipo, importo |
 | `version_delivered`, `final_delivered` (**nuovi**) | economico | versione consegnata al cliente; la definitiva solo a saldo, se la regola lo chiede | solo il numero della versione |
-| `lead.created`, `lead.assigned`, `deal.stage_changed`, `quote.accepted`, `payment.confirmed`, `project.handoff_ready`, `consent.changed`, `lead.feedback` | CRM | fatti del CRM | id e campi minimi |
+| `lead.created`, `lead.assigned`, `deal.stage_changed`, `quote.updated`, `quote.accepted`, `payment.confirmed`, `project.handoff_ready`, `consent.changed`, `lead.feedback` | CRM | fatti del CRM | id e campi minimi |
 | `purchase` | GA4 | pagina di conferma, solo con consenso | id dell'ordine, valore, valuta |
 
 Regole verificate nei test:

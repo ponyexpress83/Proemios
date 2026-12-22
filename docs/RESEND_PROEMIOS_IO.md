@@ -6,7 +6,7 @@ Data: 21/12/2026. Valori letti dall'API di Resend per il dominio `proemios.io` (
 
 Nel pannello DNS dove è gestito `proemios.io` (se i nameserver sono quelli di Vercel: Vercel → Domains → proemios.io → DNS Records). Nome relativo al dominio; TTL automatico o 3600.
 
-| # | Tipo | Nome | Valore | Priorità | Stato in Resend |
+| # | Tipo | Nome | Valore | Priorità | Stato alla creazione (oggi: verificati) |
 |---|---|---|---|---|---|
 | 1 | TXT | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8jY6KsEIFqkB+ebvwuu/dq/jlxYMWUpws1I/k1CPUaOVhTo4dnQGqdXxUqOUyEOJd3r4te4iZr7y1q7rFc5j2pFJcgw97/Q6d+E933rXLtyBUiKJIuVFqd6IJG7mXgoHaPoxkYYI8b+MH3QMepPMq6QxLVwPwhiCE6fCcvm0WAQIDAQAB` | — | failed |
 | 2 | MX | `send` | `feedback-smtp.eu-west-1.amazonses.com` | 10 | failed |
@@ -17,15 +17,20 @@ Poi in Resend → Domains → proemios.io → **Verify DNS records**. La propaga
 
 **Cosa non toccare.** I record MX della radice (`proemios.io`; oggi Namecheap Private Email, in futuro Google Workspace, vedi `docs/GOOGLE_WORKSPACE_MIGRAZIONE.md`) e l'SPF della radice restano come sono: Resend usa il sottodominio `send` per il percorso di ritorno, quindi non serve aggiungere `include:amazonses.com` all'SPF principale. Non creare un secondo record SPF sulla radice.
 
-## 2. DMARC
+## 2. DMARC: predisposto, non attivo
 
-Se `_dmarc.proemios.io` non esiste ancora, partire in osservazione:
+Al 21/12/2026 `_dmarc.proemios.io` non esiste (intestazioni: DMARC none). Il record da aggiungere, **solo osservazione**:
 
 | Tipo | Nome | Valore |
 |---|---|---|
-| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<casella dei rapporti>; adkim=r; aspf=r` |
+| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:dmarc@proemios.io; adkim=r; aspf=r` |
 
-La casella dei rapporti la sceglie Valerio (una casella esistente di Google Workspace). Dopo 2–4 settimane di rapporti puliti (Google e Resend allineati) si passa a `p=quarantine`. Se esiste già un DMARC per Google Workspace, si lascia quello: DKIM di Resend è allineato al dominio e basta.
+Ordine obbligato:
+1. creare `dmarc@proemios.io` (casella o alias) nella posta attuale;
+2. inviarle un'email da fuori e verificare che arrivi;
+3. solo allora aggiungere il record.
+
+`p=none` non blocca e non sposta nessuna email. Prima di una regola più severa (`quarantine`) servono 2–4 settimane di rapporti in cui **tutte** le fonti autorizzate risultano allineate: Resend (sito), Namecheap Private Email (caselle di oggi), Google Workspace e HubSpot se e quando invieranno da `@proemios.io`, Fatture in Cloud se usa il dominio. I DNS li cambia Valerio; MX e record di Resend non si toccano.
 
 ## 3. Identità del mittente
 
@@ -39,15 +44,31 @@ La casella dei rapporti la sceglie Valerio (una casella esistente di Google Work
 
 ## 4. Rimbalzi, spam e consegne
 
-Scritto nel codice e verificato nei test (firma):
-- l'outbox salva l'id del messaggio restituito da Resend;
-- `POST /api/webhooks/resend` verifica la firma Svix (`RESEND_WEBHOOK_SECRET`, richieste oltre 5 minuti rifiutate) e aggiorna lo stato: `delivered`, `bounced` (con il motivo), `complained`, `delayed`. Un rimbalzo o una segnalazione non vengono sovrascritti da notifiche successive.
+`POST /api/webhooks/resend` (`lib/platform/resend-webhook.ts`), scritto e verificato in `tests/resend-webhook.test.ts` con firme sintetiche; **non ancora collegato a Resend**.
 
-Da configurare (Valerio): Resend → Webhooks → Add endpoint → `https://proemios.io/api/webhooks/resend`, eventi `email.delivered`, `email.bounced`, `email.complained`, `email.delivery_delayed`. Copiare il signing secret in Vercel come `RESEND_WEBHOOK_SECRET` (Production, Sensitive). Mai in chat né nei file.
+| Requisito | Come |
+|---|---|
+| Firma | Svix con `RESEND_WEBHOOK_SECRET`; firma sbagliata o assente → 401, nessuna modifica |
+| Ripetizione malevola | richieste oltre 5 minuti rifiutate |
+| Doppioni | ogni `svix-id` si applica una volta (`platform_webhook_events`) |
+| Consegna e ritardo | `delivered`, `delayed`; l'ordine di arrivo non conta |
+| Rimbalzo, invio fallito, indirizzo bloccato | `bounced` con il motivo; nota sulla richiesta del cliente; avviso al titolare e al venditore |
+| Segnalazione di spam | `complained`; avviso; **revoca di tutte le promozioni** nel registro dei consensi |
+| Notifica arrivata prima della registrazione dell'invio | risposta 503 per il primo minuto: Resend la ripete |
+| Email sconosciuta | annotata come `unmatched`, nessun effetto |
 
-Già presenti: ritentativi con attesa crescente fino a 5 tentativi, poi «failed» visibile in Diagnostica; chiave di idempotenza per ogni email (`proemios-mail-<id>`), quindi un ritentativo non duplica l'invio.
+Un avviso che rimbalza non ne genera altri. Non c'è un blocco interno verso gli indirizzi rimbalzati: lo fa già Resend.
 
-Non fatto: blocco automatico dei futuri invii a un indirizzo rimbalzato. Con i volumi del lancio limitato basta vederlo nell'outbox; da aggiungere se i rimbalzi diventano frequenti.
+**Collegamento in produzione** (Valerio, 5 minuti, dopo la pubblicazione): Resend → Webhooks → Add endpoint → `https://proemios.io/api/webhooks/resend`, eventi `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.failed`, `email.suppressed`, `email.complained`. Copiare il signing secret in Vercel → `RESEND_WEBHOOK_SECRET` (Production, Sensitive).
+
+**Collegamento sull'anteprima protetta**, senza togliere la protezione:
+1. Vercel → progetto → Settings → Deployment Protection → **Protection Bypass for Automation** → generare un segreto. L'anteprima resta chiusa a chi non lo ha.
+2. In Resend creare un **secondo** endpoint con l'indirizzo dell'anteprima del ramo più `/api/webhooks/resend?x-vercel-protection-bypass=<segreto>`.
+3. Il suo signing secret, diverso da quello di produzione, va in `RESEND_WEBHOOK_SECRET` nell'ambiente Preview; poi una nuova distribuzione.
+4. Prova: un'email agli indirizzi di prova di Resend `delivered@resend.dev`, `bounced@resend.dev`, `complained@resend.dev`; mai a clienti.
+5. A prova finita eliminare l'endpoint dell'anteprima e revocare il segreto. L'indirizzo con il segreto non va in chat, nei file o nelle schermate.
+
+L'account Resend è uno solo: finché esistono due endpoint, entrambi ricevono tutte le notifiche. Quelle dell'altro ambiente risultano `unmatched` e non cambiano nulla.
 
 ## 5. Prova dopo la verifica
 

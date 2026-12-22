@@ -11,6 +11,7 @@ Dati del venditore: da `config/legal.ts`, ricavati dalla visura del Registro Imp
 
 | File | Documento | Route proposta |
 |---|---|---|
+| `informativa-privacy-bozza.md` | Parti dell'informativa da aggiornare per il lancio con HubSpot | sostituisce le sezioni di `/privacy` |
 | `condizioni-generali-vendita.md` | Condizioni generali di vendita B2C e B2B | `/condizioni-generali-di-vendita` |
 | `condizioni-servizio.md` | Condizioni specifiche per categoria di servizio | allegato alle condizioni |
 | `incarico-individuale.md` | Modello di incarico, allegato specifiche, ordine di modifica | generato dalla scheda d'ordine |

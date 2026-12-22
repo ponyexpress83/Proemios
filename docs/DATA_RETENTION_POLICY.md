@@ -21,7 +21,7 @@ Non è un campo `expires_at`: modifica davvero i dati.
 - Contatto: nome → «Contatto anonimizzato», email → indirizzo fittizio non instradabile, telefono, note, provenienza (UTM), riferimento esterno, prossima azione, motivo di chiusura → vuoti; canali tutti esclusi.
 - Attività: testi e sintesi rimossi (resta che c'è stata un'attività); note interne cancellate; titoli dei compiti neutralizzati.
 - Link di accesso al preventivo cancellati.
-- Email: quelle in coda cancellate, quelle inviate svuotate.
+- Email: quelle in coda cancellate; di quelle inviate si tolgono indirizzo, oggetto e testo, qualunque sia lo stato di consegna (fino al 21/12/2026 quelle consegnate venivano saltate: corretto e coperto da test).
 - Registro dei consensi: cancellate le righe di consenso e rifiuto; **restano** le revoche e le opposizioni (solo email, finalità, canale, data) per continuare a rispettarle.
 - Scheda CRM della persona anonimizzata se non collegata a un account e se non ci sono altre richieste attive della stessa email.
 - Restano contratti, pagamenti e fatture (obblighi di legge): una richiesta con contratto o ordine di pagamento non viene anonimizzata dal processo automatico.
@@ -36,7 +36,7 @@ Lavoro giornaliero: analisi scadute (estratto e report cancellati), file in quar
 
 ## Problemi aperti
 
-- Cancellazione automatica in HubSpot/Brevo: non implementata (serve lo scope GDPR della app HubSpot).
+- HubSpot: la cancellazione resta manuale. Alla cancellazione in Proemios parte un avviso agli amministratori con il numero del contatto HubSpot da eliminare definitivamente. Brevo: manuale, se attivato.
 - Backup Neon: i dati anonimizzati restano nei backup fino alla loro scadenza; documentare il periodo di retention dei backup.
 - Account autore: la cancellazione dell'account dall'area autore è disattivata; oggi passa dalla richiesta al titolare.
 - Manoscritti dei progetti: conservazione secondo contratto (`MANUSCRIPT_RETENTION_DAYS` per le analisi); per i progetti va definito il periodo.

@@ -28,7 +28,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | Variabile | Funzione | Senza |
 |---|---|---|
 | `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | antivirus per DOCX e PDF | si accettano solo TXT, salvo `UPLOAD_ALLOW_INSPECTED=1` |
-| `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_PORTAL_ID`, `HUBSPOT_SALES_OWNER_EMAIL`, `HUBSPOT_OPS_OWNER_EMAIL` | CRM commerciale; `HUBSPOT_PORTAL_ID` è l'unico portale su cui l'app opera (controllato con `/account-info/v3/details` prima di ogni chiamata) | i contatti restano solo in Proemios; senza `HUBSPOT_PORTAL_ID` nessuna chiamata parte |
+| `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_PORTAL_ID`, `HUBSPOT_SALES_OWNER_EMAIL` | CRM commerciale; `HUBSPOT_PORTAL_ID` è l'unico portale su cui l'app opera (controllato con `/account-info/v3/details` prima di ogni chiamata) | i contatti restano solo in Proemios; senza `HUBSPOT_PORTAL_ID` nessuna chiamata parte |
 | `FIC_ACCESS_TOKEN`, `FIC_COMPANY_ID`, `FIC_VAT_ID`, `FIC_VAT_ID_EXEMPT`, `FIC_PAYMENT_ACCOUNT_ID` | fatture automatiche | fatture a mano |
 | `ANTHROPIC_API_KEY` | analisi e AI editoriale | funzioni AI spente |
 | `ANALYSIS_ENABLED`, `ANALYSIS_POLICY_APPROVED`, `ANALYSIS_MAX_JOBS_PER_DAY`, `ANALYSIS_PER_USER_DAILY_LIMIT`, `MANUSCRIPT_RETENTION_DAYS` | analisi del manoscritto | l'analisi risponde «non disponibile» |
@@ -45,7 +45,7 @@ Beta: ambito *Preview*, ramo `release/team-demo-2026-10-14`. Produzione: ambito 
 | `UPLOAD_ALLOW_INSPECTED` | 0 | 1 accetta, senza antivirus, DOCX e PDF che superano il controllo dei contenuti attivi. Scelta esplicita: vedi `SECURITY_PRIVACY.md` |
 | `STRIPE_PAYMENT_METHODS` | vuoto | vuoto = metodi attivi nella Dashboard |
 | `FIC_SEND_TO_SDI` | 0 | 1 invia subito allo SdI |
-| `HUBSPOT_DEAL_PIPELINE`, `HUBSPOT_DEAL_STAGE_LEAD`, `_ACCEPTED`, `_WON` | pipeline standard | id della pipeline dedicata |
+| `HUBSPOT_DEAL_PIPELINE`, `HUBSPOT_DEAL_STAGE_LEAD`, `_READY`, `_SENT`, `_ACCEPTED`, `_WON`, `_LOST` | fasi vere del portale 149747518 | solo se cambiano gli id delle fasi |
 | `HUBSPOT_WORK_HOURS` | `10-17` | orario per le scadenze delle attività |
 | `HUBSPOT_SYNC_FROM` | adesso | da quando sincronizzare al primo avvio |
 | `HUBSPOT_SYNC_PREVIEW` | 0 | 1 accende la sincronizzazione in anteprima, solo con un portale di prova |

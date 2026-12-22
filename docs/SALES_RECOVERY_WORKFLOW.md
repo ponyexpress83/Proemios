@@ -38,7 +38,7 @@ Fermi: acquisto verificato, risposta della persona (un cambio di preferenze non 
 
 ## Motivo del mancato acquisto
 
-Sotto il risultato del preventivo, chiuso per default: «Possiamo trovare una soluzione più adatta al tuo progetto?» con i motivi del brief. Si registra solo se la persona risponde, una volta per motivo; non cambia prezzo né fase, non genera sconti; arriva sul contatto come attività e su HubSpot (`proemios_motivo_mancato_acquisto`).
+Sotto il risultato del preventivo, chiuso per default: «Possiamo trovare una soluzione più adatta al tuo progetto?» con i motivi del brief. Si registra solo se la persona risponde, una volta per motivo; non cambia prezzo né fase, non genera sconti; arriva sul contatto come attività e nella descrizione della trattativa in HubSpot.
 
 ## Dashboard di Edgar (home del venditore)
 

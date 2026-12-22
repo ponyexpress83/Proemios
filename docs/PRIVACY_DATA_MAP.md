@@ -25,7 +25,7 @@ Pubblicità (Google Ads, Meta Pixel/CAPI, OpenAI Ads): **non presenti nel codice
 3. **Agenzie**, **lista d'attesa**: nota informativa, nessuna casella obbligatoria, nessuna promozione.
 4. **Statistiche gratuite** (Kalamos AI, `components/analisi/statistiche-locali.tsx`): il testo resta nel browser, nessuna registrazione, nessuna chiamata di rete (verificato in test).
 5. **Analisi con AI**: richiede l'account; l'estratto va al fornitore AI solo per il report.
-6. **CRM interno → HubSpot**: dagli eventi `crm_events` (`lead.created`, `quote.accepted`, `payment.confirmed`, `project.handoff_ready`, `consent.changed`, `lead.feedback`). In HubSpot vanno nome, email, telefono, origine, UTM, dati commerciali del preventivo, stato dei permessi. **Mai** il manoscritto, l'estratto o il testo delle note.
+6. **Proemios → HubSpot**: nome, email, telefono, importo, fase, responsabile, riepilogo del progetto (tipo, genere, lunghezza, servizi), stato dei permessi e collegamento protetto alla scheda. **Mai** manoscritti, estratti, file, note del cliente, dati di fatturazione o provvigioni. Dettagli: `docs/PROEMIOS_HUBSPOT.md` §1.
 7. **Brevo** (predisposto, non attivo): solo contatti con consenso promozionale email, nome e origine.
 
 ## Fornitori (da completare con DPA e trasferimenti)
