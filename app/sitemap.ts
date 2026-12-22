@@ -30,14 +30,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/libro-per-professionisti", priorita: 0.8, frequenza: "monthly" },
     { path: "/per-agenzie", priorita: 0.8, frequenza: "monthly" },
     { path: "/strumenti-ai", priorita: 0.8, frequenza: "monthly" },
+    { path: "/casi-studio", priorita: 0.8, frequenza: "monthly" },
     { path: "/come-funziona", priorita: 0.7, frequenza: "monthly" },
 
     { path: "/blog", priorita: 0.6, frequenza: "weekly" },
     { path: "/chi-siamo", priorita: 0.6, frequenza: "yearly" },
     { path: "/contatti", priorita: 0.6, frequenza: "monthly" },
-    { path: "/privacy", priorita: 0.3, frequenza: "yearly" },
-    { path: "/termini", priorita: 0.3, frequenza: "yearly" },
-    { path: "/cookie", priorita: 0.3, frequenza: "yearly" },
     { path: "/crediti", priorita: 0.2, frequenza: "yearly" },
   ];
 

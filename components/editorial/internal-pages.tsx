@@ -584,7 +584,7 @@ export function InternalPage({ route }: { route: string }) {
               <header className="ar-head ar-head--riga">
                 <p className="ar-num">IL TUO SPAZIO PROEMIOS</p>
                 <h2 id="cf-area-title" className="ar-title">Il tuo libro, sempre sotto gli occhi.</h2>
-                <p>Revisioni, messaggi, approvazioni, pagamenti e consegne in un solo posto. Esplora l’area autore con dati dimostrativi.</p>
+                <p>Revisioni, messaggi, approvazioni e consegne: l’area autore è in corso di attivazione. Esplora una presentazione con dati dimostrativi.</p>
               </header>
               <AreaAutoreDemo />
             </div>

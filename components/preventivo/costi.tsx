@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { euro, numero } from "@/lib/format";
 import type { QuoteResult } from "@/lib/pricing";
 import { euroCents, vatLabel, withVat, type QuoteRequestDetails, type VatPolicy } from "@/lib/service-catalog";
@@ -30,7 +31,7 @@ export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
   const righe: [string, string, boolean?][] = [
     ...(vat.vatMode === "exempt" ? [] : ([["Imponibile", euroCents(tot.netCents)], [vatLabel(vat), euroCents(tot.taxCents)]] as [string, string][])),
     [`Totale${iva}`, euroCents(tot.grossCents), true],
-    [`Acconto da pagare ora${iva}`, euroCents(acc.grossCents), true],
+    [`${SHOWCASE_MODE ? "Acconto alla conferma" : "Acconto da pagare ora"}${iva}`, euroCents(acc.grossCents), true],
     [`Saldo alla consegna${iva}`, euroCents(tot.grossCents - acc.grossCents)],
   ];
   return (

@@ -118,6 +118,7 @@ export function Footer({ accountsReady = false }: { accountsReady?: boolean }) {
     [
       "Azienda",
       ["Chi siamo", "/chi-siamo"],
+      ["Progetti realizzati", "/casi-studio"],
       ["Consulenze", "/contatti?motivo=consulenza"],
       ["Per agenzie", "/per-agenzie"],
       ["Contatti", "/contatti"],

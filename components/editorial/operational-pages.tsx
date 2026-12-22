@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import type { CustomProjectKind } from "@/lib/custom-projects";
 import { featureEnabled } from "@/lib/platform/launch";
 import { demoAttiva } from "@/lib/demo";
@@ -33,10 +34,10 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
           <FormDemoNotice />
           <Configuratore
             precompilato={precompilato}
-            demoMode={demoAttiva()}
-            analysisReady={demoAttiva() || analysisConfigured()}
-            accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
-            purchaseReady={demoAttiva() || (featureEnabled("checkout") && featureEnabled("contracts"))}
+            demoMode={!SHOWCASE_MODE && demoAttiva()}
+            analysisReady={!SHOWCASE_MODE && (demoAttiva() || analysisConfigured())}
+            accountsReady={!SHOWCASE_MODE && (demoAttiva() || (authConfigured() && mailConfigured()))}
+            purchaseReady={!SHOWCASE_MODE && (demoAttiva() || (featureEnabled("checkout") && featureEnabled("contracts")))}
             retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}
@@ -67,7 +68,7 @@ export function AnalysisPage({ retention }: { retention: number }) {
         <div className="operative-surface">
           <StatisticheLocali />
           <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
-          {(demoAttiva() || analysisConfigured()) && (
+          {!SHOWCASE_MODE && (demoAttiva() || analysisConfigured()) && (
             <>
               <h2 className="font-display text-inchiostro mt-12 mb-2 text-2xl font-medium">Una prima lettura automatica</h2>
               <p className="prosa text-stampa mb-6 text-sm">Facoltativa e distinta dalle statistiche qui sopra: il testo viene inviato al servizio di analisi secondo l&rsquo;informativa, e richiede nome ed email.</p>
@@ -81,6 +82,7 @@ export function AnalysisPage({ retention }: { retention: number }) {
   );
 }
 export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progetto }: { motivo?: string; quote?: string; consulenze?: ConsultationCatalog; tipoConsulenza?: ConsultationKind; progetto?: CustomProjectKind }) {
+  if (SHOWCASE_MODE) return <ShowcaseContact />;
   const scelta = motivo === "consulenza" && tipoConsulenza ? consulenze?.items.find((i) => i.key === tipoConsulenza && i.active) : undefined;
   return (
     <section className="operative">
@@ -174,6 +176,7 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progett
   );
 }
 export function AgencyForm() {
+  if (SHOWCASE_MODE) return <ShowcaseContact agency />;
   return (
     <section id="richiesta" className="operative">
       <div className="form-layout container">
@@ -198,7 +201,7 @@ export function AgencyForm() {
   );
 }
 export function FormDemoNotice({ analysis = false }: { analysis?: boolean }) {
-  if (!demoAttiva()) return null;
+  if (SHOWCASE_MODE || !demoAttiva()) return null;
   return (
     <div className="form-demo-note">
       Demo: anteprima simulata, nessuna email sarà inviata e nessun pagamento sarà addebitato.{" "}
@@ -206,5 +209,24 @@ export function FormDemoNotice({ analysis = false }: { analysis?: boolean }) {
         ? "Non caricare manoscritti reali: usa un testo di esempio."
         : "Usa soltanto dati di prova."}
     </div>
+  );
+}
+
+function ShowcaseContact({ agency = false }: { agency?: boolean }) {
+  return (
+    <section className="operative" id={agency ? "richiesta" : undefined}>
+      <div className="form-layout container">
+        <div><h1>{agency ? "Parliamo della tua agenzia." : "Ogni libro inizia con un dialogo."}</h1>
+          <p className="intro">Raccontaci in poche parole il tuo progetto. Il team ti aiuterà a individuare i servizi e a definire una proposta personalizzata.</p>
+        </div>
+        <div className="form-card">
+          <h2>Contattaci direttamente</h2>
+          <p>Per ora le richieste vengono gestite dal team via email o WhatsApp. Non inviare manoscritti o documenti riservati in questa fase.</p>
+          <a className="button" href="mailto:info@proemios.io">Scrivi a info@proemios.io</a>
+          <WhatsappInline pathname={agency ? "/per-agenzie" : "/contatti"} />
+          <p><Link href="/privacy" className="text-link">Informazioni sulla privacy</Link></p>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -8,8 +8,6 @@ import { AuthorWorkspace } from "@/components/author/workspace";
 import { DemoLogin } from "@/components/author/demo-login";
 import { DEMO_SESSION_KEY } from "@/lib/author-demo";
 import { BookPath } from "@/components/editorial/book-path";
-import { reportDemo } from "@/lib/demo";
-import { calcolaMetriche } from "@/lib/metrics";
 
 vi.mock("next/dynamic", async () => {
   const assistantModule = await import("@/components/editorial/quote-assistant");
@@ -118,7 +116,7 @@ describe("interazioni della homepage", () => {
     );
   });
 });
-describe("preventivatore in tre momenti", () => {
+describe("preventivatore vetrina in due momenti", () => {
   const precompilato = {
     tipo: "romanzo" as const,
     statoTesto: "finito-da-revisionare" as const,
@@ -151,8 +149,10 @@ describe("preventivatore in tre momenti", () => {
     expect(costi).toContain("Imponibile"); expect(costi).toContain("IVA 22%"); expect(costi).toContain("Totale IVA inclusa");
     expect(costi).toContain("Non compresi nel totale, perché su preventivo: Traduzione");
     expect(screen.getByTestId("percorso").textContent).toContain("non serve una videocall");
-    expect(screen.getByLabelText(/^Nome/)).toBeTruthy();
-    expect(network.mock.calls.every((c) => String(c[0]).includes("/api/eventi"))).toBe(true);
+    expect(screen.queryByLabelText(/^Nome/)).toBeNull();
+    expect(screen.queryByLabelText(/^Email/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Contatta il team" }).getAttribute("href")).toBe("/contatti");
+    expect(network).not.toHaveBeenCalled();
     // Una risposta si modifica dai riepiloghi senza perdere le altre.
     fireEvent.click(screen.getByRole("button", { name: /Copertina.*modifica/ }));
     expect(screen.getByRole("heading", { name: "Di quali servizi hai bisogno?" })).toBeTruthy();
@@ -163,15 +163,15 @@ describe("preventivatore in tre momenti", () => {
     expect(screen.getByRole("heading", { name: "La tua proposta" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copertina, Editing.*modifica/ })).toBeTruthy();
   });
-  it("conta le parole dal testo incollato senza inviarlo e offre la valutazione facoltativa", () => {
+  it("conta le parole dal testo incollato senza inviarlo e non offre la valutazione remota", () => {
     const network = vi.fn();
     vi.stubGlobal("fetch", network);
     render(createElement(Configuratore, { precompilato: { tipo: "romanzo", statoTesto: "finito-da-revisionare" }, demoMode: true, analysisReady: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "Una frase di prova con sette parole qui." } });
     expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("8");
-    expect(screen.getByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeTruthy();
-    expect(network.mock.calls.filter((c) => !String(c[0]).includes("/api/eventi"))).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeNull();
+    expect(network).not.toHaveBeenCalled();
     expect(screen.queryByLabelText(/^Nome/)).toBeNull();
     // La stessa lunghezza si può indicare in cartelle da 1.800 battute: il prezzo resta calcolato sulle parole.
     fireEvent.click(screen.getByRole("button", { name: "Cartelle (1.800 battute)" }));
@@ -180,29 +180,21 @@ describe("preventivatore in tre momenti", () => {
     next();
     expect(screen.getByRole("heading", { name: "Di quali servizi hai bisogno?" })).toBeTruthy();
   });
-  it("ritorna dal report mantenendo servizi, lunghezza e contesto", async () => {
-    const report = reportDemo(calcolaMetriche("La barca tornò al molo. Il vento era caduto. ".repeat(25)));
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ report, demo: true }) }));
+  it("mantiene servizi e lunghezza anche con le funzioni remote richieste ma disabilitate", () => {
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
     render(createElement(Configuratore, { precompilato: { ...precompilato, parole: undefined }, demoMode: true, analysisReady: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Aggiungi la valutazione facoltativa" }));
-    fireEvent.change(screen.getByLabelText("File del manoscritto"), { target: { files: [new File(["test sintetico"], "test.txt")] } });
-    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Autore test" } });
-    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "qa@example.test" } });
-    fireEvent.click(document.getElementById("an-privacy")!);
-    fireEvent.click(screen.getByRole("button", { name: "Analizza il manoscritto" }));
-    await screen.findByRole("button", { name: "Torna al tuo preventivo →" });
-    fireEvent.click(screen.getByRole("button", { name: "Torna al tuo preventivo →" }));
+    expect(screen.queryByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Oppure indica il numero preciso/), { target: { value: "50000" } });
+    next();
     expect(screen.getByRole("heading", { name: "Hai una scadenza?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copertina.*modifica/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "← Indietro" }));
-    expect(screen.getByRole("heading", { name: "Di quali servizi hai bisogno?" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Copertina/ }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "← Indietro" }));
-    expect(screen.getByRole("button", { name: "Torna al tuo preventivo →" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /50.000 parole.*modifica/ }));
     expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("50000");
     fireEvent.click(screen.getByRole("button", { name: /Romanzo.*modifica/ }));
-    expect((screen.getByLabelText(/Descrivi il tuo progetto/) as HTMLTextAreaElement).value).toBe("Storia di lavoro");
+    expect(screen.queryByLabelText(/Descrivi il tuo progetto/)).toBeNull();
+    expect(network).not.toHaveBeenCalled();
   });
 });
 

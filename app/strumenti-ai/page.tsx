@@ -10,7 +10,6 @@ import {
   Scheda,
 } from "@/components/ui/primitivi";
 import { BottoneLink } from "@/components/ui/bottone";
-import { PianiAi } from "@/components/moduli/piani-ai";
 import { Faq } from "@/components/sezioni/faq";
 import { STRUMENTI_AI, AZIONI } from "@/config/copy";
 import { BRAND } from "@/config/brand";
@@ -19,7 +18,7 @@ import { metadatiPagina, JsonLd, faqJsonLd, breadcrumbJsonLd } from "@/lib/seo";
 export const metadata: Metadata = metadatiPagina({
   titolo: "Strumenti AI per il self-publishing",
   descrizione:
-    "Analisi del manoscritto, assistente editoriale, ottimizzazione della scheda Amazon: gli strumenti di Proemios in abbonamento mensile o annuale. Lista d'attesa aperta.",
+    "Analisi del manoscritto, assistente editoriale, ottimizzazione della scheda Amazon: gli strumenti di Proemios in abbonamento mensile o annuale. Strumenti in preparazione.",
   path: "/strumenti-ai",
 });
 
@@ -27,7 +26,7 @@ const DISPONIBILI = [
   {
     titolo: "Analisi del manoscritto",
     testo:
-      "Leggibilità misurata con l'indice Gulpease, ritmo, ripetizioni, cliché, coerenza dei tempi verbali, lettore-tipo e livello di intervento consigliato.",
+      "Statistiche locali: indice Gulpease, ritmo, ripetizioni. Il testo resta nel browser.",
     stato: "Disponibile ora, gratis",
     href: "/analisi-manoscritto",
   },
@@ -56,11 +55,11 @@ const FAQ = [
   },
   {
     q: "Quanto costa e quando apre?",
-    a: "I prezzi sono quelli indicati in questa pagina, mensili o annuali. L'apertura è prevista dopo la fase di validazione: chi è in lista viene avvisato per primo e mantiene le condizioni di lancio.",
+    a: "I piani sono in preparazione. Costi e data di apertura saranno comunicati dopo la validazione.",
   },
   {
     q: "Iscriversi alla lista impegna a qualcosa?",
-    a: "No. Non chiediamo metodo di pagamento e puoi cancellarti quando vuoi. Serve a capire quali strumenti costruire per primi.",
+    a: "Puoi chiedere informazioni al team senza impegno. La lista d’attesa online non è attiva.",
   },
   {
     q: "Cosa posso usare già adesso?",
@@ -139,7 +138,7 @@ export default function StrumentiAiPage() {
               chi gestisce più libri. Mensile o annuale, senza vincoli di durata.
             </p>
           </div>
-          <PianiAi />
+          <div className="rounded-scheda border border-filetto p-6"><h2 className="font-display text-xl">Proemios, strumenti in arrivo</h2><p>Abbonamenti e lista d’attesa online non sono ancora attivi. Per informazioni, contattaci direttamente.</p><BottoneLink href="/contatti">Chiedi informazioni</BottoneLink></div>
         </Gabbia>
       </section>
 
@@ -149,7 +148,7 @@ export default function StrumentiAiPage() {
           <Titolo as="h2">Cosa stiamo costruendo</Titolo>
           <Filetto className="mt-5" />
           <p className="prosa specchio mt-6">
-            L&rsquo;ordine di uscita lo decide chi è in lista: costruiamo prima quello che serve di
+            L&rsquo;ordine di uscita sarà definito anche ascoltando chi ci contatta: costruiamo prima quello che serve di
             più.
           </p>
           <ul className="mt-8 grid gap-x-10 gap-y-1 sm:grid-cols-2">

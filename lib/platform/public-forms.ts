@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { CUSTOM_PROJECTS } from "@/lib/custom-projects";
 import { randomBytes, createHash } from "node:crypto";
 import { eq, and, sql } from "drizzle-orm";
@@ -79,7 +80,7 @@ export function publicFormReady() {
 /** Catalogo (solo voci attive) e IVA da mostrare nel preventivatore: senza database valgono le proposte iniziali. */
 export async function publicQuoteSettings(): Promise<{ catalog: ServiceCatalog; vat: VatPolicy }> {
   let catalog = defaultServiceCatalog, vat: VatPolicy = { vatMode: defaultPaymentPolicy.vatMode, vatRateBps: defaultPaymentPolicy.vatRateBps };
-  if (process.env.DATABASE_URL) {
+  if (!SHOWCASE_MODE && process.env.DATABASE_URL) {
     try {
       const [savedCatalog, tax] = await Promise.all([resolveServiceCatalog(), resolvePaymentPolicy()]);
       catalog = savedCatalog;

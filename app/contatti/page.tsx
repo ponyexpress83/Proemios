@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import { customProjectKind } from "@/lib/custom-projects";
 import { ContactPage } from "@/components/editorial/operational-pages";
 import type { Metadata } from "next";
@@ -13,7 +14,7 @@ export const metadata: Metadata = metadatiPagina({
 
 /** Catalogo delle consulenze approvato; senza database o senza regola salvata, la proposta predefinita (senza prezzi). */
 async function consulenze() {
-  if (!process.env.DATABASE_URL) return defaultConsultationCatalog;
+  if (SHOWCASE_MODE || !process.env.DATABASE_URL) return defaultConsultationCatalog;
   try {
     const { getSetting } = await import("@/lib/platform/crm");
     const saved = consultationCatalogSchema.safeParse(await getSetting("consultation-catalog"));

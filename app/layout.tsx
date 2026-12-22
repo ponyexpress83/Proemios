@@ -1,3 +1,4 @@
+import { SHOWCASE_MODE } from "@/lib/showcase";
 import type { Metadata, Viewport } from "next";
 
 import { BRAND } from "@/config/brand";
@@ -95,9 +96,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {UI.saltaAlContenuto}
         </a>
         <FasciaDemo />
-        <SessionAttribution />
-        <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
-        <SiteChrome analysisReady={analysisConfigured()} accountsReady={authConfigured() && mailConfigured()}>{children}</SiteChrome>
+        {!SHOWCASE_MODE && <SessionAttribution />}
+        {!SHOWCASE_MODE && <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />}
+        <SiteChrome analysisReady={!SHOWCASE_MODE && analysisConfigured()} accountsReady={!SHOWCASE_MODE && authConfigured() && mailConfigured()}>{children}</SiteChrome>
       </body>
     </html>
   );
