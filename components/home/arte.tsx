@@ -25,7 +25,6 @@ import { SHOWCASE_MODE } from "@/lib/showcase";
  */
 import Image from "next/image";
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
-import { IMAGE_CREDITS, creditHref } from "@/lib/image-credits";
 import Link from "@/components/editorial/link";
 import { MobileCta } from "@/components/editorial/landing-sections";
 import { services, workflow } from "@/lib/editorial-content";
@@ -90,7 +89,6 @@ function Hero() {
               sizes="(max-width: 1024px) 90vw, 46vw"
               priority
             />
-            <Credito id="pagina-impaginata" />
           </figure>
         </div>
       </div>
@@ -99,17 +97,6 @@ function Hero() {
         <a href="#percorsi" className="ar-hero__giu">Da dove parti? <ArrowDown size={16} aria-hidden /></a>
       </div>
     </section>
-  );
-}
-
-/** Rimando discreto ai crediti della foto: autore e licenza stanno in /crediti. */
-function Credito({ id, chiaro }: { id: string; chiaro?: boolean }) {
-  const c = IMAGE_CREDITS.find((x) => x.id === id);
-  if (!c) return null;
-  return (
-    <a href={creditHref(id)} className={"ar-foto-credito" + (chiaro ? " ar-foto-credito--chiaro" : "")}>
-      Crediti immagine
-    </a>
   );
 }
 
@@ -348,7 +335,6 @@ function FinalCta() {
           <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro">Analizza il tuo testo</Link>
           <Link href="/contatti?motivo=consulenza&tipo=conoscitivo" className="hp-link hp-link--light">Richiedi un colloquio gratuito</Link>
         </div>
-        <Credito id="biblioteca" chiaro />
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 /**
  * Inventario delle fotografie di terzi usate nelle pagine pubbliche, con i dati
- * che le licenze richiedono. Una sola fonte per la pagina /crediti e per il
- * collegamento discreto accanto a ogni foto (id = ancora nella pagina).
+ * che le licenze richiedono. Una sola fonte per la pagina /crediti, raggiungibile dal footer
+ * di tutte le pagine pubbliche (id = ancora nella pagina).
  * Licenze verificate sulla pagina del file su Wikimedia Commons il 21/12/2026.
  * Aggiungere qui ogni nuova foto di terzi prima di pubblicarla.
  */
