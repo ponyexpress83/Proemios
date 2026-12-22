@@ -58,7 +58,7 @@ export async function applyResendEvent(event: ResendEvent, deliveryId: string, n
     if (!problem || mail.status === status || mail.eventKey.startsWith("crm:mail_problem:")) return { updated: changed ? 1 : 0, status };
     const [lead] = await tx.select({ id: leads.id, owner: leadOwnership.assignedTo }).from(leads).leftJoin(leadOwnership, eq(leadOwnership.leadId, leads.id)).where(eq(leads.email, mail.recipient.toLowerCase())).orderBy(desc(leads.createdAt)).limit(1);
     if (lead) await tx.insert(leadActivities).values({ leadId: lead.id, kind: "email", channel: "email", direction: "outbound", body: `${lastError} · «${mail.subject}»`, outcome: status });
-    await notifyIntegrations(tx, "mail_problem", { key: mail.id, title: status === "complained" ? "Email segnalata come spam" : "Email non consegnata", body: `«${mail.subject}»: ${lastError}. ${lead ? "Contatta la persona in un altro modo." : "Controlla l'indirizzo del destinatario."}`, href: lead ? `/spazio?lead=${lead.id}` : "/spazio?tab=crm-settings" }, [lead?.owner]);
+    await notifyIntegrations(tx, "mail_problem", { key: mail.id, title: status === "complained" ? "Email segnalata come spam" : "Email non consegnata", body: `«${mail.subject}»: ${lastError}. ${lead ? "Contatta la persona in un altro modo." : "Controlla l'indirizzo del destinatario."}`, href: lead ? `/spazio?lead=${lead.id}` : "/spazio?tab=crm-settings&section=diagnostics" }, [lead?.owner]);
     return { updated: 1, status, complaintFrom: status === "complained" ? mail.recipient : null };
   });
   const { complaintFrom, ...result } = { complaintFrom: null, ...outcome };

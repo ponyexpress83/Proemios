@@ -210,6 +210,10 @@ await run("U04", "Titolare: persone del team e collegamento HubSpot", async () =
   expect(/Edgar/.test(r.text), "Edgar non nell'elenco"); expect(!r.errors.length, r.errors.join("; "));
   return /HubSpot/.test(r.text) ? "pannello HubSpot presente" : "pannello HubSpot non trovato nella pagina";
 });
+await run("U05", "Titolare: allineamento con HubSpot nella diagnostica", async () => {
+  const r = await shot(owner, "/spazio?tab=crm-settings&section=diagnostics", "titolare-hubspot.png");
+  expect(/Allineamento con HubSpot/.test(r.text), "pannello assente"); expect(!r.errors.length, r.errors.join("; "));
+});
 await browser.close();
 writeFileSync(join(shots, "risultati.json"), JSON.stringify(results, null, 2));
 const tally = results.reduce((t, r) => ({ ...t, [r.status]: (t[r.status] ?? 0) + 1 }), {});

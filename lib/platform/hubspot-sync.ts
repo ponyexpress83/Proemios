@@ -195,7 +195,7 @@ async function block(state: HubSpotSyncState, error: unknown, now: Date) {
 }
 /** Avvisa gli amministratori dei collegamenti e, se indicato, chi segue la trattativa. */
 async function alert(key: string, body: string, sellerId?: string | null, leadId?: string | null) {
-  await getDb().transaction((tx) => notifyIntegrations(tx, "hubspot_problem", { key, title: "HubSpot: dato da controllare", body, href: leadId ? `/spazio?lead=${leadId}` : "/spazio?tab=crm-settings" }, [sellerId]));
+  await getDb().transaction((tx) => notifyIntegrations(tx, "hubspot_problem", { key, title: "HubSpot: dato da controllare", body, href: leadId ? `/spazio?lead=${leadId}` : "/spazio?tab=crm-settings&section=diagnostics" }, [sellerId]));
 }
 
 // ── Collegamenti permanenti ────────────────────────────────────────────────

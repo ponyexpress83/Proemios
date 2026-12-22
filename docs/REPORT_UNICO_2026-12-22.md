@@ -44,7 +44,7 @@ La PR 36 ora è superflua: la chiusura spetta al titolare.
 | CTA, pagine, crediti, Studio, preventivo di riferimento | PASS anteprima reale | Cowork, commit `e429ff3`: da ripetere sul nuovo |
 | 14 tipi di richiesta | PASS locale · NON ESEGUITO sull'anteprima | autorizzato; da qui l'anteprima protetta non è raggiungibile |
 | Controllo visivo e Lighthouse | PASS locale (21/12) · NON ESEGUITO sull'anteprima | come sopra |
-| Edgar da capo a fondo | PASS locale 18/18 · BLOCCATO sull'anteprima | servono la sua password e il suo codice |
+| Edgar da capo a fondo | PASS locale 19/19 · BLOCCATO sull'anteprima | servono la sua password e il suo codice |
 | Email al cliente: consegna, Posta in arrivo, SPF, DKIM | PASS servizio reale | Cowork, 21/12 |
 | Notifica nella casella di Edgar | NON ESEGUITO | la vede solo Edgar |
 | Webhook Resend | PASS locale · BLOCCATO sul servizio reale | manca l'endpoint su Resend |
@@ -87,6 +87,6 @@ Prezzi, IVA, acconti e saldi non sono cambiati.
 | di cui HubSpot | 23 sulla sincronizzazione, 5 sul copione del collaudo (simulatore) |
 | typecheck · lint · build | 0 errori · 0 errori, 3 avvisi · riuscita |
 | Collaudo del sito, build con i flag di produzione e database nuovo | 34 PASS · 0 FAIL · 2 NON ESEGUITI |
-| Collaudo di Edgar, stesso ambiente | 18 PASS |
+| Collaudo di Edgar, stesso ambiente, compreso il nuovo pannello HubSpot | 19 PASS |
 
 Lighthouse, controllo visivo e axe non sono stati ripetuti: l'unica modifica visibile alle pagine pubbliche dopo le misure del 21/12 è nei testi e nel piè di pagina.

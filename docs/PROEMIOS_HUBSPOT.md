@@ -70,7 +70,7 @@ Nessuna pipeline nuova. Id letti dal portale il 21/12/2026.
 | Contatto cancellato in Proemios (privacy) | non torna in HubSpot; un avviso indica quale contatto eliminare a mano |
 
 **Controllo giornaliero.** Il lavoro giornaliero ricontrolla ogni trattativa collegata, aperta o chiusa da poco, e riprova quelle fallite.
-**Pannello.** Configurazione → Diagnostica → «Allineamento con HubSpot»: esiti, differenze, «Usa il valore di Proemios», «Riprova», «Controlla tutto». Serve `integrations.manage`.
+**Pannello.** Impostazioni CRM → Diagnostica → «Allineamento con HubSpot»: esiti, differenze, «Usa il valore di Proemios», «Riprova», «Controlla tutte adesso». Serve `integrations.manage`.
 
 ## 5. Persone e responsabilità
 
