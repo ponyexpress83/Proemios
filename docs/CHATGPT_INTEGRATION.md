@@ -2,6 +2,8 @@
 
 Data: 12/12/2026. Stato: **primo passo fatto e spento per impostazione**. Niente è pubblicato né sottoposto a OpenAI. Non è un requisito del lancio del sito.
 
+Aggiornamento del 21/12/2026 (Prompt 11): strumenti invariati; `get_publishing_guidance` legge ora l'unica fonte del Magazine. La documentazione ufficiale corrente resta da leggere (rete non consentita da questa sessione). Audit completo in `docs/TRACKING_KPI_11.md`.
+
 ## Cosa c'è
 
 Un server MCP pubblico e in sola lettura su `/api/mcp`, costruito con l'SDK ufficiale (`@modelcontextprotocol/sdk` 1.32.2), trasporto Streamable HTTP, senza sessioni. Si accende con `MCP_ENABLED=1`.

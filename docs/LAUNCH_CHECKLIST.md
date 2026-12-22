@@ -1,5 +1,36 @@
 # Checklist di lancio
 
+## Stato al 16/12/2026 (rilascio finale)
+
+Esiti dettagliati e prove in `LAUNCH_REPORT.md`. Regola: una voce si spunta solo con una prova reale, mai con un simulatore o una build READY.
+
+**Cancello A · sito commerciale (serve per aprire)**
+
+- [x] Sito pubblico rifatto, senza listino nell'HTML, controllato da 360 a 1920 px (S)
+- [x] Preventivatore collaudato su 10 scenari; riepilogo, ricarica e Indietro corretti (S)
+- [x] Kalamos locale collaudato; il testo non lascia il browser (S)
+- [x] Consulenze e WhatsApp senza importi né falsi «inviato» (S)
+- [x] SEO tecnico e dati strutturati; indicizzazione ancora bloccata (S)
+- [ ] Token Vercel con accesso al team (T)
+- [ ] Record DNS di Resend e Vercel inseriti, MX di Google invariati (T)
+- [ ] `RESEND_API_KEY` ed `EMAIL_FROM` su Vercel; email di prova ricevuta da Edgar (T, S)
+- [ ] HubSpot di Proemios: prova reale con un contatto fittizio, trattativa assegnata a Edgar (T, S)
+- [ ] Database di produzione con backup e migrazioni nella finestra autorizzata (T, S)
+- [ ] Unione PR #35 → rilascio → PR #28 con il sì del titolare (T)
+- [ ] `proemios.io` in HTTPS, `www` → apex, prova da finestra anonima (S)
+- [ ] `PROEMIOS_PRODUCTION_READY=1` dopo il sì del titolare (T)
+
+**Cancello B · piattaforma completa (dopo il cancello A)**
+
+- [ ] Registrazione, verifica email, recupero password, 2FA del team (C)
+- [ ] Stripe in modalità test: acconto, webhook, progetto unico (C)
+- [ ] Contratto, ordine, commessa, consegna su anteprima con database di prova (C)
+- [ ] Permessi provati con tre identità: cliente, Edgar, Alberto (C)
+
+Decisioni commerciali da confermare per iscritto: sconto 10% per bonifico anticipato (non presente nel codice), maggiorazione urgenza 30% (presente), rate PayPal fino a 24 «se disponibili per il cliente» (nessuna integrazione PayPal attiva).
+
+## Piano del 12/12/2026
+
 Data: 12/12/2026. Obiettivo: clienti reali da lunedì 14/12, campagne da mercoledì 16/12.
 
 Una voce si spunta solo con una prova: una voce «Verificato» nella Diagnostica dell'app, un evento ricevuto, un'email arrivata, uno screenshot. Una variabile impostata o una build riuscita non bastano.
@@ -52,7 +83,7 @@ Chi: **T** = titolare; **C** = Cowork guidato dal titolare (`PROMPT_COWORK_LANCI
 - [ ] Database di produzione separato, con backup (T, C)
 - [ ] Migrazioni applicate a mano (T)
 - [ ] Variabili *Production* con chiavi live e segreti nuovi (T, C)
-- [ ] `proemios.it` collegato, HTTPS, sito raggiungibile da una finestra anonima (T, C)
+- [ ] `proemios.io` collegato, HTTPS, sito raggiungibile da una finestra anonima (T, C)
 - [ ] PR #28 unita (T dà il sì)
 - [ ] Diagnostica di produzione senza errori (C)
 - [ ] Regole approvate in produzione: acquisto, IVA, provvigioni, assegnazione, punteggio (T)

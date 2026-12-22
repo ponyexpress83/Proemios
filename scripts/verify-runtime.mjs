@@ -24,7 +24,7 @@ for (const [path,method] of [['/api/platform/projects','GET'],['/api/auth/get-se
 const invalid = results.filter(r=>r.path==='/non-esiste-qa'||r.path==='/demo-venditore.html'||r.path.startsWith('/casi-studio/'));
 if(invalid.some(r=>r.status!==404)) throw new Error('Invalid/case/demo URL must be 404');
 if(results.some(r=>r.status>=500)) throw new Error('Public route failed');
-if(results.filter(r=>r.status===200 && r.title).some(r=>!r.robots?.includes('noindex')||!r.canonical?.startsWith('https://proemios.it')||r.schemas.some(s=>!s.valid))) throw new Error('Preview metadata mismatch');
+if(results.filter(r=>r.status===200 && r.title).some(r=>!r.robots?.includes('noindex')||!r.canonical?.startsWith('https://proemios.io')||r.schemas.some(s=>!s.valid))) throw new Error('Preview metadata mismatch');
 const evidence={date:new Date().toISOString(),origin,environment:'local production build, no configured providers',historicalPaths:oldPaths.length,routes:results,api,limitations:['HTTP/SSR verification, no JavaScript rendering or authenticated provider/browser flow','No Lighthouse/WCAG certification']};
 await fs.writeFile('docs/production/evidence/runtime.json',JSON.stringify(evidence,null,2)+'\n');
-console.log(JSON.stringify({paths:results.length,api:api.length,statuses:results.reduce((a,r)=>({...a,[r.status]:(a[r.status]??0)+1}),{}),metadata:'all public HTML noindex, canonical proemios.it, JSON-LD parseable',missingProviders:'all API dependencies fail 503'}));
+console.log(JSON.stringify({paths:results.length,api:api.length,statuses:results.reduce((a,r)=>({...a,[r.status]:(a[r.status]??0)+1}),{}),metadata:'all public HTML noindex, canonical proemios.io, JSON-LD parseable',missingProviders:'all API dependencies fail 503'}));

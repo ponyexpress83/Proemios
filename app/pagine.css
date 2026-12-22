@@ -1,0 +1,292 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   «The Art of Publishing» sulle pagine interne. Stessa regola della
+   homepage: apertura scura (blu notte, titolo serif avorio), lettura e
+   compilazione su carta avorio, corallo solo per l'azione.
+   Colori da app/arte.css (:root, --a-*). Niente rotazioni né inclinazioni.
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* ── Pulsanti: grandi e uguali ovunque ─────────────────────────────────── */
+.proemios-public .button {
+  min-height: 58px;
+  padding: 0 30px;
+  font-size: 1.06rem;
+}
+.proemios-public .inner-hero .button,
+.proemios-public .quote-section .button {
+  min-height: 64px;
+  padding: 0 36px;
+  font-size: 1.14rem;
+}
+
+/* ── Apertura delle pagine interne: blu notte ──────────────────────────── */
+.proemios-public .inner-hero {
+  position: relative;
+  padding: clamp(40px, 5vw, 72px) 0 clamp(56px, 6vw, 96px);
+  background:
+    radial-gradient(60% 70% at 85% 30%, rgb(105 47 64 / 0.3), transparent 70%),
+    var(--a-notte);
+  border-bottom: 0;
+  color: var(--a-nebbia);
+}
+.proemios-public .inner-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--a-grana-scura);
+  pointer-events: none;
+}
+.proemios-public .inner-hero > .container {
+  position: relative;
+}
+.proemios-public .inner-hero h1 {
+  color: var(--a-carta);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+/* Il secondo verso del titolo è funzionale: colore, non corsivo. */
+.proemios-public .inner-hero h1 em {
+  color: #f3c9bf;
+  font-style: normal;
+}
+.proemios-public .inner-hero .intro {
+  color: var(--a-nebbia);
+}
+.proemios-public .inner-hero .breadcrumbs,
+.proemios-public .inner-hero .breadcrumbs a {
+  color: rgb(248 245 239 / 0.7);
+}
+.proemios-public .inner-hero .breadcrumbs a:hover {
+  color: var(--a-carta);
+}
+.proemios-public .inner-hero .inner-aside {
+  border-left-color: var(--a-filetto-scuro);
+  color: var(--a-nebbia);
+}
+.proemios-public .inner-hero :is(.inner-aside__title, .inner-aside h2) {
+  color: var(--a-carta);
+}
+.proemios-public .inner-hero .inner-aside :is(p, small) {
+  color: rgb(248 245 239 / 0.66);
+}
+.proemios-public .inner-hero .margin-note {
+  color: #ffb4a6;
+}
+.proemios-public .inner-hero .text-link {
+  color: var(--a-carta);
+  text-decoration: underline;
+  text-decoration-color: var(--a-corallo);
+  text-underline-offset: 5px;
+}
+
+/* ── Sezioni di lettura: carta, titoli serif, corallo testo ────────────── */
+.proemios-public .section h2 em,
+.proemios-public .operative h1 em,
+.proemios-public .platform-auth h1 em {
+  font-style: italic;
+  color: var(--a-corallo-testo);
+}
+.proemios-public .included li svg {
+  color: var(--a-corallo-testo);
+}
+.proemios-public .detail-panel {
+  background: transparent;
+  border: 0;
+  border-top: 2px solid var(--a-inchiostro);
+  border-radius: 0;
+  padding: 18px 0 0;
+}
+.proemios-public .faq details {
+  border-color: var(--a-filetto);
+}
+.proemios-public .faq summary {
+  font-family: var(--ds-serif);
+  font-size: 1.18rem;
+}
+
+/* ── Chiusura «Quanto costa il tuo progetto?»: blu notte ───────────────── */
+.proemios-public .quote-section {
+  background: var(--a-notte);
+  color: var(--a-nebbia);
+}
+.proemios-public .quote-section h2 {
+  color: var(--a-carta);
+}
+.proemios-public .quote-section h2 em {
+  color: var(--a-carta);
+  text-decoration: underline;
+  text-decoration-color: var(--a-corallo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+.proemios-public .quote-section p {
+  color: var(--a-nebbia);
+}
+
+/* ── Pagine operative (preventivo, analisi): intestazione scura a tutta
+      larghezza, modulo su carta. La fascia si allarga con border-image
+      senza creare scorrimento orizzontale. ─────────────────────────────── */
+.proemios-public .operative:has(> .container > .operative-intro) {
+  padding-top: 0;
+}
+.proemios-public .operative-intro {
+  padding: clamp(40px, 5vw, 72px) 0 clamp(36px, 4vw, 56px);
+  margin-bottom: clamp(28px, 3vw, 44px);
+  border-image: conic-gradient(var(--a-notte) 0 0) fill 0 / / 0 100vmax;
+  background-color: var(--a-notte);
+  color: var(--a-nebbia);
+}
+.proemios-public .operative-intro h1 {
+  color: var(--a-carta);
+}
+/* Preventivatore: apertura bassa, la prima domanda deve stare nella prima schermata. */
+.proemios-public .quote-operative .operative-intro {
+  padding: clamp(24px, 3vw, 40px) 0 clamp(20px, 2.5vw, 32px);
+  margin-bottom: clamp(16px, 2vw, 28px);
+}
+.proemios-public .quote-operative .operative-intro h1 {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+}
+.proemios-public .operative-intro h1 em {
+  color: var(--a-carta);
+  text-decoration: underline;
+  text-decoration-color: var(--a-corallo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+.proemios-public .operative-intro > p:not(.eyebrow) {
+  color: var(--a-nebbia);
+}
+
+/* Contatti: pagina scura, modulo su un foglio avorio. */
+.proemios-public .operative:has(.form-layout) {
+  background:
+    radial-gradient(60% 70% at 85% 20%, rgb(105 47 64 / 0.28), transparent 70%),
+    var(--a-notte);
+  color: var(--a-nebbia);
+}
+.proemios-public .operative:has(.form-layout) .form-layout > div:first-child :is(h1, .intro, p, dt, dd, li),
+.proemios-public .operative:has(.form-layout) .form-layout > div:first-child h1 em {
+  color: var(--a-nebbia);
+}
+.proemios-public .operative:has(.form-layout) .form-layout > div:first-child h1 {
+  color: var(--a-carta);
+}
+.proemios-public .operative:has(.form-layout) .form-layout > div:first-child h1 em {
+  color: var(--a-carta);
+  text-decoration: underline;
+  text-decoration-color: var(--a-corallo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+.proemios-public .operative:has(.form-layout) .form-layout > div:first-child a {
+  color: var(--a-carta);
+}
+
+/* Servizi: le aree di lavoro dello studio, in schede carta con filetto. */
+.proemios-public .aree-intro {
+  max-width: 40rem;
+  color: var(--a-mute, #55545f);
+}
+.proemios-public .aree {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 14px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.proemios-public .area {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: 10px;
+  padding: 26px 24px 22px;
+  background: #fffdf9;
+  border: 1px solid rgb(32 35 49 / 0.16);
+  border-top: 2px solid var(--a-inchiostro, #202331);
+}
+.proemios-public .area h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+.proemios-public .area > p {
+  margin: 0;
+  color: var(--a-mute, #55545f);
+}
+.proemios-public .area__modo {
+  font-size: 0.72rem !important;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--a-corallo-testo, #b23a26) !important;
+}
+.proemios-public .area ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.93rem;
+}
+.proemios-public .area ul li {
+  padding: 6px 0;
+  border-top: 1px solid rgb(32 35 49 / 0.1);
+}
+.proemios-public .area__link {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+.proemios-public .area__link .text-link {
+  margin: 0;
+}
+.proemios-public .path-note {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--a-corallo, #f16650);
+  background: rgb(255 255 255 / 0.6);
+  font-size: 0.95rem;
+}
+
+/* Per agenzie: Proemios Studio annunciato, non venduto. */
+.proemios-public .studio-arrivo__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px 48px;
+  align-items: end;
+  padding: clamp(28px, 4vw, 48px);
+  background: var(--a-notte, #131936);
+  color: var(--a-nebbia, #c9cbd8);
+}
+.proemios-public .studio-arrivo h2 {
+  margin: 6px 0 14px;
+  color: var(--a-carta, #f8f5ef);
+}
+.proemios-public .studio-arrivo .studio-arrivo__inner p {
+  max-width: 42rem;
+  color: var(--a-nebbia, #c9cbd8);
+}
+.proemios-public .studio-arrivo__stato {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid #ffb4a6;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffb4a6;
+}
+.proemios-public .studio-arrivo .studio-arrivo__inner .studio-arrivo__nota {
+  font-size: 0.92rem;
+  color: rgb(248 245 239 / 0.72);
+}
+@media (max-width: 760px) {
+  .proemios-public .studio-arrivo__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Link dentro le note: sottolineati, non solo colorati (WCAG 1.4.1). La regola globale dei link toglie la sottolineatura. */
+.proemios-public .glossa a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

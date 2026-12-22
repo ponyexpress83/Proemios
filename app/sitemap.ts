@@ -2,10 +2,9 @@ import type { MetadataRoute } from "next";
 import {
   services as editorialServices,
   paths as editorialPaths,
-  articles as editorialArticles,
 } from "@/lib/editorial-content";
 import { SERVICE_SLUGS } from "@/config/services";
-import { tuttiGliArticoli } from "@/lib/blog";
+import { articoliPubblicati } from "@/lib/blog";
 import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
 
 /**
@@ -16,7 +15,7 @@ import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   if (indicizzazioneBloccata()) return [];
-  const now = new Date("2026-10-06");
+  // Nessuna data inventata: lastModified compare solo dove è nota (data di pubblicazione degli articoli).
 
   const statiche: {
     path: string;
@@ -39,11 +38,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/privacy", priorita: 0.3, frequenza: "yearly" },
     { path: "/termini", priorita: 0.3, frequenza: "yearly" },
     { path: "/cookie", priorita: 0.3, frequenza: "yearly" },
+    { path: "/crediti", priorita: 0.2, frequenza: "yearly" },
   ];
 
   const voci: MetadataRoute.Sitemap = statiche.map((s) => ({
     url: assoluto(s.path),
-    lastModified: now,
     changeFrequency: s.frequenza,
     priority: s.priorita,
   }));
@@ -51,17 +50,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
   for (const slug of new Set([...SERVICE_SLUGS, ...editorialServices.map((s) => s.slug)])) {
     voci.push({
       url: assoluto(`/servizi/${slug}`),
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.8,
     });
   }
 
   // Solo gli articoli effettivamente pubblicati.
-  for (const articolo of tuttiGliArticoli().filter((a) => a.pubblicato)) {
+  for (const articolo of articoliPubblicati()) {
     voci.push({
       url: assoluto(`/blog/${articolo.slug}`),
-      lastModified: articolo.dataPubblicazione ? new Date(articolo.dataPubblicazione) : now,
+      ...(articolo.aggiornato ?? articolo.dataPubblicazione ? { lastModified: new Date((articolo.aggiornato ?? articolo.dataPubblicazione)!) } : {}),
       changeFrequency: "monthly",
       priority: 0.6,
     });
@@ -70,13 +68,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   for (const path of [
     "/percorsi",
     ...editorialPaths.map((p) => "/percorsi/" + p.slug),
-    ...editorialArticles.map((a) => "/blog/" + a.slug),
   ])
     voci.push({
       url: assoluto(path),
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.7,
     });
-  return voci;
+  // Una sola voce per indirizzo (gli articoli possono comparire in due elenchi).
+  const visti = new Set<string>();
+  return voci.filter((v) => (visti.has(v.url) ? false : (visti.add(v.url), true)));
 }

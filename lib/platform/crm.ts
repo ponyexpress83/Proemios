@@ -19,6 +19,7 @@ import {
 import { leadAccess, leadPredicate, demandAvailable, demand, audit, type Actor } from "./access";
 import { readBody, json, notFound, forbidden, PlatformError, hashToken, csvCell, afterResponse } from "./http";
 import { syncBrevoContact } from "./brevo";
+import { CONSENT_LABELS, changeConsent, consentHistory, consentState, promotionalAllowed, recordChoices } from "./consent";
 import { limitRequest } from "./rate-limit";
 import { computeQuote, type QuotePackage } from "@/lib/pricing";
 import { DEPOSIT_RATE } from "@/config/pricing";
@@ -49,6 +50,7 @@ import { crmDeals, crmApprovals, teamProfiles, crmContacts } from "@/db/crm-sche
 import { normalizePhone } from "@/lib/crm-core/dedup";
 import { notify } from "./crm-notify";
 import { defaultServiceCatalog, serviceCatalogSchema, type ServiceCatalog } from "@/lib/service-catalog";
+import { featureEnabled, FEATURE_OFF_MESSAGE } from "./launch";
 
 type Db = Pick<ReturnType<typeof getDb>, "select">;
 export async function getSetting(key: string, db: Db = getDb()) {
@@ -130,7 +132,7 @@ export async function ensureQuotePolicy(
   return policy;
 }
 const leadSourceSchema = z.enum(["contatto", "marketplace", "import"]);
-const contactPreferencesSchema = z.object({ email: z.boolean(), phone: z.boolean(), whatsapp: z.boolean(), sms: z.boolean(), note: z.string().trim().max(300).nullable().optional() }).strict();
+const contactPreferencesSchema = z.object({ email: z.boolean(), phone: z.boolean(), whatsapp: z.boolean(), sms: z.boolean(), note: z.string().trim().max(300).nullable().optional(), preferred: z.enum(["email", "phone", "whatsapp"]).optional() }).strict();
 /** Fatti di ogni contatto (ultima proposta, ordini) per derivare lo stato della pipeline. */
 async function leadFacts(ids: string[]) {
   if (!ids.length) return { quotes: [] as Array<{ quote: typeof quotes.$inferSelect; record: typeof quoteRecords.$inferSelect | null }>, orders: [] as Array<typeof paymentOrders.$inferSelect> };
@@ -299,6 +301,8 @@ export async function leadActivity(request: Request, actor: Actor, id: string) {
     direction: z.enum(["outbound", "inbound"]).default("outbound"),
     body: z.string().trim().min(1).max(5000),
     outcome: z.enum(["reached", "no-answer", "callback", "replied", "declined", "other"]).default("other"),
+    /** «request»: sulla richiesta della persona; «promotional»: offerta o novità non richiesta, serve il consenso sul canale. */
+    purpose: z.enum(["request", "promotional"]).default("request"),
     nextAction: z.string().trim().max(300).optional(),
     nextActionAt: z.string().datetime().optional(),
     /** Telefonata strutturata: sintesi, decisioni e prossimi passi (base per il passaggio alla produzione). */
@@ -309,7 +313,15 @@ export async function leadActivity(request: Request, actor: Actor, id: string) {
   const prefs = lead.contactPreferences;
   if (body.direction === "outbound" && prefs && ((body.kind === "whatsapp" && !prefs.whatsapp) || (body.kind === "sms" && !prefs.sms) || (body.kind === "call" && !prefs.phone)))
     throw new PlatformError(409, "CHANNEL_NOT_ALLOWED", "La persona non ha autorizzato questo canale: usa un canale ammesso o aggiorna le preferenze con il suo consenso.");
-  const [activity] = await getDb().insert(leadActivities).values({ leadId: id, dealId: lead.dealId, actorId: actor.id, kind: body.kind, channel: body.kind, direction: body.direction, body: body.body, outcome: body.outcome, structured: body.structured ?? null }).returning();
+  if (body.direction === "outbound") {
+    // Stesso blocco delle automazioni: anche un contatto manuale rispetta revoche e consensi.
+    const consent = await consentState(lead.email);
+    if (consent.doNotContact) throw new PlatformError(409, "DO_NOT_CONTACT", "La persona ha chiesto di non essere più contattata.");
+    const channel = ({ call: "phone", whatsapp: "whatsapp", sms: "sms", email: "email" } as const)[body.kind as "call" | "whatsapp" | "sms" | "email"];
+    if (body.purpose === "promotional" && !(channel && promotionalAllowed(consent, channel)))
+      throw new PlatformError(409, "PROMOTION_NOT_ALLOWED", "Nessun consenso promozionale valido su questo canale: puoi contattare la persona solo per la sua richiesta.");
+  }
+  const [activity] = await getDb().insert(leadActivities).values({ leadId: id, dealId: lead.dealId, actorId: actor.id, kind: body.kind, channel: body.kind, direction: body.direction, purpose: body.purpose, body: body.body, outcome: body.outcome, structured: body.structured ?? null }).returning();
   if (body.direction === "outbound") await markFirstResponse(getDb(), id, actor.id);
   if (lead.dealId) await getDb().update(crmDeals).set({ lastActivityAt: new Date(), ...(body.nextAction ? { nextAction: body.nextAction } : {}), ...(body.nextActionAt ? { nextActionAt: new Date(body.nextActionAt) } : {}) }).where(eq(crmDeals.id, lead.dealId));
   await getDb().update(leads).set({ lastContactAt: new Date(), ...(body.nextAction !== undefined ? { nextAction: body.nextAction || null } : {}), ...(body.nextActionAt !== undefined ? { nextActionAt: new Date(body.nextActionAt) } : {}), updatedAt: new Date() }).where(eq(leads.id, id));
@@ -346,6 +358,8 @@ export async function leadDetail(request: Request, actor: Actor, id: string) {
       notes, activities, quotes: savedQuotes, tasks: openTasks, contracts: contractRows,
       orders: facts.orders.map((o) => ({ id: o.id, quoteId: o.quoteId, kind: o.kind, sequence: o.sequence, status: o.status, amountCents: o.amountCents, createdAt: o.createdAt })),
       states: PIPELINE_STATES, manualStates: MANUAL_STATES,
+      // Permessi della persona (tutte le sue richieste) e storico delle scelte, dal registro.
+      consent: await (async () => { const state = await consentState(lead.email); return { ...state, labelText: CONSENT_LABELS[state.label], history: await consentHistory(lead.email) }; })(),
     });
   }
   if (request.method !== "PATCH") throw notFound();
@@ -385,14 +399,14 @@ export async function leadDetail(request: Request, actor: Actor, id: string) {
     await getDb().transaction(async (tx) => {
       await tx.update(leads).set({ assignmentStatus: "assigned", reservedBy: null, reservedUntil: null }).where(eq(leads.id, id));
       await setOwner(tx, { leadId: id, dealId: lead.dealId, to: body.assignedTo!, method: "manual", reason: "manual_assignment", actorId: actor.id });
+      await emitEvent(tx, "lead.assigned", `${id}:${body.assignedTo}:${Date.now()}`, id, { leadId: id, dealId: lead.dealId, ownerId: body.assignedTo, reason: "manual" });
     });
     await getDb().insert(leadActivities).values({ leadId: id, actorId: actor.id, kind: "assignment", body: `Assegnato a ${target.id === actor.id ? "sé stesso" : "un altro responsabile"}.`, outcome: body.assignedTo });
   }
   if (body.marketingConsent !== undefined) {
     if (body.marketingConsent && !body.consentEvidence) throw new PlatformError(422, "CONSENT_EVIDENCE_REQUIRED", "Per registrare un consenso serve la prova (es. data e testo della richiesta scritta).");
-    await getDb().update(leads).set(body.marketingConsent ? { consensoMarketing: true, marketingConsentAt: new Date(), marketingRevokedAt: null } : { consensoMarketing: false, marketingRevokedAt: new Date() }).where(eq(leads.id, id));
-    await getDb().insert(leadActivities).values({ leadId: id, actorId: actor.id, kind: "consent", purpose: "marketing", body: body.marketingConsent ? `Consenso registrato: ${body.consentEvidence}` : "Consenso alle comunicazioni facoltative revocato.", outcome: body.marketingConsent ? "granted" : "revoked" });
-    afterResponse(() => syncBrevoContact(id).catch(() => undefined));
+    // Nel registro, per la persona: una revoca vale per tutte le sue richieste.
+    await changeConsent({ email: lead.email, purpose: "marketing", channel: "email", status: body.marketingConsent ? "granted" : "revoked", source: "team", actorId: actor.id, evidence: body.marketingConsent ? body.consentEvidence ?? null : null });
   }
   const closing = next !== undefined && ["lost", "unreachable"].includes(next);
   await getDb()
@@ -407,8 +421,11 @@ export async function leadDetail(request: Request, actor: Actor, id: string) {
       updatedAt: new Date(),
     })
     .where(eq(leads.id, id));
-  if (next !== undefined && lead.dealId)
-    await getDb().update(crmDeals).set({ stage: next, closedAt: closing ? new Date() : null, lostNote: closing ? body.lostReason ?? null : null, lastActivityAt: new Date(), updatedAt: new Date() }).where(and(eq(crmDeals.id, lead.dealId), eq(crmDeals.originLeadId, id)));
+  if (next !== undefined && lead.dealId) {
+    const moved = await getDb().update(crmDeals).set({ stage: next, closedAt: closing ? new Date() : null, lostNote: closing ? body.lostReason ?? null : null, lastActivityAt: new Date(), updatedAt: new Date() }).where(and(eq(crmDeals.id, lead.dealId), eq(crmDeals.originLeadId, id))).returning({ id: crmDeals.id });
+    // Anche da qui la fase deve arrivare a HubSpot: è la scheda che il venditore usa ogni giorno.
+    if (moved.length && next !== current) await emitEvent(getDb(), "deal.stage_changed", `${lead.dealId}:${next}:${Date.now()}`, lead.dealId, { dealId: lead.dealId, from: current, to: next, lost: closing, reopened: !closing && ["lost", "unreachable"].includes(current) });
+  }
   if ((body.nextAction !== undefined || body.nextActionAt !== undefined) && lead.dealId)
     await getDb().update(crmDeals).set({ ...(body.nextAction !== undefined ? { nextAction: body.nextAction } : {}), ...(body.nextActionAt !== undefined ? { nextActionAt: body.nextActionAt ? new Date(body.nextActionAt) : null } : {}) }).where(eq(crmDeals.id, lead.dealId));
   if (next !== undefined && next !== current)
@@ -473,6 +490,7 @@ export async function createQuoteForLead(request: Request, actor: Actor, id: str
         offeredBy: actor.id,
         salesAssisted: true,
       });
+    await emitEvent(tx, "quote.updated", `${saved!.id}:created`, saved!.id, { quoteId: saved!.id, dealId: deal.id });
     return saved!;
   });
   await audit(actor, "quote.created", "quote", quote.id);
@@ -680,6 +698,8 @@ export async function quoteAccept(request: Request, actor: Actor, id: string) {
  * può accettare: una stima o una richiesta in valutazione no.
  */
 export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof acceptBodySchema>, evidence: AcceptanceEvidence = { ip: null, userAgent: null }) {
+  // Lancio limitato: niente contratti finché le condizioni di vendita non sono approvate.
+  if (!featureEnabled("contracts")) throw new PlatformError(503, "FEATURE_OFF", FEATURE_OFF_MESSAGE);
   const access = await quoteAccess(actor, id, "quote.accept");
   const [ownership] = await getDb()
     .select()
@@ -759,11 +779,12 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
     // invece nasce solo con l'acconto verificato (vedi payments.recordPayment).
     const customer = await customerForSheet(tx, actor.id);
     const consumer = customer ? customer.kind !== "business" : true;
-    const sheet = buildOrderSheet({ workTerms: record.workTerms ?? null, quoteId: id, version: record.version, pricingVersion: record.pricingVersion, policy: policy.data, pkg: selected, quoteInput: access.quote.input as Parameters<typeof buildOrderSheet>[0]["quoteInput"], plan: record.paymentPlan ?? null, customer, email: actor.email, attachment: record.attachmentKey && record.attachmentName && record.attachmentHash && record.attachmentUploadedAt ? { name: record.attachmentName, hash: record.attachmentHash, uploadedAt: record.attachmentUploadedAt.toISOString() } : null });
+    const sheet = buildOrderSheet({ processing: (access.quote.requestDetails as { processing?: "no_preference" | "human_only" | "ai_assisted" } | null)?.processing ?? null, workTerms: record.workTerms ?? null, quoteId: id, version: record.version, pricingVersion: record.pricingVersion, policy: policy.data, pkg: selected, quoteInput: access.quote.input as Parameters<typeof buildOrderSheet>[0]["quoteInput"], plan: record.paymentPlan ?? null, customer, email: actor.email, attachment: record.attachmentKey && record.attachmentName && record.attachmentHash && record.attachmentUploadedAt ? { name: record.attachmentName, hash: record.attachmentHash, uploadedAt: record.attachmentUploadedAt.toISOString() } : null });
     const created = await createContract(tx, { quoteId: id, version: record.version, tier: body.tier, actor, sheet, acceptances: { terms: true, orderSheet: true, earlyStart: body.earlyStart, marketing: body.marketingConsent }, consumer, evidence });
     // Il consenso alle comunicazioni facoltative è separato dal contratto: si registra solo se dato.
     if (body.marketingConsent) {
       await tx.update(leads).set({ consensoMarketing: true, marketingConsentAt: new Date(), marketingRevokedAt: null, updatedAt: new Date() }).where(eq(leads.id, access.quote.leadId));
+      await recordChoices(tx, { email: actor.email, leadId: access.quote.leadId, userId: actor.id, source: "accettazione-proposta", choices: [{ purpose: "marketing", channel: "email", status: "granted", text: "marketingEmail" }] });
       afterResponse(() => syncBrevoContact(access.quote.leadId).catch(() => undefined));
     }
     // Chi segue la vendita e il team: l'accettazione precede il pagamento.
@@ -787,7 +808,7 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
     }
     await tx.insert(emailOutbox).values({
       eventKey: `quote:${id}:accepted:team`,
-      recipient: destinatarioInterno(),
+      recipient: destinatarioInterno("commerciale"),
       subject: `Proposta accettata · ${importo} · Proemios`,
       html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} (${esc(actor.email)}) ha accettato ${esc(selected.name)} per ${esc(importo)}, IVA esclusa. In attesa dell'acconto.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)),
     }).onConflictDoNothing();
@@ -816,7 +837,7 @@ export async function quoteReview(request: Request, actor: Actor, id: string) {
       const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, seller));
       if (person) await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:seller`, recipient: person.email, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)) }).onConflictDoNothing();
     }
-    await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:team`, recipient: destinatarioInterno(), subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p>${esc(actor.email)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
+    await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:team`, recipient: destinatarioInterno("commerciale"), subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p>${esc(actor.email)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
     await tx.insert(notifications).values({ userId: actor.id, title: "Richiesta ricevuta", body: "Il team valuta il progetto e ti manda la proposta definitiva. Nel frattempo non devi fare nulla.", href: `/area-autore/conferma/${id}` });
     await recordFunnel(tx, "review_requested", id);
   });
@@ -844,6 +865,7 @@ export async function quoteOffer(request: Request, actor: Actor, id: string) {
       }).onConflictDoNothing();
     }
     await recordFunnel(tx, "offer_made", id, { by: actor.id });
+    await emitEvent(tx, "quote.updated", `${id}:offer:${Date.now()}`, id, { quoteId: id, dealId: access.record.dealId });
   });
   await audit(actor, "quote.offered", "quote", id, { expiresAt: expiresAt.toISOString() });
   // Senza account collegato, la proposta viaggia con il collegamento personale.
@@ -898,6 +920,7 @@ export async function quoteSend(request: Request, actor: Actor, id: string) {
       .set({ salesAssisted: true, commercialState: "offer", offeredAt: access.record.offeredAt ?? new Date(), offeredBy: access.record.offeredBy ?? actor.id })
       .where(eq(quoteRecords.quoteId, id));
   await markFirstResponse(getDb(), access.quote.leadId, actor.id);
+  await emitEvent(getDb(), "quote.updated", `${id}:sent:${Date.now()}`, id, { quoteId: id, dealId: access.record.dealId });
   await audit(actor, "quote.sent", "quote", id);
   return json({ ok: true, emailStatus: "queued" });
 }

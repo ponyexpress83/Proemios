@@ -3,7 +3,7 @@
 .proemios-public .proemios-author-real { background:#faf8f5; color:#131936; }
 .proemios-author-real .author-sidebar { background:#ec684d; color:#131936; }
 .proemios-author-real .author-sidebar button { cursor:pointer; }
-.proemios-author-real .author-logo { display:grid; color:#131936; text-decoration:none; font:400 34px/1.15 Editorial,Georgia,serif; margin:5px 12px 4px; }
+.proemios-author-real .author-logo { display:grid; color:#131936; text-decoration:none; font:400 34px/1.15 Marchio,Georgia,serif; margin:5px 12px 4px; }
 .proemios-author-real .author-logo span { font:500 11px/1.6 Interface,Arial,sans-serif; letter-spacing:.08em; margin-top:6px; }
 .proemios-author-real .author-content { background:#faf8f5; }
 .proemios-author-real .workspace-card { text-align:left; }
@@ -50,7 +50,11 @@
 .proemios-author-real .author-payment-row > small{margin-left:auto;opacity:.7}
 .proemios-author-real .author-upload{display:grid;gap:.6rem;margin-top:1rem}
 .proemios-author-real .author-upload input[type=file],.proemios-author-real .author-upload textarea{display:block;width:100%;margin-top:.4rem;font:inherit;padding:.5rem;border:1px solid rgba(0,0,0,.15);border-radius:8px;background:#fff}
-.proemios-author-real .author-approval{display:flex;gap:.6rem;align-items:center;margin-left:auto}
+.proemios-author-real .author-approval{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-left:auto}
+/* Nelle colonne strette i pulsanti di approvazione vanno a capo invece di uscire dalla scheda. */
+.proemios-author-real .author-action-line:has(.author-approval){flex-wrap:wrap}
+.proemios-author-real .author-action-line:has(.author-approval) > span{flex:1 1 12rem}
+.proemios-author-real .workspace-card > h2:not(:first-child){margin-top:1.8rem}
 .proemios-author-real .author-quote-card.chosen{outline:2px solid currentColor}
 .proemios-author-real .author-billing{margin:1rem 0 1.4rem;padding:1rem;border:1px solid rgba(0,0,0,.1);border-radius:12px}
 .proemios-author-real .author-billing h3{margin:0 0 .4rem;font-size:1.05rem}
@@ -81,3 +85,4 @@
 .proemios-author-real .author-next .author-action-line.info{opacity:.85}
 .proemios-author-real .author-action-line.unread strong::after{content:" •";color:#f16650}
 .proemios-author-real progress{width:100%;height:8px;accent-color:#f16650}
+.proemios-author-real .author-text-link:has(svg){display:inline-flex;align-items:center;gap:.4rem}

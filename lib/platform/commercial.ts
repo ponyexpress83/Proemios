@@ -31,7 +31,7 @@ export const purchaseRuleSchema = z.object({
    */
   maxInstallments: z.number().int().min(1).max(12).default(1),
   /** Per servizio: la lavorazione parte dopo l'acconto (predefinito) o dopo il saldo. */
-  startAfter: z.record(serviceKeySchema, z.enum(["deposit", "balance"])).default({}),
+  startAfter: z.partialRecord(serviceKeySchema, z.enum(["deposit", "balance"])).default({}),
   /** La consegna finale richiede il saldo confermato (salvo progetti senza proposta). */
   balanceBeforeDelivery: z.boolean().default(true),
   /** Sconto massimo (basis points) che un venditore può concedere da solo; oltre serve l'approvazione. 0 = nessuno. */

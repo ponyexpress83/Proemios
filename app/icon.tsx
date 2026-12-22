@@ -11,14 +11,13 @@ export default function Icon() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "#FAF8F5",
-        borderRadius: 8,
+        background: "#131936",
+        borderRadius: 7,
       }}
     >
-      <svg width="28" height="28" viewBox="0 0 52 52">
-        <path d={BRAND_MARK.body} fill="#131936" />
-        <path d={BRAND_MARK.counter} fill="#FAF8F5" />
-        <path d={BRAND_MARK.fold} fill="#F16650" />
+      <svg width="24" height="24" viewBox={BRAND_MARK.viewBox}>
+        <path d={BRAND_MARK.stems} fill="#FAF8F5" />
+        <path d={BRAND_MARK.bowl} fill="#F16650" />
       </svg>
     </div>,
     size,

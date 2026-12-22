@@ -6,6 +6,7 @@
  * richieste di chiarimento o modifica, nuova accettazione dopo modifiche.
  */
 import { randomBytes } from "node:crypto";
+import { featureEnabled } from "./launch";
 import { and, desc, eq, gt, isNull, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -21,7 +22,7 @@ import { json, notFound, PlatformError, readBody, hashToken, checkMutationOrigin
 import { appOrigin, commissionRuleSchema, moneyBreakdown, pricingVersion } from "./config";
 import { quoteAccess, rebuildPackages, resolvePaymentPolicy, resolvePurchaseRule, ensureQuotePolicy, getSetting } from "./crm";
 import { installmentSchedule } from "./schedule";
-import { attachLead, readSetting, type Tx } from "./crm-relations";
+import { attachLead, emitEvent, readSetting, type Tx } from "./crm-relations";
 import { notify } from "./crm-notify";
 import { routeLead } from "./crm-routing";
 import { limitRequest, requestIdentity } from "./rate-limit";
@@ -61,6 +62,7 @@ async function newVersion(tx: Tx, quoteId: string, actorId: string, change: { cu
       ...(change.paymentPlan !== undefined ? { paymentPlan: change.paymentPlan } : {}),
     })
     .where(eq(quoteRecords.quoteId, quoteId));
+  await emitEvent(tx, "quote.updated", `${quoteId}:v${record.version + 1}`, quoteId, { quoteId, dealId: record.dealId });
   return { version: record.version + 1, record, quote };
 }
 async function approvers(tx: Tx) {
@@ -128,6 +130,7 @@ export async function quoteAmend(request: Request, actor: Actor, id: string) {
     await tx.insert(leadActivities).values({ leadId: access.quote.leadId, dealId: record!.dealId, actorId: actor.id, kind: "negotiation", body: `Proposta riaperta per modifica (v${record!.version + 1}): ${body.reason}. Serve una nuova accettazione.`, outcome: "amended" });
     const [owner] = await tx.select().from(leadOwnership).where(eq(leadOwnership.leadId, access.quote.leadId));
     if (owner?.authorId) await notify(tx, owner.authorId, "client_message", { key: `amend:${id}:${record!.version + 1}`, title: "La proposta è stata aggiornata", body: "Le condizioni sono cambiate: rileggi e conferma la nuova versione.", href: `/area-autore/conferma/${id}` });
+    await emitEvent(tx, "quote.updated", `${id}:v${record!.version + 1}`, id, { quoteId: id, dealId: record!.dealId });
     return record!.version + 1;
   });
   await audit(actor, "quote.amended", "quote", id, { version, reason: body.reason });
@@ -246,13 +249,13 @@ export async function publicLinkView(request: Request, token: string) {
     const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, link.quoteId));
     if (!record || !quote) throw notFound();
     const policy = await ensureQuotePolicy(record);
-    return json({ kind: "quote", version: record.version, commercialState: record.commercialState, accepted: Boolean(record.acceptedAt), expiresAt: record.expiresAt, linkExpiresAt: link.expiresAt, workTerms: record.workTerms, vat: { mode: policy.vatMode, rateBps: policy.vatRateBps }, packages: presentPackages(quote.pacchettiGenerati as QuotePackage[], policy, record.paymentPlan), next: { account: "/accedi", claim: "/api/platform/crm/links/claim" } });
+    return json({ kind: "quote", version: record.version, commercialState: record.commercialState, accepted: Boolean(record.acceptedAt), expiresAt: record.expiresAt, linkExpiresAt: link.expiresAt, purchaseReady: featureEnabled("checkout") && featureEnabled("contracts"), workTerms: record.workTerms, vat: { mode: policy.vatMode, rateBps: policy.vatRateBps }, packages: presentPackages(quote.pacchettiGenerati as QuotePackage[], policy, record.paymentPlan), next: { account: "/accedi", claim: "/api/platform/crm/links/claim" } });
   }
   const item = (await catalog()).items.find((i) => i.key === link.catalogKey && i.active);
   if (!item) throw new PlatformError(410, "LINK_UNAVAILABLE", "Il pacchetto non è più disponibile.");
   const policy = await resolvePaymentPolicy();
   const packages = computeQuote(item.input).packages;
-  return json({ kind: "package", name: item.name, linkExpiresAt: link.expiresAt, vat: { mode: policy.vatMode, rateBps: policy.vatRateBps }, packages: presentPackages(packages, policy, null), next: { account: "/accedi", purchase: "/api/platform/crm/links/purchase" } });
+  return json({ kind: "package", name: item.name, linkExpiresAt: link.expiresAt, purchaseReady: featureEnabled("checkout") && featureEnabled("contracts"), vat: { mode: policy.vatMode, rateBps: policy.vatRateBps }, packages: presentPackages(packages, policy, null), next: { account: "/accedi", purchase: "/api/platform/crm/links/purchase" } });
 }
 /** Chiarimento o richiesta di modifica dal link: arriva al responsabile come attività ricevuta, senza account. */
 export async function publicLinkMessage(request: Request, token: string) {

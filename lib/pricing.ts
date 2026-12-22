@@ -360,7 +360,7 @@ function buildPackage(tier: PackageTier, comp: TierComposition, input: PricingIn
 // ----------------------------- API pubblica -----------------------------
 
 const DISCLAIMER =
-  "Questo preventivo è una stima basata sui dati che hai inserito. Il prezzo definitivo viene confermato dopo una call, in cui verifichiamo il testo e le tue esigenze.";
+  "Questa è una stima basata sui dati che hai inserito. Il preventivo definitivo arriva dopo che abbiamo visto il testo e le tue esigenze.";
 
 export function computeQuote(input: PricingInput): QuoteResult {
   const wordCount = Math.max(0, Math.floor(input.wordCount || 0));

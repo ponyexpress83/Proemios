@@ -7,7 +7,7 @@ Data: 12/12/2026. Cosa fa il sito per essere trovato dai motori di ricerca e cit
 | Voce | Stato |
 |---|---|
 | Pagine pubbliche renderizzate sul server, HTML leggibile | nel codice |
-| Titolo e descrizione unici, canonical su `https://proemios.it` | nel codice, verificato nei test |
+| Titolo e descrizione unici, canonical su `https://proemios.io` | nel codice, verificato nei test |
 | Open Graph e scheda social, immagine generata | nel codice |
 | Sitemap dinamica senza pagine private | verificato nei test |
 | `robots.txt` chiuso su anteprime, demo e prima del lancio | verificato nei test |

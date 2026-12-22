@@ -1,23 +1,71 @@
+/* Identità Proemios (master prompt, dicembre 2026): Source Serif 4 per titoli e testo
+   editoriale, Manrope per interfaccia, preventivatore e dashboard; Bodoni Moda («Marchio»)
+   solo per il logotipo e per i titoli molto grandi della homepage. Font variabili ospitati
+   in /public/fonts/brand (licenza SIL OFL 1.1). I nomi storici Editorial e Interface restano,
+   così ogni strato li eredita senza modifiche. */
 @font-face {
   font-family: Editorial;
-  src: url("/fonts/editorial.woff2") format("woff2");
+  src: url("/fonts/brand/source-serif-4-latin-opsz-normal.woff2") format("woff2-variations");
+  font-weight: 200 900;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: Editorial;
-  src: url("/fonts/editorial-italic.woff2") format("woff2");
+  src: url("/fonts/brand/source-serif-4-latin-ext-opsz-normal.woff2") format("woff2-variations");
+  font-weight: 200 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Editorial;
+  src: url("/fonts/brand/source-serif-4-latin-opsz-italic.woff2") format("woff2-variations");
+  font-weight: 200 900;
   font-style: italic;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: Interface;
-  src: url("/fonts/sans.woff2") format("woff2");
+  font-family: Editorial;
+  src: url("/fonts/brand/source-serif-4-latin-ext-opsz-italic.woff2") format("woff2-variations");
+  font-weight: 200 900;
+  font-style: italic;
   font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: Interface;
-  src: url("/fonts/sans-bold.woff2") format("woff2");
-  font-weight: 700;
+  src: url("/fonts/brand/manrope-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Interface;
+  src: url("/fonts/brand/manrope-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Marchio;
+  src: url("/fonts/brand/bodoni-moda-latin-standard-normal.woff2") format("woff2-variations");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Marchio;
+  src: url("/fonts/brand/bodoni-moda-latin-ext-standard-normal.woff2") format("woff2-variations");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Marchio;
+  src: url("/fonts/brand/bodoni-moda-latin-standard-italic.woff2") format("woff2-variations");
+  font-weight: 400 900;
+  font-style: italic;
   font-display: swap;
 }
 .proemios-public {
@@ -909,7 +957,7 @@ body:has(.proemios-public),
   font-family: var(--sans);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
-  color: #777786;
+  color: #5c5d6c;
   display: block;
   text-align: right;
 }
@@ -995,7 +1043,7 @@ body:has(.proemios-public),
   display: flex;
   justify-content: center;
   gap: 15px;
-  color: #747587 !important;
+  color: #575868 !important;
 }
 .proemios-public .quality-tags {
   display: flex;
@@ -1520,8 +1568,17 @@ body:has(.proemios-public),
   color: #b64230;
   margin-bottom: 25px;
 }
-.proemios-public .inner-aside h3 {
+.proemios-public .inner-aside h3,
+.proemios-public .inner-aside .inner-aside__title {
   font-size: 1.8rem;
+}
+/* Titolo del riquadro laterale: h2 per l'ordine dei titoli, aspetto di un h3. */
+.proemios-public .inner-aside .inner-aside__title {
+  font-family: var(--ds-sans);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: inherit;
 }
 .proemios-public .inner-aside p {
   font-size: 0.9rem;
@@ -1695,6 +1752,35 @@ body:has(.proemios-public),
 }
 .proemios-public .article-body .note {
   font-size: 0.86rem;
+}
+.proemios-public .article-search {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+}
+.proemios-public .article-search input {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: white;
+  font: inherit;
+}
+.proemios-public .article-count {
+  color: #626477;
+  font-size: 0.86rem;
+  margin-bottom: 16px;
+}
+.proemios-public .article-body h2 {
+  font-size: 1.5rem;
+  margin: 40px 0 16px;
+}
+.proemios-public .article-body ul {
+  padding-left: 1.2em;
+  list-style: disc;
+  line-height: 1.9;
 }
 .proemios-public .article-filter {
   display: flex;
@@ -3092,3 +3178,11 @@ body:has(.proemios-public),
   .proemios-public .pricing-list li{flex-direction:column;align-items:flex-start;gap:6px}
 }
 @media (prefers-reduced-motion: reduce){.proemios-public .entry-card{transition:none}}
+
+/* Pagine servizio: sezioni differenziate (per chi è, escluso, fasi, metodo, AI) */
+.proemios-public .servizio-sub { margin-top: 34px; font-size: 1.35rem; }
+.proemios-public .servizio-escluso svg { color: #a63b2c; }
+.proemios-public .servizio-extra { margin: 14px 0 12px; padding-left: 1.1em; line-height: 1.9; font-size: 0.95rem; }
+.proemios-public .detail-panel small { display: block; color: #626477; font-size: 0.8rem; line-height: 1.6; }
+.proemios-public .servizio-fasi li { font-size: 1.3rem; }
+.proemios-public .servizio-fasi li small { display: block; font: 0.9rem/1.6 var(--sans); color: #626477; margin-top: 4px; }

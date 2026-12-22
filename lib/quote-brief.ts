@@ -26,7 +26,9 @@ export function quotePrefill(sp: Record<string, string | undefined>): QuotePrefi
     sp.stato ||
       (sp.servizio === "ghostwriting" || sp.percorso === "idea-da-sviluppare"
         ? "solo-materiali"
-        : undefined),
+        : sp.percorso === "scritto-con-ai"
+          ? "finito-da-revisionare"
+          : undefined),
   );
   const n = Number(sp.parole);
   const services = [
@@ -52,7 +54,9 @@ export function quotePrefill(sp: Record<string, string | undefined>): QuotePrefi
     contesto:
       sp.percorso === "storia-impresa"
         ? "Storia della mia impresa o del mio percorso di lavoro."
-        : undefined,
+        : sp.percorso === "scritto-con-ai"
+          ? "Testo scritto anche con il supporto di strumenti di intelligenza artificiale."
+          : undefined,
   };
 }
 export function hasManuscript(input: Pick<PricingInput, "textState" | "projectType">): boolean {

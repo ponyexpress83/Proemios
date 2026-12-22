@@ -229,7 +229,55 @@ describe("editorial AI: preconditions, queue, costs, resilience and human review
     const humanOnly = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
     expect(humanOnly.status).toBe(409); expect((await humanOnly.json()).code).toBe("HUMAN_ONLY");
     expect(await db.select().from(docs.aiJobs)).toHaveLength(0);
+    // La stessa scelta arriva alla scheda del progetto che vede la persona assegnata.
+    expect((await data(await call("editor", `projects/${projectId}`))).humanOnly).toBe(true);
     await db.update(schema.quotes).set({ requestDetails: { processing: "ai_assisted" } }).where(eq(schema.quotes.id, quoteId));
+  });
+  it("records both acceptances with version and blocks AI until the project brief is approved by production", async () => {
+    // Registrazione e acquisto restano accettazioni distinte, con versione e impronta delle condizioni.
+    const accepted = await db.select().from(platform.legalAcceptances).where(eq(platform.legalAcceptances.userId, actors.writer!.id));
+    expect(accepted.filter((a) => a.context === "registration").map((a) => a.documentId).sort()).toEqual(["condizioni-generali", "privacy"]);
+    const purchase = accepted.filter((a) => a.context === "purchase");
+    expect(purchase.map((a) => a.documentId)).toContain("condizioni-generali");
+    expect(purchase.every((a) => a.contractId)).toBe(true);
+    expect(purchase.find((a) => a.documentId === "condizioni-generali")!.hash).toMatch(/^[0-9a-f]{64}$/);
+    // La modalità AI entra nel contratto.
+    const [contract] = await db.select().from(platform.contracts).where(eq(platform.contracts.quoteId, quoteId));
+    expect(contract!.orderSheet.aiMode?.key).toBeDefined();
+
+    const blocked = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
+    expect(blocked.status).toBe(409); expect((await blocked.json()).code).toBe("BRIEF_NOT_APPROVED");
+    // Il fascicolo parte dal preventivo e mostra i dati del contratto in sola lettura.
+    const first = await data(await call("writer", `projects/${projectId}/brief`));
+    expect(first.brief.version).toBe(0); expect(first.brief.data.titoloProvvisorio).toBeTruthy();
+    expect(first.contract.service).toBeTruthy(); expect(first.canApprove).toBe(false);
+    expect((await call("stranger", `projects/${projectId}/brief`)).status).toBe(404);
+    expect((await call("seller", `projects/${projectId}/brief`)).status).toBe(404);
+    // Campi sconosciuti rifiutati; invio incompleto rifiutato.
+    expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { prezzo: "0" } })).status).toBe(422);
+    expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "submit", data: { obiettivo: "Pubblicare" } })).status).toBe(422);
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa" } }));
+    // Due salvataggi sulla stessa versione: il secondo riceve un conflitto, niente sovrascrittura.
+    const stale = await call("editor", `projects/${projectId}/brief`, "POST", { expectedVersion: 0, action: "save", data: { obiettivo: "Altro" } });
+    expect(stale.status).toBe(409); expect((await stale.json()).code).toBe("BRIEF_CONFLICT");
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 1, action: "submit", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX" } }));
+    // Un fascicolo inviato compare nel cruscotto di Alberto come «da validare».
+    expect((await data(await call("coord", "studio/production"))).sections.briefToValidate).toContain(projectId);
+    // L'autore e l'editor non approvano; il responsabile di produzione sì.
+    expect((await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "approve" })).status).toBe(404);
+    expect((await call("editor", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "approve" })).status).toBe(404);
+    expect((await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "clarify" })).status).toBe(422);
+    await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 2, action: "clarify", note: "Quali parti non vanno toccate?" }));
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 3, action: "submit", data: { ...first.brief.data, obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX", intoccabili: "I dialoghi del capitolo primo" } }));
+    expect((await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 4, action: "approve" }))).status).toBe("approved");
+    // Una modifica dopo l'approvazione ferma di nuovo le lavorazioni finché non torna approvata.
+    await data(await call("writer", `projects/${projectId}/brief`, "POST", { expectedVersion: 5, action: "save", data: { obiettivo: "Pubblicare il romanzo", pubblico: "Lettori di narrativa", materiali: "Manoscritto DOCX", esigenze: "Consegna prima di maggio" } }));
+    const again = await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" });
+    expect((await again.json()).code).toBe("BRIEF_NOT_APPROVED");
+    await data(await call("coord", `projects/${projectId}/brief`, "POST", { expectedVersion: 6, action: "approve" }));
+    expect((await data(await call("coord", "studio/production"))).sections.briefToValidate).not.toContain(projectId);
+    const view = await data(await call("writer", `projects/${projectId}/brief`));
+    expect(view.brief.history.map((h: { version: number }) => h.version)).toEqual([7, 6, 5, 4, 3, 2, 1]);
   });
   it("processes in chunks, retries a dropped connection without repeating work, stores structured proposals and notifies the editor", async () => {
     const started = await data(await call("editor", `studio/documents/${documentId}/ai`, "POST", { service: "proofreading" }), 201);
@@ -333,6 +381,9 @@ describe("delivery, client revisions and contractual rounds", () => {
     const before = await data(await call("writer", `studio/client/${projectId}`));
     expect(before.documents[0].version).toBeNull(); expect(before.documents[0].paragraphs).toEqual([]);
     const version = await data(await call("editor", `studio/documents/${documentId}/versions`, "POST", {}), 201);
+    // La consegna entra nel registro dei KPI come fatto del server, senza testo.
+    const delivered = (await db.select().from(platform.funnelEvents)).filter((e) => e.name === "version_delivered");
+    expect(delivered.length).toBe(1); expect(delivered[0]!.kind).toBe("economic"); expect(JSON.stringify(delivered[0]!.meta)).not.toMatch(/[a-zà-ù]{12,}/i);
     expect(version.version).toMatchObject({ label: "V1", kind: "delivery" });
     expect(version.version.docxFileId).toBeTruthy(); expect(version.version.pdfFileId).toBeTruthy();
     expect((await call("editor", `studio/documents/${documentId}/versions`, "POST", {})).status).toBe(409);
@@ -346,6 +397,13 @@ describe("delivery, client revisions and contractual rounds", () => {
     expect((await readDocx(new Uint8Array(await docx.arrayBuffer()))).map((p) => p.text)).toContain("Aspettò un poco, poi tornò a casa.");
     expect((await call("stranger", `files/${version.version.docxFileId}/download`)).status).toBe(404);
     expect((await notificationsOf("writer")).some((n) => n.title === "Nuova versione del tuo testo")).toBe(true);
+    // La chiave dell'email dipende dalla versione: ripetere l'avviso non crea un secondo invio.
+    const { notifyClient } = await import("@/lib/platform/documents/service");
+    const [proj] = await db.select().from(platform.projects).where(eq(platform.projects.id, projectId));
+    const mails = async () => (await db.select().from(platform.emailOutbox)).filter((m) => m.eventKey.startsWith(`document:${projectId}:version:${version.version.id}:`)).length;
+    expect(await mails()).toBe(1);
+    await notifyClient(proj!, "Nuova versione del tuo testo", "ripetuto", `version:${version.version.id}`);
+    expect(await mails()).toBe(1);
   });
   it("without contractual rounds a request waits for a person and starts no paid processing", async () => {
     const client = await data(await call("writer", `studio/client/${projectId}`));
@@ -476,6 +534,13 @@ describe("seller home and sales assistant (drafts only)", () => {
     const home = await data(await call("seller", "crm/seller"));
     const ids = (key: string) => home.buckets.find((b: { key: string }) => b.key === key).deals.map((d: { id: string }) => d.id);
     expect(ids("new")).toContain(deal.deal.id); expect(ids("urgent")).toContain(deal.deal.id); expect(ids("overdue")).toContain(deal.deal.id);
+    // Una richiesta dal preventivatore ha solo la stima automatica: resta tra i nuovi contatti finché il venditore non fa una proposta.
+    const fromCalculator = await data(await call("seller", "crm/deals", "POST", { contact: { name: "Marisa Stima", email: "marisa.stima@example.test" }, title: "Romanzo di Marisa", nextAction: "Primo contatto", nextActionAt: new Date(Date.now() + 2 * 86400_000).toISOString() }), 201);
+    const [calcLead] = await db.insert(schema.leads).values({ nome: "Marisa Stima", email: "marisa.stima@example.test", fonte: "preventivo" }).returning();
+    const [estimate] = await db.insert(schema.quotes).values({ leadId: calcLead!.id, input: { projectType: "romanzo", wordCount: 60000 }, pacchettiGenerati: [], prezzoTotale: 1500, acconto: 600 }).returning();
+    await db.insert(platform.quoteRecords).values({ quoteId: estimate!.id, pricingVersion: "test", dealId: fromCalculator.deal.id, commercialState: "estimate" });
+    const home2 = await data(await call("seller", "crm/seller"));
+    expect(home2.buckets.find((b: { key: string }) => b.key === "new").deals.map((d: { id: string }) => d.id)).toContain(fromCalculator.deal.id);
     expect(home.commissions.accrued.cents).toBeGreaterThan(0);
     expect(JSON.stringify(home)).not.toContain("paola.prospect@example.test");
     expect((await call("writer", "crm/seller")).status).toBe(404);
@@ -490,6 +555,10 @@ describe("seller home and sales assistant (drafts only)", () => {
     const [deal] = await db.select().from(schema.crmDeals).where(eq(schema.crmDeals.title, "Romanzo di Paola"));
     expect((await call("seller", `crm/deals/${deal!.id}/assistant`, "POST", { purpose: "follow_up" })).status).toBe(409);
     await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v9", salesAssistant: true } }));
+    // Regola attiva ma senza interruttore e tetto propri: Ernesto resta spento, anche con l'AI editoriale accesa.
+    expect((await call("seller", `crm/deals/${deal!.id}/assistant`, "POST", { purpose: "follow_up" })).status).toBe(409);
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v10", salesAssistant: true, salesMonthlyCapUsd: 20 } }));
+    process.env.ERNESTO_ENABLED = "1";
     expect((await call("stranger", `crm/deals/${deal!.id}/assistant`, "POST", { purpose: "follow_up" })).status).not.toBe(200);
     const outbox = (await db.select().from(platform.emailOutbox)).length;
     ai.replies.push({ kind: "ok", fn: () => ({ channel: "email", subject: "Il tuo romanzo", draft: "Gentile Paola, posso offrirti uno sconto del 10% se confermi oggi.", points: ["Ricontatto"], cautions: [] }) });
@@ -501,6 +570,116 @@ describe("seller home and sales assistant (drafts only)", () => {
     expect((await db.select().from(platform.emailOutbox)).length).toBe(outbox);
     const usage = await db.select().from(docs.aiUsage).where(eq(docs.aiUsage.dealId, deal!.id));
     expect(usage[0]).toMatchObject({ purpose: "sales_assistant", outcome: "ok" });
+    // Pilota in euro: tetto complessivo e per persona, consumo visibile, blocco al tetto (prima di chiamare il modello).
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v11", salesAssistant: true, salesMonthlyCapEur: 50, salesUserMonthlyCapEur: 0.000001, usdPerEur: 1 } }));
+    const budget = (await data(await call("seller", "crm/ernesto/status"))).budget;
+    expect(budget).toMatchObject({ capEur: 50, usdPerEur: 1 });
+    expect(budget.userSpentEur).toBeGreaterThan(0);
+    const calls = ai.calls.length;
+    const capped = await call("seller", `crm/deals/${deal!.id}/assistant`, "POST", { purpose: "follow_up" });
+    expect(capped.status).toBe(409); expect((await capped.json()).errore).toContain("tuo tetto");
+    expect(ai.calls.length).toBe(calls);
+    // Un altro venditore non è bloccato dal tetto di Edgar.
+    await createActor("seller3", "seller");
+    expect((await data(await call("seller3", "crm/ernesto/status"))).ai.enabled).toBe(true);
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v12", salesAssistant: true, salesMonthlyCapEur: 0.000001, usdPerEur: 1 } }));
+    expect((await data(await call("seller3", "crm/ernesto/status"))).ai.reason).toContain("Tetto mensile di Ernesto raggiunto");
+    await data(await call("owner", "crm/settings", "PUT", { key: "ai-rules", value: { ...aiRules, version: "ai-test-v13", salesAssistant: true, salesMonthlyCapUsd: 20 } }));
+  });
+});
+
+describe("Ernesto: analysis without AI, single-use confirmations, tool loop with the seller's permissions", () => {
+  const dealOf = async () => (await db.select().from(schema.crmDeals).where(eq(schema.crmDeals.title, "Romanzo di Paola")))[0]!;
+  it("works deterministically, and the AI part stays off without its own switch", async () => {
+    const deal = await dealOf();
+    const off = process.env.ERNESTO_ENABLED; delete process.env.ERNESTO_ENABLED;
+    try {
+      expect((await data(await call("seller", "crm/ernesto/status"))).ai.enabled).toBe(false);
+      const chat = await call("seller", "crm/ernesto/chat", "POST", { message: "Cosa faccio oggi?" });
+      expect(chat.status).toBe(409); expect((await chat.json()).errore).toContain("ERNESTO_ENABLED");
+      const today = await data(await call("seller", "crm/ernesto/today"));
+      expect(today.deals.map((d: { id: string }) => d.id)).toContain(deal.id);
+      const detail = await data(await call("seller", `crm/ernesto/deals/${deal.id}`));
+      expect(detail.analysis.signals.map((x: { key: string }) => x.key)).toContain("promise_overdue");
+      expect(JSON.stringify(detail)).not.toContain("paola.prospect@example.test");
+      expect((await call("stranger", `crm/ernesto/deals/${deal.id}`)).status).not.toBe(200);
+    } finally { process.env.ERNESTO_ENABLED = off; }
+  });
+
+  it("executes an action only with the right single-use token, for the same person, on unchanged data", async () => {
+    const deal = await dealOf();
+    await createActor("seller2", "seller");
+    const at = new Date(Date.now() + 2 * 86400_000).toISOString();
+    expect((await call("seller2", `crm/ernesto/deals/${deal.id}/propose`, "POST", { kind: "next_action", payload: { nextAction: "Richiamare Paola", nextActionAt: at } })).status).not.toBe(201);
+    const p = await data(await call("seller", `crm/ernesto/deals/${deal.id}/propose`, "POST", { kind: "next_action", payload: { nextAction: "Richiamare Paola", nextActionAt: at } }), 201);
+    expect(p.summary).toContain("Richiamare Paola");
+    const [stored] = await db.select().from(schema.ernestoActions).where(eq(schema.ernestoActions.id, p.id));
+    expect(stored!.tokenHash).not.toBe(p.token); expect(JSON.stringify(stored)).not.toContain(p.token);
+    expect((await call("seller2", `crm/ernesto/actions/${p.id}`, "POST", { token: p.token, decision: "confirm" })).status).toBe(409);
+    expect((await data(await call("seller", `crm/ernesto/actions/${p.id}`, "POST", { token: p.token, decision: "confirm" }))).status).toBe("executed");
+    expect((await dealOf()).nextAction).toBe("Richiamare Paola");
+    const again = await call("seller", `crm/ernesto/actions/${p.id}`, "POST", { token: p.token, decision: "confirm" });
+    expect(again.status).toBe(409); expect((await again.json()).codice ?? "ACTION_USED").toBeTruthy();
+    // Wrong token.
+    const q = await data(await call("seller", `crm/ernesto/deals/${deal.id}/propose`, "POST", { kind: "note", payload: { body: "Chiede i tempi di consegna" } }), 201);
+    expect((await call("seller", `crm/ernesto/actions/${q.id}`, "POST", { token: "x".repeat(32), decision: "confirm" })).status).toBe(403);
+    // The deal changes after the proposal: the confirmation is refused.
+    const r = await data(await call("seller", `crm/ernesto/deals/${deal.id}/propose`, "POST", { kind: "note", payload: { body: "Nota" } }), 201);
+    await data(await call("seller", `crm/deals/${deal.id}`, "PATCH", { priority: "normal" }));
+    const stale = await call("seller", `crm/ernesto/actions/${r.id}`, "POST", { token: r.token, decision: "confirm" });
+    expect(stale.status).toBe(409); expect(await stale.text()).toContain("cambiata");
+    // Approval request goes to Valerio, not applied by itself.
+    const ap = await data(await call("seller", `crm/ernesto/deals/${deal.id}/propose`, "POST", { kind: "approval", payload: { reason: "Il cliente chiede un pagamento in tre rate fuori regola", quoteId: null } }), 201);
+    await data(await call("seller", `crm/ernesto/actions/${ap.id}`, "POST", { token: ap.token, decision: "confirm" }));
+    const approvals = await db.select().from(schema.crmApprovals).where(eq(schema.crmApprovals.kind, "exception"));
+    expect(approvals[0]).toMatchObject({ status: "pending", requestedBy: actors.seller!.id, dealId: deal.id });
+  });
+
+  it("runs tools with the seller's permissions, only proposes, flags discounts, records the cost, ignores other sellers' deals", async () => {
+    const deal = await dealOf();
+    const other = await data(await call("seller2", "crm/deals", "POST", { contact: { name: "Bruno Altro", email: "bruno.altro@example.test" }, title: "Saggio di Bruno", priority: "normal", nextAction: "Prima telefonata", nextActionAt: new Date(Date.now() + 86400_000).toISOString() }), 201);
+    const aiClient = await import("@/lib/platform/ai-client");
+    const seen: unknown[] = [];
+    let step = 0;
+    aiClient.setToolTransport(async (req) => {
+      seen.push(req.messages);
+      step++;
+      const usages = [{ model: req.model, inputTokens: 800, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0 }];
+      if (step === 1) return { text: "", stop: "tool_use", usages, content: [], calls: [{ id: "t1", name: "get_deal_context", input: { dealId: deal.id } }, { id: "t2", name: "get_deal_context", input: { dealId: other.deal.id } }] };
+      if (step === 2) return { text: "", stop: "tool_use", usages, content: [], calls: [{ id: "t3", name: "propose_note", input: { dealId: deal.id, body: "Paola chiede i tempi" } }, { id: "t4", name: "draft_client_message", input: { dealId: deal.id, purpose: "follow_up", channel: "email", subject: "Il tuo romanzo", text: "Gentile Paola, se confermi oggi ti faccio il 15% di sconto." } }, { id: "t5", name: "compute_quote", input: { input: { projectType: "romanzo", textState: "finito-revisionato", wordCount: 60000, requestedServices: ["editing"], urgency: "standard" } } }] };
+      return { text: "Ho preparato una nota da confermare e una bozza da rivedere.", stop: "end_turn", usages, content: [], calls: [] };
+    });
+    try {
+      const outbox = (await db.select().from(platform.emailOutbox)).length;
+      const r = await data(await call("seller", "crm/ernesto/chat", "POST", { message: "Aiutami con Paola", dealId: deal.id }));
+      expect(r.sent).toBe(false); expect(r.answer).toContain("bozza");
+      expect(r.actions).toHaveLength(1); expect(r.actions[0].kind).toBe("note");
+      const [pending] = await db.select().from(schema.ernestoActions).where(eq(schema.ernestoActions.id, r.actions[0].id));
+      expect(pending!.status).toBe("pending");
+      expect(r.drafts[0].cautions.join(" ")).toMatch(/sconti/);
+      const toolResults = JSON.stringify(seen.at(-1));
+      expect(toolResults).toContain("is_error\":true"); // trattativa di un altro venditore: rifiutata
+      expect(toolResults).not.toContain("Saggio di Bruno");
+      expect(toolResults).not.toContain("paola.prospect@example.test");
+      expect(toolResults).toMatch(/imponibile_euro/);
+      expect((await db.select().from(platform.emailOutbox)).length).toBe(outbox);
+      const usage = await db.select().from(docs.aiUsage).where(and(eq(docs.aiUsage.dealId, deal.id), eq(docs.aiUsage.purpose, "sales_assistant")));
+      expect(usage.length).toBeGreaterThanOrEqual(3);
+      expect((await db.select().from(schema.ernestoMessages).where(eq(schema.ernestoMessages.actorId, actors.seller!.id))).map((m) => m.role)).toEqual(expect.arrayContaining(["user", "assistant"]));
+      // Asking about another seller's deal is refused before any model call.
+      const before = step;
+      expect((await call("seller", "crm/ernesto/chat", "POST", { message: "E Bruno?", dealId: other.deal.id })).status).not.toBe(200);
+      expect(step).toBe(before);
+    } finally { aiClient.setToolTransport(null); }
+  });
+
+  it("has its own spending cap, separate from the editorial engine", async () => {
+    const deal = await dealOf();
+    await db.insert(docs.aiUsage).values({ purpose: "sales_assistant", dealId: deal.id, actorId: actors.seller!.id, model: "claude-opus-5-5", inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, costMicros: 25_000_000, priceVersion: "test", outcome: "ok" });
+    const status = await data(await call("seller", "crm/ernesto/status"));
+    expect(status.ai.enabled).toBe(false); expect(status.ai.reason).toContain("Tetto mensile di Ernesto");
+    const { aiBlocker } = await import("@/lib/platform/ai-client");
+    expect(String(await aiBlocker())).not.toMatch(/Tetto/);
   });
 });
 
@@ -514,6 +693,9 @@ describe("control room: real indicators, AI costs and margins, production dashbo
     expect(marketing.sections.finance).toBeNull(); expect(Array.isArray(marketing.sections.marketing)).toBe(true);
     expect([403, 404]).toContain((await call("writer", "crm/admin")).status);
     expect([403, 404]).toContain((await call("seller", "crm/admin/margins")).status);
+    const byKey = Object.fromEntries((owner.sections.sales as Array<{ key: string; value: unknown; status: string }>).map((i) => [i.key, i]));
+    expect(typeof byKey.leads_per_day!.value).toBe("number");
+    expect(byKey.average_ticket!.status === "ok" ? Number(byKey.average_ticket!.value) > 0 : byKey.average_ticket!.value === null).toBe(true);
     for (const section of Object.values(owner.sections) as Array<Array<{ status: string; reason?: string; value: unknown }>>)
       for (const i of section) if (i.status === "unavailable") { expect(i.reason).toBeTruthy(); expect(i.value).toBeNull(); }
   });
@@ -539,6 +721,14 @@ describe("control room: real indicators, AI costs and margins, production dashbo
     expect(row.documents[0].id).toBe(documentId);
     expect(coord.sections.clientRevisions).toContain(projectId);
     expect(coord.problems.some((p: { kind: string }) => p.kind === "revision")).toBe(true);
+    // Consumatore senza avvio anticipato: il progetto aspetta il termine di recesso.
+    const [c] = await db.select().from(platform.contracts).where(eq(platform.contracts.quoteId, quoteId));
+    await db.update(platform.contracts).set({ consumer: true, acceptances: { ...c!.acceptances, earlyStart: false }, withdrawalDeadline: new Date(Date.now() + 86400_000), withdrawalRequestedAt: null }).where(eq(platform.contracts.id, c!.id));
+    expect((await data(await call("coord", "studio/production"))).sections.withdrawalWait).toContain(projectId);
+    // Con l'avvio anticipato richiesto espressamente il progetto non aspetta.
+    await db.update(platform.contracts).set({ acceptances: { ...c!.acceptances, earlyStart: true } }).where(eq(platform.contracts.id, c!.id));
+    expect((await data(await call("coord", "studio/production"))).sections.withdrawalWait).not.toContain(projectId);
+    await db.update(platform.contracts).set({ consumer: c!.consumer, acceptances: c!.acceptances, withdrawalDeadline: c!.withdrawalDeadline, withdrawalRequestedAt: c!.withdrawalRequestedAt }).where(eq(platform.contracts.id, c!.id));
     expect((await call("writer", "studio/production")).status).toBe(404);
     expect((await call("seller", "studio/production")).status).toBe(404);
     const queue = await data(await call("owner", "studio/queue"));

@@ -305,7 +305,7 @@ export async function settingsCollection(request: Request, actor: Actor) {
   const body = await readBody(
     request,
     z
-      .object({ key: z.enum(["payment-policy", "commission-rule", "purchase-rule", "reminder-rules", "recovery-rules"]), value: z.record(z.unknown()) })
+      .object({ key: z.enum(["payment-policy", "commission-rule", "purchase-rule", "reminder-rules", "recovery-rules"]), value: z.record(z.string(), z.unknown()) })
       .strict(),
   );
   const schema = { "payment-policy": paymentPolicySchema, "commission-rule": commissionRuleSchema, "purchase-rule": purchaseRuleSchema, "reminder-rules": reminderRulesSchema, "recovery-rules": recoveryRulesSchema }[body.key];
@@ -351,7 +351,7 @@ export async function preferences(request: Request, actor: Actor) {
     return json({ preferences: row ?? { optionalEmail: false, savedFilters: {} } });
   }
   if (request.method !== "PATCH") throw notFound();
-  const body = await readBody(request, z.object({ optionalEmail: z.boolean(), savedFilters: z.record(z.string().max(100)).refine(r => Object.keys(r).length <= 10).default({}) }).strict());
+  const body = await readBody(request, z.object({ optionalEmail: z.boolean(), savedFilters: z.record(z.string(), z.string().max(100)).refine(r => Object.keys(r).length <= 10).default({}) }).strict());
   await getDb().insert(accountPreferences).values({ userId: actor.id, ...body }).onConflictDoUpdate({ target: accountPreferences.userId, set: { ...body, updatedAt: new Date() } });
   return json({ ok: true });
 }

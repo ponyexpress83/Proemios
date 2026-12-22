@@ -7,12 +7,13 @@
 import { useState } from "react";
 import type { Route } from "next";
 import { Bottone, BottoneLink } from "@/components/ui/bottone";
-import { Campo, AreaTesto } from "@/components/ui/campi";
+import { Campo, InputFile, AreaTesto } from "@/components/ui/campi";
 import { Filetto } from "@/components/ui/primitivi";
 import { numero } from "@/lib/format";
 import { countWords, describeLength } from "@/lib/length";
 import { localStats, LOCAL_MAX_WORDS, LOCAL_MIN_WORDS, type LocalStats } from "@/lib/local-stats";
 import { textFromFile } from "@/lib/word-count";
+import { ReportEmail } from "./report-email";
 
 /** «8.000»: in italiano i numeri di quattro cifre non prendono il punto da soli. */
 const MAX = String(LOCAL_MAX_WORDS).replace(/\B(?=(\d{3})+$)/g, ".");
@@ -38,8 +39,8 @@ export function StatisticheLocali() {
       <h2 id="stat-titolo" className="font-display text-inchiostro mt-2 text-2xl font-medium">Le statistiche del tuo estratto</h2>
       <p className="prosa text-stampa mt-2 text-sm">Incolla da {LOCAL_MIN_WORDS} a {MAX} parole, oppure scegli un file. Il calcolo avviene sul tuo dispositivo: il testo non viene inviato, non viene salvato e non lo legge nessuna intelligenza artificiale.</p>
       <div className="mt-5 space-y-4">
-        <Campo id="stat-testo" label="Il tuo estratto" hint={words ? `${numero(words)} parole` : "Un capitolo o qualche pagina bastano."}>{(p) => <AreaTesto {...p} tono="carta" rows={8} value={text} onChange={(e) => { setText(e.target.value); setMessage(""); }} />}</Campo>
-        <Campo id="stat-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo. I PDF non si leggono qui: incolla il testo.">{(p) => <input {...p} type="file" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full text-sm" onChange={(e) => leggi(e.target.files?.[0])} />}</Campo>
+        <Campo id="stat-testo" label="Il tuo estratto" hint={words ? (words < LOCAL_MIN_WORDS ? `${numero(words)} parole: ne servono almeno ${LOCAL_MIN_WORDS}` : `${numero(words)} parole`) : `Almeno ${LOCAL_MIN_WORDS} parole: un capitolo o qualche pagina bastano.`}>{(p) => <AreaTesto {...p} tono="carta" rows={8} value={text} onChange={(e) => { setText(e.target.value); setMessage(""); }} />}</Campo>
+        <Campo id="stat-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo. I PDF non si leggono qui: incolla il testo.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={leggi} />}</Campo>
         <Bottone variante="primario" onClick={() => calcola()} disabled={!text.trim()}>Calcola le statistiche</Bottone>
         {message && <p className="glossa text-stampa" role="status">{message}</p>}
       </div>
@@ -63,9 +64,10 @@ export function StatisticheLocali() {
             <p className="font-ui text-inchiostro text-sm font-medium">Cosa dicono, e cosa no, questi numeri</p>
             <p className="font-lettura text-stampa mt-1 text-sm">Sono misure statistiche. Non sono una valutazione editoriale professionale: non giudicano trama, voce, struttura o qualità. E non permettono di stabilire in modo affidabile se un testo è stato scritto con l&rsquo;intelligenza artificiale: nessuna statistica di questo tipo può farlo.</p>
           </div>
+          <ReportEmail stats={stats} />
           <div className="mt-6 flex flex-wrap gap-3">
-            <BottoneLink href={`/preventivo${stats.troncato ? "" : `?parole=${stats.length.words}`}` as Route}>Calcola il preventivo →</BottoneLink>
-            <BottoneLink href={"/contatti?motivo=editor" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>
+            <BottoneLink href={"/preventivo" as Route}>Calcola il preventivo →</BottoneLink>
+            <BottoneLink href={"/contatti?motivo=consulenza&tipo=manoscritto" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>
           </div>
         </div>
       )}

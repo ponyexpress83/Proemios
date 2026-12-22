@@ -375,3 +375,89 @@ export const jobLocks = pgTable("job_locks", {
   owner: text("owner").notNull(),
   lockedUntil: ts("locked_until").notNull(),
 });
+
+/**
+ * Collegamento commerciale → owner HubSpot, verificato con l'Owners API sul
+ * portale autorizzato. L'email aiuta a trovare l'owner ma non basta: vale solo
+ * il collegamento salvato da un amministratore. Disattivarlo toglie subito
+ * l'owner dalle nuove sincronizzazioni.
+ */
+export const crmHubspotOwners = pgTable("crm_hubspot_owners", {
+  userId: text("user_id").primaryKey().references(() => user.id),
+  portalId: text("portal_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  ownerEmail: text("owner_email"),
+  active: boolean("active").notNull().default(true),
+  verifiedAt: ts("verified_at").notNull(),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: updated(),
+}, (t) => [uniqueIndex("crm_hubspot_owner_unique").on(t.portalId, t.ownerId)]);
+
+/**
+ * Collegamento permanente Proemios ↔ HubSpot, uno per contatto e per
+ * trattativa. `sent` è l'ultimo valore che Proemios ha scritto (o riconosciuto)
+ * per ogni campo: serve a capire se una differenza nasce qui o in HubSpot.
+ */
+export type HubSpotDiscrepancy = { field: string; proemios: string; hubspot: string; message: string; at: string };
+export const hubspotLinks = pgTable("hubspot_links", {
+  portalId: text("portal_id").notNull(),
+  kind: text("kind").$type<"contact" | "deal">().notNull(),
+  localKey: text("local_key").notNull(),
+  hubspotId: text("hubspot_id").notNull(),
+  /** Trattativa aperta dal commerciale in HubSpot e poi collegata. */
+  adopted: boolean("adopted").notNull().default(false),
+  sent: jsonb("sent").$type<Record<string, string>>().notNull().default({}),
+  discrepancies: jsonb("discrepancies").$type<HubSpotDiscrepancy[]>().notNull().default([]),
+  /** Ultima volta in cui ogni informazione obbligatoria risultava uguale. */
+  syncedAt: ts("synced_at"),
+  checkedAt: ts("checked_at"),
+  createdAt: created(),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.portalId, t.kind, t.localKey] }), uniqueIndex("hubspot_link_deal_unique").on(t.portalId, t.hubspotId).where(sql`${t.kind} = 'deal'`)]);
+/** Coda persistente verso HubSpot: una riga per evento (o controllo periodico), con esito, tentativi e prossimo tentativo. */
+export const hubspotSyncJobs = pgTable("hubspot_sync_jobs", {
+  key: text("key").primaryKey(),
+  type: text("type").notNull(),
+  dealKey: text("deal_key"),
+  leadId: text("lead_id"),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  /** pending · synced · incomplete (un'informazione obbligatoria non è allineata) · failed (serve una persona) · skipped */
+  status: text("status").notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: ts("next_attempt_at").notNull().defaultNow(),
+  note: text("note"),
+  createdAt: created(),
+  finishedAt: ts("finished_at"),
+}, (t) => [index("hubspot_job_due_idx").on(t.status, t.nextAttemptAt), index("hubspot_job_deal_idx").on(t.dealKey)]);
+
+/**
+ * Azioni proposte da Ernesto e da confermare: il token è monouso, legato a
+ * chi conferma e ai dati del momento (impronta). Se la trattativa cambia, la
+ * conferma viene rifiutata e serve una nuova proposta.
+ */
+export const ernestoActions = pgTable("ernesto_actions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorId: text("actor_id").notNull().references(() => user.id),
+  dealId: uuid("deal_id"),
+  kind: text("kind").notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  summary: text("summary").notNull(),
+  basis: text("basis").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  status: text("status").notNull().default("pending"),
+  expiresAt: ts("expires_at").notNull(),
+  decidedAt: ts("decided_at"),
+  result: jsonb("result").$type<Record<string, unknown>>(),
+  createdAt: created(),
+}, (t) => [index("ernesto_actions_actor_idx").on(t.actorId, t.status)]);
+
+/** Conversazioni con Ernesto: private per commerciale, senza recapiti dei clienti. */
+export const ernestoMessages = pgTable("ernesto_messages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorId: text("actor_id").notNull().references(() => user.id),
+  dealId: uuid("deal_id"),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  tools: jsonb("tools").$type<Array<{ name: string; ok: boolean }>>().notNull().default([]),
+  createdAt: created(),
+}, (t) => [index("ernesto_messages_actor_idx").on(t.actorId, t.createdAt)]);

@@ -30,7 +30,7 @@ describe("robots: closed until launch, private areas never indexed, AI search se
     const all = groupOf("*");
     expect(all.allow).toBe("/");
     for (const path of ["/api/", "/area-autore", "/spazio", "/admin", "/accedi", "/registrati", "/proposta/", "/preventivo/grazie", "/collega-preventivo"]) expect(all.disallow).toContain(path);
-    expect(robots().sitemap).toBe("https://proemios.it/sitemap.xml");
+    expect(robots().sitemap).toBe("https://proemios.io/sitemap.xml");
   });
   it("lets AI search crawlers in like any search engine and makes training crawlers a separate switch", () => {
     live();
@@ -51,11 +51,11 @@ describe("sitemap, llms.txt, metadata and structured data", () => {
   it("lists public pages once, on the canonical domain, and no private ones", () => {
     live();
     const urls = sitemap().map((e) => e.url);
-    expect(urls).toContain("https://proemios.it");
-    expect(urls).toEqual(expect.arrayContaining(["https://proemios.it/servizi", "https://proemios.it/preventivo", "https://proemios.it/analisi-manoscritto", "https://proemios.it/servizi/editing"]));
+    expect(urls).toContain("https://proemios.io");
+    expect(urls).toEqual(expect.arrayContaining(["https://proemios.io/servizi", "https://proemios.io/preventivo", "https://proemios.io/analisi-manoscritto", "https://proemios.io/servizi/editing"]));
     expect(new Set(urls).size).toBe(urls.length);
     for (const url of urls) {
-      expect(url.startsWith("https://proemios.it")).toBe(true);
+      expect(url.startsWith("https://proemios.io")).toBe(true);
       expect(url).not.toMatch(/\/(api|area-autore|spazio|admin|accedi|registrati|proposta)(\/|$)/);
     }
   });
@@ -67,27 +67,29 @@ describe("sitemap, llms.txt, metadata and structured data", () => {
     expect(res.headers.get("content-type")).toContain("text/plain");
     const text = await res.text();
     expect(text.startsWith("# Proemios")).toBe(true);
-    expect(text).toContain("https://proemios.it/preventivo");
+    expect(text).toContain("Smart Content S.r.l.s. Processo");
+    expect(text).toContain("https://proemios.io/preventivo");
     expect(text).toContain("1.800 battute");
     expect(text).toContain("IVA esclusa");
     expect(text).not.toMatch(/area-autore|\/spazio|\/api\//);
-    expect(text).toContain("https://proemios.it/blog/editing-o-correzione-bozze");
+    expect(text).toContain("https://proemios.io/blog/editing-o-correzione-bozze");
   });
   it("gives every page a canonical, unique title data and noindex when not live", () => {
     const blocked = metadatiPagina({ titolo: "Editing", descrizione: "Editing professionale del manoscritto.", path: "/servizi/editing" });
     expect(blocked.robots).toEqual({ index: false, follow: false });
     live();
     const page = metadatiPagina({ titolo: "Editing", descrizione: "Editing professionale del manoscritto.", path: "/servizi/editing" });
-    expect(page.alternates?.canonical).toBe("https://proemios.it/servizi/editing");
+    expect(page.alternates?.canonical).toBe("https://proemios.io/servizi/editing");
     expect(page.robots).toEqual({ index: true, follow: true });
-    expect(page.openGraph).toMatchObject({ title: "Editing · Proemios", url: "https://proemios.it/servizi/editing", locale: "it_IT" });
+    expect(page.openGraph).toMatchObject({ title: "Editing · Proemios", url: "https://proemios.io/servizi/editing", locale: "it_IT" });
+    expect(page.openGraph?.images).toEqual(["https://proemios.io/opengraph-image"]);
     expect(metadatiPagina({ titolo: "Area", descrizione: "Area riservata del cliente.", path: "/area-autore", noindex: true }).robots).toEqual({ index: false, follow: false });
     expect(metadatiPagina({ titolo: "Home", descrizione: "Servizi editoriali per autori." }).openGraph?.title).toBe("Proemios — Dall'idea al lettore");
   });
   it("describes the organization and the site truthfully, without ratings or reviews", () => {
     const org = organizationJsonLd(), site = webSiteJsonLd();
-    expect(org).toMatchObject({ "@type": "Organization", name: "Proemios", url: "https://proemios.it" });
-    expect(site).toMatchObject({ "@type": "WebSite", url: "https://proemios.it", inLanguage: "it-IT" });
+    expect(org).toMatchObject({ "@type": "Organization", name: "Proemios", url: "https://proemios.io" });
+    expect(site).toMatchObject({ "@type": "WebSite", url: "https://proemios.io", inLanguage: "it-IT" });
     const json = JSON.stringify([org, site]);
     for (const invented of ["aggregateRating", "review", "ratingValue", "award"]) expect(json).not.toContain(invented);
   });

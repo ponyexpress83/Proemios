@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { quoteRecords, leadOwnership, leadActivities, paymentOrders, emailOutbox, notifications, tasks, contracts } from "@/db/platform-schema";
@@ -9,7 +9,7 @@ import { appOrigin } from "./config";
 import { protectMailHtml } from "./mail";
 import { getSetting } from "./crm";
 import { pipelineState, type PipelineState } from "./pipeline";
-import { syncBrevoContact } from "./brevo";
+import { changeConsent, consentState, emailOfLead, preferencesFooter, promotionalAllowed, requestContactAllowed } from "./consent";
 
 /**
  * Recuperi configurabili dei checkout abbandonati o falliti.
@@ -115,7 +115,8 @@ export async function runRecovery(now = new Date()): Promise<RecoveryResult> {
     const abandonedAt = orders.filter((o) => ["pending", "failed", "expired"].includes(o.status)).map((o) => o.createdAt).sort((a, b) => a.getTime() - b.getTime())[0] ?? row.order.createdAt;
     const since = await getDb().select().from(leadActivities).where(and(eq(leadActivities.leadId, row.lead.id), gte(leadActivities.createdAt, abandonedAt))).orderBy(leadActivities.createdAt);
     // Fermi: risposta della persona, presa in carico del venditore, stato manuale chiuso o in negoziazione.
-    if (since.some((a) => a.direction === "inbound")) { result.stopped++; continue; }
+    // Un cambio di preferenze non è una risposta: lo gestisce il controllo dei permessi per finalità prima di ogni invio.
+    if (since.some((a) => a.direction === "inbound" && a.kind !== "consent")) { result.stopped++; continue; }
     if (rules.stopOnSellerActivity && since.some((a) => a.actorId && a.kind !== "automation")) { result.stopped++; continue; }
     if (["negotiation", "lost", "unreachable"].includes(row.lead.stage)) { result.stopped++; continue; }
     const weekAutomations = await getDb().select({ count: sql<number>`count(*)::integer` }).from(leadActivities).where(and(eq(leadActivities.leadId, row.lead.id), eq(leadActivities.kind, "automation"), eq(leadActivities.channel, "email"), gte(leadActivities.createdAt, new Date(now.getTime() - 7 * DAY))));
@@ -130,12 +131,15 @@ export async function runRecovery(now = new Date()): Promise<RecoveryResult> {
       if (fresh.some((o) => o.status === "paid")) { result.stopped++; break; }
       if (step.channel === "email") {
         if (weekly >= rules.maxPerWeek) { result.stopped++; break; }
-        if (!emailAllowed(row.lead, step.purpose)) {
+        // Permessi riletti dal registro subito prima dell'invio: una revoca arrivata nel frattempo vince.
+        const consent = await consentState(row.lead.email);
+        const promotional = step.purpose === "marketing" || step.purpose === "cart";
+        if (!emailAllowed(row.lead, step.purpose) || !(promotional ? promotionalAllowed(consent, "email") : requestContactAllowed(consent, "email"))) {
           await getDb().insert(leadActivities).values({ leadId: row.lead.id, kind: "automation", channel: "email", purpose: step.purpose, body: `Passo «${step.key}» non inviato: consenso o canale non disponibile.`, outcome: "skipped", eventKey }).onConflictDoNothing();
           continue;
         }
         const href = row.ownership?.authorId ? `/area-autore/conferma/${row.quote.id}` : `/area-autore?preventivo=${row.quote.id}`;
-        const footer = step.purpose === "marketing" || step.purpose === "cart" ? `<p><small>Ricevi questo messaggio perché hai acconsentito alle comunicazioni di Proemios. <a href="${esc(unsubscribeLink(row.lead.id))}">Non ricevere più comunicazioni facoltative</a>.</small></p>` : `<p><small>Messaggio relativo alla tua richiesta aperta. Se hai già concluso, ignoralo: non riceverai altri promemoria.</small></p>`;
+        const footer = promotional ? preferencesFooter(row.lead.id, true) : `<p><small>Messaggio relativo alla tua richiesta aperta. Se hai già concluso, ignoralo: non riceverai altri promemoria.</small></p>${preferencesFooter(row.lead.id)}`;
         const inserted = await getDb().insert(emailOutbox).values({
           eventKey: `${eventKey}:${row.lead.email}`,
           recipient: row.lead.email,
@@ -149,8 +153,10 @@ export async function runRecovery(now = new Date()): Promise<RecoveryResult> {
         const seller = row.ownership?.assignedTo ?? null;
         const created = await getDb().insert(leadActivities).values({ leadId: row.lead.id, kind: "automation", channel: "task", purpose: step.purpose, body: seller ? `Attività manuale «${step.key}» assegnata al venditore.` : `Attività manuale «${step.key}»: nessun venditore assegnato, in coda al team.`, outcome: seller ? "assigned" : "unassigned", eventKey }).onConflictDoNothing().returning({ id: leadActivities.id });
         if (created.length && seller) {
-          const prefs = row.lead.contactPreferences;
-          const channels = prefs ? ["phone", "whatsapp", "sms"].filter((c) => prefs[c as "phone" | "whatsapp" | "sms"]).join(", ") || "email" : "canali da verificare con la persona";
+          // Canali ammessi dal registro, non dalla sola presenza del numero.
+          const consent = await consentState(row.lead.email);
+          if (consent.doNotContact) { result.stopped++; break; }
+          const channels = (["phone", "whatsapp", "sms"] as const).filter((c) => requestContactAllowed(consent, c)).join(", ") || "email";
           await getDb().insert(tasks).values({ leadId: row.lead.id, assignedTo: seller, createdBy: seller, title: `Recupera ${row.lead.nome}: pagamento ${state === "payment_failed" ? "fallito" : "in sospeso"} (${channels})`, internal: true, dueAt: new Date(now.getTime() + DAY) });
           await getDb().insert(notifications).values({ userId: seller, title: "Contatto da recuperare", body: `${row.lead.nome}: pagamento ${state === "payment_failed" ? "fallito" : "in sospeso"}. Canali ammessi: ${channels}. Nessun messaggio automatico su WhatsApp o SMS.`, href: `/spazio?lead=${row.lead.id}` });
           await getDb().update(leads).set({ stage: "recovery", nextAction: `Recupero: ${channels}`, nextActionAt: new Date(now.getTime() + DAY), updatedAt: now }).where(and(eq(leads.id, row.lead.id), sql`${leads.stage} not in ('negotiation','lost','unreachable','won')`));
@@ -163,12 +169,13 @@ export async function runRecovery(now = new Date()): Promise<RecoveryResult> {
 }
 /** Revoca del consenso alle comunicazioni facoltative tramite link firmato (nessun accesso richiesto). */
 export async function revokeMarketingConsent(leadId: string, token: string): Promise<boolean> {
-  if (!z.string().uuid().safeParse(leadId).success || token !== unsubscribeToken(leadId)) return false;
-  const [updated] = await getDb().update(leads).set({ consensoMarketing: false, marketingRevokedAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, leadId)).returning({ id: leads.id });
-  if (updated) {
-    await getDb().insert(leadActivities).values({ leadId, kind: "consent", channel: "email", direction: "inbound", purpose: "marketing", body: "Consenso alle comunicazioni facoltative revocato dal link.", outcome: "revoked" });
-    await syncBrevoContact(leadId).catch(() => undefined);
-  }
-  return Boolean(updated);
+  if (!z.string().uuid().safeParse(leadId).success) return false;
+  const a = Buffer.from(token), b = Buffer.from(unsubscribeToken(leadId));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  const email = await emailOfLead(leadId);
+  if (!email) return false;
+  // Vale per la persona, non per la sola richiesta: tutte le richieste con la stessa email, tutti i canali.
+  await changeConsent({ email, purpose: "marketing", channel: "all", status: "revoked", source: "link-email" });
+  return true;
 }
 export type { PipelineState };

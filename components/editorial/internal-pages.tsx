@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "@/components/editorial/link";
-import { ArrowRight, BookOpen, Check, Layers, PenLine } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Layers, Minus } from "lucide-react";
 import {
   Shell,
   Eyebrow,
@@ -14,7 +14,9 @@ import {
   Agency,
   BeforeAfter,
 } from "./proemios";
-import { services, paths, articles } from "@/lib/editorial-content";
+import { services, paths, serviceFaq, sharedFAQ, serviceAreas } from "@/lib/editorial-content";
+import { METODO_FAQ } from "@/lib/home-faq";
+import { AreaAutoreDemo } from "@/components/home/arte-client";
 
 export const routeTitles: Record<string, string> = {
   servizi: "Servizi editoriali",
@@ -33,16 +35,17 @@ export const routeTitles: Record<string, string> = {
 };
 services.forEach((s) => (routeTitles["servizi/" + s.slug] = s.title));
 paths.forEach((p) => (routeTitles["percorsi/" + p.slug] = p.title));
-articles.forEach((a) => (routeTitles["blog/" + a.slug] = a.title));
 function Intro({
   eyebrow,
   title,
   description,
   aside,
   crumb,
+  crumbLabel,
   cta = true,
   ctaHref = "/preventivo",
 }: {
+  crumbLabel?: string;
   eyebrow: string;
   title: ReactNode;
   description: string;
@@ -63,7 +66,7 @@ function Intro({
               <span>/</span>
             </>
           )}
-          <span>{routeTitles[crumb]}</span>
+          <span>{crumbLabel ?? routeTitles[crumb]}</span>
         </div>
         <div className={aside ? "inner-grid" : ""}>
           <div>
@@ -72,7 +75,7 @@ function Intro({
             <p className="intro">{description}</p>
             {cta && (
               <Link className="button" href={ctaHref}>
-                Parliamo del tuo progetto <ArrowRight size={18} />
+                {ctaHref.startsWith("/contatti") ? "Richiedi una proposta" : "Calcola il tuo preventivo"} <ArrowRight size={18} />
               </Link>
             )}
           </div>
@@ -94,22 +97,13 @@ function FAQ({ items }: { items: [string, string][] }) {
     </div>
   );
 }
-const sharedFAQ: [string, string][] = [
-  [
-    "Quanto costa il servizio?",
-    "Il preventivo dipende da lunghezza, stato del testo, tipo di intervento e consegne. Il configuratore usa i nostri listini reali e propone percorsi secondo i servizi selezionati. Possiamo verificarli insieme.",
-  ],
-  [
-    "Posso richiedere solo una fase?",
-    "Sì. Il percorso può iniziare da un singolo intervento, come editing o copertina. Valutiamo insieme le dipendenze tra le fasi per evitare di rifare il lavoro.",
-  ],
-  [
-    "Come vengono gestite le revisioni?",
-    "Il numero di passaggi, le modalità di feedback e le approvazioni vengono stabiliti nel preventivo. Ogni fase ha una consegna riconoscibile.",
-  ],
-];
+/** La promozione non ha un prezzo a listino: va a una richiesta commerciale dedicata. */
+export function serviceRequestHref(slug: string) {
+  return slug === "promozione" ? "/contatti?motivo=promozione" : "/preventivo?servizio=" + slug;
+}
 function ServicePage({ slug }: { slug: string }) {
   const s = services.find((x) => x.slug === slug)!;
+  const href = serviceRequestHref(slug);
   return (
     <Shell>
       <Intro
@@ -122,26 +116,48 @@ function ServicePage({ slug }: { slug: string }) {
         }
         description={s.description}
         crumb={"servizi/" + slug}
-        ctaHref={"/preventivo?servizio=" + slug}
+        ctaHref={href}
         aside={
           <>
-            <div className="big-icon">
-              <PenLine size={33} />
-            </div>
-            <h3>
+            <h2 className="inner-aside__title">
               Un lavoro definito.
               <br />
               Una voce rispettata.
-            </h3>
+            </h2>
             <p>
               Il perimetro si concorda prima. Le decisioni editoriali si condividono durante il
               percorso.
             </p>
-            <small>Preventivo basato sulle tariffe configurate</small>
+            <small>Prima di iniziare ricevi una proposta chiara, voce per voce.</small>
+            {slug === "editing" && <p className="margin-note">Ogni intervento è tracciato. Niente riscritture silenziose.</p>}
           </>
         }
       />
       <section className="section">
+        <div className="detail-grid container">
+          <div>
+            <Eyebrow>PER CHI È</Eyebrow>
+            <h2>A chi serve.</h2>
+            <p>{s.audience}</p>
+            <h3 className="servizio-sub">Il problema che risolve</h3>
+            <p>{s.problem}</p>
+          </div>
+          <div className="detail-sidebar">
+            <div className="detail-panel">
+              <h3>Da cosa partiamo</h3>
+              <p>{s.needs}</p>
+            </div>
+            <div className="detail-panel">
+              <h3>Cosa ricevi</h3>
+              <p>{s.result}</p>
+            </div>
+            <Link href={href} className="button">
+              Richiedi una proposta <ArrowRight size={18} />
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="section" style={{ paddingTop: 0 }}>
         <div className="detail-grid container">
           <div>
             <Eyebrow>IL PERIMETRO DEL LAVORO</Eyebrow>
@@ -154,20 +170,59 @@ function ServicePage({ slug }: { slug: string }) {
                 </li>
               ))}
             </ul>
+            <h3 className="servizio-sub">Cosa non comprende</h3>
+            <ul className="included servizio-escluso">
+              {s.excludes.map((x) => (
+                <li key={x}>
+                  <Minus aria-hidden />
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
             <div className="note">{s.note}</div>
           </div>
           <div className="detail-sidebar">
             <div className="detail-panel">
-              <h3>Da cosa partiamo</h3>
-              <p>{s.needs}</p>
+              <h3>Cosa puoi aspettarti</h3>
+              <p>{s.outcome}</p>
             </div>
             <div className="detail-panel">
-              <h3>Cosa ricevi</h3>
-              <p>{s.result}</p>
+              <h3>Servizi aggiuntivi</h3>
+              <ul className="servizio-extra">
+                {s.addons.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+              <small>Si scelgono nel preventivo. Le voci senza tariffa approvata restano su preventivo.</small>
             </div>
-            <Link href={"/preventivo?servizio=" + s.slug} className="button">
-              Richiedi una proposta <ArrowRight size={18} />
-            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="detail-grid container">
+          <div>
+            <Eyebrow>COME PROCEDE</Eyebrow>
+            <h2>Le fasi del lavoro.</h2>
+            <ol className="path-detail-steps servizio-fasi">
+              {s.process.map(([t, d]) => (
+                <li key={t}>
+                  <span>
+                    {t}
+                    <small>{d}</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="detail-sidebar">
+            <div className="detail-panel">
+              <h3>Il metodo</h3>
+              <p>{s.method}</p>
+            </div>
+            <div className="detail-panel">
+              <h3>Intelligenza artificiale: decidi tu</h3>
+              <p>{s.ai}</p>
+            </div>
           </div>
         </div>
       </section>
@@ -175,7 +230,7 @@ function ServicePage({ slug }: { slug: string }) {
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
           <h2>Prima di iniziare.</h2>
-          <FAQ items={sharedFAQ} />
+          <FAQ items={[...(serviceFaq[slug] ?? []), ...sharedFAQ]} />
           <div className="related-links">
             {services
               .filter((x) => x.slug !== slug && x.group === s.group)
@@ -188,12 +243,14 @@ function ServicePage({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
-      <CTA />
+      <CTA href={href} />
     </Shell>
   );
 }
 function PathPage({ slug }: { slug: string }) {
   const p = paths.find((x) => x.slug === slug)!;
+  // La promozione di un libro già uscito non passa dal preventivatore: ha una richiesta dedicata.
+  const cta = "ctaHref" in p && p.ctaHref ? p.ctaHref : "/preventivo?percorso=" + p.slug;
   return (
     <Shell>
       <Intro
@@ -206,18 +263,19 @@ function PathPage({ slug }: { slug: string }) {
         }
         description={p.description}
         crumb={"percorsi/" + slug}
+        ctaHref={cta}
         aside={
           <>
             <div className="big-icon">
               <BookOpen size={34} />
             </div>
-            <h3>Partiamo da dove sei.</h3>
+            <h2 className="inner-aside__title">Partiamo da dove sei.</h2>
             <p>
               Puoi avere un’idea, una bozza o un testo completo. Definiamo insieme il punto di
               partenza e le fasi che servono.
             </p>
             <Link
-              href={"/preventivo?percorso=" + p.slug}
+              href={cta}
               className="text-link"
               style={{ marginTop: 20 }}
             >
@@ -258,6 +316,7 @@ function PathPage({ slug }: { slug: string }) {
               Queste tappe sono una traccia. Il piano effettivo viene adattato al progetto e
               condiviso prima dell’avvio.
             </p>
+            {"note" in p && p.note && <p className="path-note">{p.note}</p>}
           </div>
           <div className="detail-sidebar">
             <div className="detail-panel">
@@ -274,19 +333,28 @@ function PathPage({ slug }: { slug: string }) {
                 responsabilità definite.
               </p>
             </div>
-            <Link href={"/preventivo?percorso=" + p.slug} className="button">
+            <Link href={cta} className="button">
               Inizia da qui <ArrowRight size={18} />
             </Link>
           </div>
         </div>
       </section>
       <Platform />
-      <CTA />
+      <CTA href={cta} />
     </Shell>
   );
 }
-function BlogPage() {
+/** Scheda di una guida pubblicata: viene dal server, il browser non legge i file. */
+export type GuidaScheda = { slug: string; categoria: string; titolo: string; descrizione: string; minuti: number };
+const PER_PAGINA = 9;
+export function BlogPage({ guide }: { guide: GuidaScheda[] }) {
   const [filter, setFilter] = useState("Tutte");
+  const [cerca, setCerca] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const q = cerca.trim().toLocaleLowerCase("it");
+  const visibili = guide.filter((a) => (filter === "Tutte" || a.categoria === filter) && (!q || (a.titolo + " " + a.descrizione).toLocaleLowerCase("it").includes(q)));
+  const pagine = Math.max(1, Math.ceil(visibili.length / PER_PAGINA));
+  const corrente = Math.min(pagina, pagine - 1);
   return (
     <Shell>
       <Intro
@@ -299,38 +367,93 @@ function BlogPage() {
           </>
         }
         description="Guide concrete per orientarti tra scrittura, revisione e produzione. Le domande giuste, al momento giusto."
+        aside={<p className="margin-note">Note di mestiere, non ricette per il bestseller.</p>}
         crumb="blog"
         cta={false}
       />
       <section className="section">
         <div className="container">
-          <div className="article-filter" aria-label="Filtra le guide">
-            {["Tutte", ...articles.map((a) => a.tag)].map((x) => (
+          <label className="article-search">
+            <span>Cerca nelle guide</span>
+            <input type="search" value={cerca} onChange={(e) => { setCerca(e.target.value); setPagina(0); }} placeholder="ISBN, editing, impaginazione…" />
+          </label>
+          <div className="article-filter" role="group" aria-label="Filtra le guide per categoria">
+            {["Tutte", ...new Set(guide.map((a) => a.categoria))].map((x) => (
               <button
                 aria-pressed={filter === x}
                 className={filter === x ? "active" : ""}
-                onClick={() => setFilter(x)}
+                onClick={() => { setFilter(x); setPagina(0); }}
                 key={x}
               >
                 {x}
               </button>
             ))}
           </div>
+          <p className="article-count" role="status">{visibili.length === 1 ? "1 guida" : `${visibili.length} guide`}</p>
           <div className="article-grid">
-            {articles
-              .filter((a) => filter === "Tutte" || a.tag === filter)
-              .map((a) => (
-                <Link className="article-card" href={"/blog/" + a.slug} key={a.slug}>
-                  <span>{a.tag}</span>
-                  <h3>{a.title}</h3>
-                  <p>{a.summary}</p>
-                  <span className="text-link">
-                    Leggi la guida <ArrowRight size={18} />
-                  </span>
-                </Link>
-              ))}
+            {visibili.slice(corrente * PER_PAGINA, (corrente + 1) * PER_PAGINA).map((a) => (
+              <Link className="article-card" href={"/blog/" + a.slug} key={a.slug}>
+                <span>{a.categoria} · {a.minuti} min</span>
+                <h3>{a.titolo}</h3>
+                <p>{a.descrizione}</p>
+                <span className="text-link">
+                  Leggi la guida <ArrowRight size={18} />
+                </span>
+              </Link>
+            ))}
           </div>
+          {pagine > 1 && (
+            <nav className="article-filter" aria-label="Pagine delle guide">
+              {Array.from({ length: pagine }, (_, i) => (
+                <button key={i} aria-current={i === corrente ? "page" : undefined} className={i === corrente ? "active" : ""} onClick={() => setPagina(i)}>
+                  {i + 1}
+                </button>
+              ))}
+            </nav>
+          )}
         </div>
+      </section>
+      <CTA />
+    </Shell>
+  );
+}
+/** Pagina di una guida: il testo MDX arriva già composto dal server come `children`. */
+export function ArticleShell({ guida, servizio, correlate, children }: { guida: GuidaScheda & { data: string | null; aggiornato: string | null }; servizio: { slug: string; title: string } | null; correlate: GuidaScheda[]; children: ReactNode }) {
+  const data = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <Shell>
+      <Intro eyebrow={guida.categoria.toUpperCase()} title={guida.titolo} description={guida.descrizione} crumb={"blog/" + guida.slug} crumbLabel={guida.titolo} cta={false} />
+      <section className="section">
+        <article className="article-body container">
+          <p className="note">
+            {guida.data ? <>Pubblicata il <time dateTime={guida.data}>{data(guida.data)}</time></> : null}
+            {guida.aggiornato ? <> · aggiornata il <time dateTime={guida.aggiornato}>{data(guida.aggiornato)}</time></> : null} · {guida.minuti} min di lettura
+          </p>
+          {children}
+          <div className="note">
+            Le attività e le consegne del singolo progetto vengono sempre definite nella proposta personalizzata.
+          </div>
+          {servizio && (
+            <p>
+              <Link href={"/servizi/" + servizio.slug} className="text-link">
+                {servizio.title}: come lavoriamo <ArrowRight size={18} />
+              </Link>
+            </p>
+          )}
+          {correlate.length > 0 && (
+            <nav aria-label="Guide correlate">
+              <h2>Guide correlate</h2>
+              <ul>
+                {correlate.map((c) => (
+                  <li key={c.slug}><Link href={"/blog/" + c.slug}>{c.titolo}</Link></li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <Link href="/blog" className="text-link" style={{ marginTop: 35 }}>
+            Torna alle guide <ArrowRight size={18} />
+          </Link>
+        </article>
       </section>
       <CTA />
     </Shell>
@@ -339,36 +462,6 @@ function BlogPage() {
 export function InternalPage({ route }: { route: string }) {
   if (route.startsWith("servizi/")) return <ServicePage slug={route.split("/")[1]!} />;
   if (route.startsWith("percorsi/")) return <PathPage slug={route.split("/")[1]!} />;
-  if (route === "blog") return <BlogPage />;
-  if (route.startsWith("blog/")) {
-    const a = articles.find((x) => x.slug === route.split("/")[1]!)!;
-    return (
-      <Shell>
-        <Intro
-          eyebrow={a.tag.toUpperCase()}
-          title={a.title}
-          description={a.summary}
-          crumb={route}
-          cta={false}
-        />
-        <section className="section">
-          <article className="article-body container">
-            {a.paragraphs.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
-            <div className="note">
-              Le attività e le consegne del singolo progetto vengono sempre definite nella proposta
-              personalizzata.
-            </div>
-            <Link href="/blog" className="text-link" style={{ marginTop: 35 }}>
-              Torna alle guide <ArrowRight size={18} />
-            </Link>
-          </article>
-        </section>
-        <CTA />
-      </Shell>
-    );
-  }
   if (route === "servizi")
     return (
       <Shell>
@@ -376,9 +469,7 @@ export function InternalPage({ route }: { route: string }) {
           eyebrow="CURA, DALLA PRIMA ALL’ULTIMA PAGINA"
           title={
             <>
-              Tutto ciò che serve.
-              <br />
-              <em>Solo ciò che serve.</em>
+              Ogni pagina ha bisogno di un <em>mestiere preciso.</em>
             </>
           }
           description="Scrittura, revisione, design e pubblicazione: scegli un intervento o costruisci un percorso completo. Prima capiamo il testo, poi definiamo il lavoro."
@@ -388,7 +479,7 @@ export function InternalPage({ route }: { route: string }) {
               <div className="big-icon">
                 <Layers size={33} />
               </div>
-              <h3>Una filiera, un progetto.</h3>
+              <h2 className="inner-aside__title">Una filiera, un progetto.</h2>
               <p>
                 Ogni servizio ha una funzione precisa. Li colleghiamo quando serve, senza aggiungere
                 passaggi inutili.
@@ -399,6 +490,28 @@ export function InternalPage({ route }: { route: string }) {
         <section className="section">
           <div className="container">
             <ServicesGrid />
+          </div>
+        </section>
+        <section className="section aree-sezione" aria-labelledby="aree-title">
+          <div className="container">
+            <Eyebrow>DALL’IDEA AI LETTORI</Eyebrow>
+            <h2 id="aree-title">Tutto quello che serve a un libro, <em>e a chi lo scrive.</em></h2>
+            <p className="aree-intro">Le aree «su misura» non hanno un prezzo automatico: lasci un briefing e un consulente ti prepara un preventivo.</p>
+            <ul className="aree">
+              {serviceAreas.map((a) => (
+                <li key={a.title} className="area">
+                  <p className="area__modo">{a.modo === "listino" ? "Nel preventivatore" : "Su misura"}</p>
+                  <h3>{a.title}</h3>
+                  <p>{a.text}</p>
+                  <ul>{a.voci.map((v) => <li key={v}>{v}</li>)}</ul>
+                  <p className="area__link">
+                    {a.links.map(([t, h]) => (
+                      <Link key={h} href={h} className="text-link">{t} <ArrowRight size={16} /></Link>
+                    ))}
+                  </p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
         <section className="section" style={{ paddingTop: 0 }}>
@@ -451,12 +564,13 @@ export function InternalPage({ route }: { route: string }) {
           eyebrow="IL METODO PROEMIOS"
           title={
             <>
-              Un percorso chiaro.
+              Il libro si costruisce.
               <br />
-              <em>Dall’inizio alla fine.</em>
+              <em>Il percorso si rende visibile.</em>
             </>
           }
           description="Definiamo il lavoro, condividiamo le tappe e rendiamo visibile ogni passaggio. Tu sai cosa sta succedendo, chi se ne occupa e cosa devi approvare."
+          aside={<p className="margin-note">Le stime automatiche e i preventivi definitivi sono due strumenti diversi. Il primo ti orienta; il secondo stabilisce l’incarico.</p>}
           crumb={route}
         />
         <section className="section">
@@ -464,7 +578,18 @@ export function InternalPage({ route }: { route: string }) {
             <Timeline />
           </div>
         </section>
-        <Platform />
+        <section className="hp hp-arte" aria-labelledby="cf-area-title">
+          <div className="ar-sez ar-sez--breve ar-method">
+            <div className="hp-wrap">
+              <header className="ar-head ar-head--riga">
+                <p className="ar-num">IL TUO SPAZIO PROEMIOS</p>
+                <h2 id="cf-area-title" className="ar-title">Il tuo libro, sempre sotto gli occhi.</h2>
+                <p>Revisioni, messaggi, approvazioni, pagamenti e consegne in un solo posto. Esplora l’area autore con dati dimostrativi.</p>
+              </header>
+              <AreaAutoreDemo />
+            </div>
+          </div>
+        </section>
         <section className="section">
           <div className="detail-grid container">
             <div>
@@ -496,22 +621,7 @@ export function InternalPage({ route }: { route: string }) {
             </div>
             <div>
               <h2>Le domande frequenti.</h2>
-              <FAQ
-                items={[
-                  [
-                    "Quando inizia il lavoro?",
-                    "Dopo la definizione e l’accettazione della proposta, con i materiali e le condizioni concordate.",
-                  ],
-                  [
-                    "Quanto dura un progetto?",
-                    "Dipende da lunghezza, interventi richiesti e tempi di feedback. Il calendario viene condiviso nel piano di lavoro.",
-                  ],
-                  [
-                    "Posso cambiare il perimetro?",
-                    "Sì, valutiamo insieme l’effetto della modifica su tempi e costi prima di procedere.",
-                  ],
-                ]}
-              />
+              <FAQ items={METODO_FAQ} />
             </div>
           </div>
         </section>
@@ -536,10 +646,7 @@ export function InternalPage({ route }: { route: string }) {
           crumb={route}
           aside={
             <>
-              <div className="big-icon">
-                <Layers size={34} />
-              </div>
-              <h3>Una collaborazione da costruire.</h3>
+              <h2 className="inner-aside__title">Una collaborazione da costruire.</h2>
               <p>
                 Brand, accessi, scambio dei file e approvazioni vengono definiti nel progetto
                 white-label.
@@ -548,6 +655,25 @@ export function InternalPage({ route }: { route: string }) {
             </>
           }
         />
+        <section className="section studio-arrivo" aria-labelledby="studio-title">
+          <div className="container studio-arrivo__inner">
+            <div>
+              <p className="studio-arrivo__stato">In arrivo</p>
+              <h2 id="studio-title">Proemios Studio</h2>
+              <p>
+                La piattaforma con cui lavoriamo ogni giorno, pensata per case editrici, agenzie,
+                studi di editing e organizzazioni culturali: progetti, briefing, revisioni,
+                versioni e approvazioni in un unico spazio, con il vostro marchio, i vostri ruoli e
+                il vostro catalogo.
+              </p>
+              <p className="studio-arrivo__nota">
+                Non è ancora disponibile per l’uso esterno. Oggi potete affidarci i servizi
+                editoriali; alla piattaforma possiamo lavorare insieme a un progetto pilota.
+              </p>
+            </div>
+            <a className="button" href="/contatti?motivo=progetto&tipo=studio">Richiedi informazioni <ArrowRight size={18} /></a>
+          </div>
+        </section>
         <Agency />
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="detail-grid container">
@@ -605,6 +731,7 @@ export function InternalPage({ route }: { route: string }) {
             </>
           }
           description="Proemios nasce dall’idea di unire il lavoro editoriale a un percorso più chiaro. Le persone si occupano del libro; gli strumenti aiutano a organizzare file, revisioni e decisioni."
+          aside={<p className="margin-note">Non promettiamo un bestseller. Promettiamo di lavorarci bene.</p>}
           crumb={route}
         />
         <Team />

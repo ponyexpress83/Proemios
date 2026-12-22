@@ -1,6 +1,8 @@
 /** Euro, stile italiano, senza decimali (i prezzi sono sempre interi). */
 export function euro(v: number): string {
   return new Intl.NumberFormat("it-IT", {
+    // In italiano Intl non separa le migliaia sotto 10.000 («8810 €»): lo forziamo.
+    useGrouping: "always",
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: 0,
@@ -9,7 +11,7 @@ export function euro(v: number): string {
 
 /** Numero con separatore delle migliaia italiano. */
 export function numero(v: number): string {
-  return new Intl.NumberFormat("it-IT").format(v);
+  return new Intl.NumberFormat("it-IT", { useGrouping: "always" }).format(v);
 }
 
 /** Fascia di prezzo: "€ 700 – € 3.500". */

@@ -19,7 +19,8 @@ import {
 import type { QuotePackage } from "@/lib/pricing";
 import { BRAND } from "@/config/brand";
 import { TITOLARE } from "@/config/legal";
-import { contractTerms, ORDER_SHEET_TEXTS } from "@/config/contract-terms";
+import { ORDER_SHEET_TEXTS } from "@/config/contract-terms";
+import { termsSnapshot, recordPurchase } from "./legal";
 import { moneyBreakdown, appOrigin, type PaymentPolicy } from "./config";
 import { quoteAccess } from "./crm";
 import { audit, demand, type Actor } from "./access";
@@ -40,11 +41,13 @@ export const sha256 = (value: string | Uint8Array) => createHash("sha256").updat
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : v));
 }
-export function termsSnapshot() {
-  const terms = contractTerms();
-  const text = terms.sections.map((s) => `${s.title}\n${s.paragraphs.join("\n")}`).join("\n\n");
-  return { ...terms, text, hash: sha256(text) };
-}
+export { termsSnapshot };
+/** Testo contrattuale della modalità AI: cosa fa davvero il team, senza promesse di «100% umano». */
+const AI_MODE_TEXT = {
+  human_only: "senza AI generativa. Il lavoro sul testo è svolto da professionisti; restano possibili strumenti non generativi (correttore ortografico, conteggi). Il motore AI non si avvia su questo progetto.",
+  ai_assisted: "assistita da strumenti di intelligenza artificiale per i servizi che lo prevedono, con revisione professionale di ogni proposta. Nessuna proposta automatica entra nel testo senza la decisione di una persona.",
+  no_preference: "nessuna preferenza espressa. Gli strumenti di AI si usano solo per i servizi che lo prevedono, sempre con revisione professionale; prima dell'avvio puoi chiedere la lavorazione senza AI generativa.",
+} as const;
 /** Prova proporzionata dell'accettazione: indirizzo di rete e browser, troncati. */
 export function acceptanceEvidence(request: Request): { ip: string | null; userAgent: string | null } {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip");
@@ -63,6 +66,8 @@ export function buildOrderSheet(input: {
   attachment?: { name: string; hash: string; uploadedAt: string } | null;
   /** Condizioni di lavorazione concordate per questa proposta: sostituiscono i testi standard. */
   workTerms?: { deliveries?: string; revisions?: string; timing?: string; exclusions?: string[] } | null;
+  /** Scelta del cliente nel preventivo sull'uso dell'AI generativa. */
+  processing?: "no_preference" | "human_only" | "ai_assisted" | null;
   customer: { name: string; kind: string; taxCode: string | null; vatNumber: string | null; street: string; postcode: string; city: string; province: string | null; country: string } | null;
   email: string;
 }): OrderSheet {
@@ -88,6 +93,7 @@ export function buildOrderSheet(input: {
     deliveries: input.workTerms?.deliveries ?? "File di consegna caricati nell'area riservata, con versioni e approvazioni tracciate. File sorgente consegnati al termine della lavorazione.",
     deadlines: input.workTerms?.timing ?? `Tempi ${input.quoteInput.urgency === "prioritaria" ? "prioritari, con maggiorazione inclusa" : "standard"}: decorrono dalla conferma dell'acconto e dalla ricezione di tutti i materiali. Ritardi nei materiali o nei riscontri spostano di pari durata i termini successivi.`,
     startConditions: ORDER_SHEET_TEXTS.startConditions,
+    aiMode: { key: input.processing ?? "no_preference", label: AI_MODE_TEXT[input.processing ?? "no_preference"] },
     amounts: { vatMode: input.policy.vatMode, vatRateBps: input.policy.vatRateBps, netCents: money.netCents, taxCents: money.taxCents, grossCents: money.grossCents, depositCents: deposit, balanceCents: money.grossCents - deposit },
     installments: schedule.map((s) => ({ kind: s.kind, sequence: s.sequence, amountCents: s.amountCents, label: s.label })),
     customer: input.customer ? { name: input.customer.name, kind: input.customer.kind, taxCode: input.customer.taxCode, vatNumber: input.customer.vatNumber, address: `${input.customer.street}, ${input.customer.postcode} ${input.customer.city}${input.customer.province ? ` (${input.customer.province})` : ""}, ${input.customer.country}`, email: input.email } : null,
@@ -126,6 +132,7 @@ export async function renderContractPdf(sheet: OrderSheet, meta: { acceptedAt: D
   pdf.line(`Revisioni: ${sheet.revisions}`);
   pdf.line(`Consegne: ${sheet.deliveries}`);
   pdf.line(`Tempi: ${sheet.deadlines}`);
+  if (sheet.aiMode) pdf.line(`Modalità di lavorazione: ${sheet.aiMode.label}`);
   pdf.line(`Avvio: ${sheet.startConditions}`);
   if (sheet.attachment) pdf.line(`Allegato specifico: «${sheet.attachment.name}» del ${new Date(sheet.attachment.uploadedAt).toLocaleDateString("it-IT")}, impronta SHA-256 ${sheet.attachment.hash}. Fa parte integrante della scheda d'ordine.`);
   pdf.space();
@@ -176,6 +183,7 @@ export async function createContract(tx: Tx, input: {
     acceptedIp: input.evidence.ip, acceptedUserAgent: input.evidence.userAgent, consumer: input.consumer,
     withdrawalDeadline: input.consumer ? new Date(acceptedAt.getTime() + 14 * 86400_000) : null,
   }).returning();
+  await recordPurchase(tx, input.actor.id, contract!.id, input.sheet.lines.map((l) => l.key));
   const link = `${appOrigin()}/api/platform/contracts/${contract!.id}/pdf`;
   await tx.insert(emailOutbox).values({
     eventKey: `contract:${contract!.id}:author`,

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "E01",
+    "name": "Titolare: accesso, ruolo dal bootstrap controllato e verifica in due passaggi",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "E02",
+    "name": "La registrazione pubblica non dà ruoli del team",
+    "status": "PASS",
+    "note": "area venditore: 404"
+  },
+  {
+    "id": "E03",
+    "name": "L'amministratore invita Edgar con il modello «Venditore»",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "E04",
+    "name": "Edgar accetta con il suo account, la verifica in due passaggi è obbligatoria",
+    "status": "PASS",
+    "note": "nuovo accesso 200; prima della MFA l'area venditore risponde 428"
+  },
+  {
+    "id": "E05",
+    "name": "Il token d'invito non si riusa",
+    "status": "PASS",
+    "note": "403"
+  },
+  {
+    "id": "E06",
+    "name": "Richiesta dal preventivatore → lead e trattativa, notifica commerciale a Edgar",
+    "status": "PASS",
+    "note": "email interna: «Nuova richiesta di preventivo · Proemios»; stato estimate"
+  },
+  {
+    "id": "E07",
+    "name": "Il titolare assegna il lead a Edgar",
+    "status": "PASS",
+    "note": "stato prima: assigned"
+  },
+  {
+    "id": "E08",
+    "name": "Area di Edgar: il lead e la trattativa compaiono, Ernesto è indicato come spento",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "E09",
+    "name": "Ernesto senza AI: panoramica di oggi e analisi deterministica della trattativa",
+    "status": "PASS",
+    "note": "segnali: estimate_only; attribuzione \"none\""
+  },
+  {
+    "id": "E10",
+    "name": "Chat di Ernesto rifiutata finché AI non è approvata",
+    "status": "PASS",
+    "note": "409 ERNESTO_OFF"
+  },
+  {
+    "id": "E11",
+    "name": "Azione proposta: si esegue solo con conferma e token monouso",
+    "status": "PASS",
+    "note": "altra persona: 409; riuso: 409"
+  },
+  {
+    "id": "E12",
+    "name": "Permessi di Edgar: niente collegamenti HubSpot, configurazione o trattative altrui",
+    "status": "PASS",
+    "note": "403, 403, 403, 403"
+  },
+  {
+    "id": "E13",
+    "name": "Collegamento HubSpot di Edgar: bloccato senza portale autorizzato (nessuna chiamata)",
+    "status": "PASS",
+    "note": "409 HUBSPOT_NOT_CONFIGURED"
+  },
+  {
+    "id": "U00",
+    "name": "Prima schermata di Edgar dopo l'accesso",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "U01",
+    "name": "«Le mie vendite» di Edgar con Ernesto «oggi»",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "U02",
+    "name": "Home di Edgar su telefono",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "U03",
+    "name": "Trattativa con il pannello di Ernesto",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "id": "U04",
+    "name": "Titolare: persone del team e collegamento HubSpot",
+    "status": "PASS",
+    "note": "pannello HubSpot presente"
+  }
+]

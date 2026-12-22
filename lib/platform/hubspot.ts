@@ -1,15 +1,18 @@
 /**
  * Client HubSpot minimo per la sincronizzazione piattaforma → CRM.
  *
- * HubSpot è il CRM delle persone (contatti, trattative, attività, marketing);
- * la piattaforma resta la fonte di verità di proposte, contratti, pagamenti,
- * produzione e provvigioni. Qui si scrivono solo contatti, trattative con le
- * righe d'ordine, attività e le proprietà «proemios_*».
+ * HubSpot tiene il riepilogo commerciale (contatti, trattative, attività) per
+ * Valerio ed Edgar; preventivi, pacchetti, servizi aggiuntivi, briefing,
+ * contratti, pagamenti, produzione e provvigioni restano solo in Proemios. Si
+ * usano le proprietà standard e tre personalizzate (CUSTOM_PROPERTIES).
  *
  * Variabili:
- * - HUBSPOT_ACCESS_TOKEN: token della app privata (obbligatorio).
+ * - HUBSPOT_ACCESS_TOKEN (obbligatoria) e HUBSPOT_PORTAL_ID (portale autorizzato).
  * - HUBSPOT_DEAL_PIPELINE: id della pipeline delle vendite (predefinita "default").
- * - HUBSPOT_DEAL_STAGE_LEAD / _ACCEPTED / _WON: id delle fasi (predefinite quelle della pipeline standard).
+ * - HUBSPOT_DEAL_STAGE_LEAD / _READY / _SENT / _ACCEPTED / _WON / _LOST: id delle
+ *   fasi. I predefiniti sono quelli del portale Proemios 149747518, letti il
+ *   21/12/2026; se una fase non esiste la sincronizzazione si ferma prima di scrivere.
+ * - HUBSPOT_SALES_OWNER_EMAIL: responsabile quando il venditore non è collegato.
  * - HUBSPOT_WORK_HOURS: orario di lavoro per le scadenze, "10-17" ora di Roma.
  */
 
@@ -24,18 +27,56 @@ export class HubSpotError extends Error {
 }
 
 export function hubSpotConfig() {
+  const stage = (key: string, fallback: string) => process.env[`HUBSPOT_DEAL_STAGE_${key}`]?.trim() || fallback;
   return {
     pipeline: process.env.HUBSPOT_DEAL_PIPELINE?.trim() || "default",
-    leadStage: process.env.HUBSPOT_DEAL_STAGE_LEAD?.trim() || "appointmentscheduled",
-    acceptedStage: process.env.HUBSPOT_DEAL_STAGE_ACCEPTED?.trim() || "contractsent",
-    wonStage: process.env.HUBSPOT_DEAL_STAGE_WON?.trim() || "closedwon",
+    /** «Nuovi lead», mai «Appuntamento pianificato». */
+    leadStage: stage("LEAD", "6611107035"),
+    /** Proposta preparata dal venditore e non ancora inviata: «Qualifica all'acquisto». */
+    readyStage: stage("READY", "qualifiedtobuy"),
+    sentStage: stage("SENT", "contractsent"),
+    /** La pipeline non ha una fase «accettata»: resta «Preventivo inviato», lo stato preciso è in proemios_stato. */
+    acceptedStage: stage("ACCEPTED", "contractsent"),
+    wonStage: stage("WON", "closedwon"),
+    lostStage: stage("LOST", "closedlost"),
     salesOwnerEmail: process.env.HUBSPOT_SALES_OWNER_EMAIL?.trim() || null,
-    opsOwnerEmail: process.env.HUBSPOT_OPS_OWNER_EMAIL?.trim() || null,
   };
 }
 
-export function createHubSpotClient(token: string, fetchImpl: HubSpotFetch = fetch) {
+/** Unico portale su cui l'app può operare (id numerico). Senza, nessuna chiamata parte: evita di scrivere sul portale sbagliato. */
+export function authorizedPortalId() {
+  const id = process.env.HUBSPOT_PORTAL_ID?.trim();
+  return id && /^\d+$/.test(id) ? id : null;
+}
+
+/** Portale non autorizzato o non dichiarato: errore non transitorio, la sincronizzazione si ferma senza consumare eventi. */
+export class HubSpotPortalError extends HubSpotError {
+  constructor(message: string) {
+    super(412, message);
+  }
+}
+
+const ACCOUNT_DETAILS = "/account-info/v3/details";
+
+export function createHubSpotClient(token: string, fetchImpl: HubSpotFetch = fetch, portalId: string | null = authorizedPortalId()) {
+  let verified: Promise<void> | null = null;
+  /** Controlla una volta per client che il token appartenga al portale autorizzato. */
+  function verifyPortal() {
+    verified ??= (async () => {
+      if (!portalId) throw new HubSpotPortalError("HUBSPOT_PORTAL_ID mancante: nessuna operazione su HubSpot finché non è dichiarato il portale autorizzato.");
+      const details = await raw<{ portalId?: number | string }>("GET", ACCOUNT_DETAILS);
+      if (String(details?.portalId ?? "") !== portalId) throw new HubSpotPortalError(`Il token appartiene al portale ${details?.portalId ?? "sconosciuto"}, non a quello autorizzato: nessuna operazione eseguita.`);
+    })().catch((error) => {
+      verified = null;
+      throw error;
+    });
+    return verified;
+  }
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    await verifyPortal();
+    return raw<T>(method, path, body);
+  }
+  async function raw<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetchImpl(`${API}${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -51,89 +92,161 @@ export function createHubSpotClient(token: string, fetchImpl: HubSpotFetch = fet
     const text = await res.text();
     return (text ? JSON.parse(text) : undefined) as T;
   }
-  return { call };
+  return { call, verifyPortal };
 }
 
 export type HubSpotClient = ReturnType<typeof createHubSpotClient>;
 
-/** Proprietà personalizzate create (se mancano) nel gruppo «proemios». Testo libero: nessun valore viene rifiutato. */
-export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: string; label: string }>> = {
-  contacts: [
-    { name: "proemios_origine", label: "Proemios: origine della richiesta" },
-    { name: "proemios_lead_id", label: "Proemios: richiesta (id)" },
-    { name: "proemios_utm_source", label: "Proemios: fonte (utm_source)" },
-    { name: "proemios_utm_medium", label: "Proemios: mezzo (utm_medium)" },
-    { name: "proemios_utm_campaign", label: "Proemios: campagna (utm_campaign)" },
-    { name: "proemios_landing", label: "Proemios: pagina di arrivo" },
-    { name: "proemios_consenso_marketing", label: "Proemios: consenso alle comunicazioni facoltative" },
-  ],
-  deals: [
-    { name: "proemios_deal_id", label: "Proemios: trattativa (id)" },
-    { name: "proemios_lead_id", label: "Proemios: richiesta (id)" },
-    { name: "proemios_quote_id", label: "Proemios: proposta (id)" },
-    { name: "proemios_servizio", label: "Proemios: servizio" },
-    { name: "proemios_pacchetto", label: "Proemios: pacchetto" },
-    { name: "proemios_stato", label: "Proemios: stato commerciale" },
-    { name: "proemios_incassi", label: "Proemios: incassi verificati" },
-    { name: "proemios_project_id", label: "Proemios: progetto" },
-    { name: "proemios_stato_produzione", label: "Proemios: stato della produzione" },
-    { name: "proemios_tipo_progetto", label: "Proemios: tipo di progetto" },
-    { name: "proemios_servizi_richiesti", label: "Proemios: servizi richiesti" },
-    { name: "proemios_lunghezza", label: "Proemios: lunghezza del testo" },
-    { name: "proemios_urgenza", label: "Proemios: tempi richiesti" },
-    { name: "proemios_preventivo_totale", label: "Proemios: totale del preventivo (IVA esclusa)" },
-    { name: "proemios_punteggio", label: "Proemios: punteggio del contatto (0-100)" },
-    { name: "proemios_priorita", label: "Proemios: priorità commerciale" },
-    { name: "proemios_motivi_punteggio", label: "Proemios: motivi del punteggio" },
-    { name: "proemios_prossima_azione", label: "Proemios: prossima azione consigliata" },
-    { name: "proemios_servizi_aggiuntivi", label: "Proemios: servizi aggiuntivi richiesti" },
-    { name: "proemios_genere", label: "Proemios: genere del libro" },
-    { name: "proemios_lavorazione", label: "Proemios: lavorazione richiesta (con o senza AI)" },
-    { name: "proemios_percorso", label: "Proemios: percorso commerciale" },
-  ],
-};
+/** HubSpot risponde ma il portale non è pronto (proprietà o fasi mancanti): la sincronizzazione si ferma senza consumare eventi. */
+export class HubSpotSetupError extends HubSpotError {
+  constructor(message: string) {
+    super(412, message);
+  }
+}
+
+/** Il piano gratuito ammette 10 proprietà personalizzate in tutto, contatti e trattative insieme: qui se ne usano tre. */
+export const HUBSPOT_FREE_PROPERTY_LIMIT = 10;
+type ObjectType = "contacts" | "deals";
+/**
+ * Le sole proprietà personalizzate, create se mancano nel gruppo «proemios».
+ * `essential`: senza, la sincronizzazione non parte (l'id della trattativa
+ * evita i doppioni; lo stato dei permessi dice chi non va contattato).
+ */
+export const CUSTOM_PROPERTIES: Array<{ object: ObjectType; name: string; label: string; essential?: true }> = [
+  { object: "deals", name: "proemios_deal_id", label: "Proemios: trattativa (id)", essential: true },
+  // Calcolato da Proemios (fonte di verità): HubSpot non lo usa per iscrivere nessuno.
+  { object: "contacts", name: "proemios_stato_consensi", label: "Proemios: permessi di contatto", essential: true },
+  { object: "deals", name: "proemios_stato", label: "Proemios: stato commerciale e di produzione" },
+];
+
+type PropertyList = { results: Array<{ name: string; hubspotDefined?: boolean }> };
+async function readProperties(client: HubSpotClient) {
+  const available: Record<ObjectType, Set<string>> = { contacts: new Set(), deals: new Set() };
+  let otherCustom = 0;
+  for (const object of ["contacts", "deals"] as const) {
+    const list = await client.call<PropertyList>("GET", `/crm/v3/properties/${object}`);
+    for (const p of list.results ?? []) {
+      available[object].add(p.name);
+      if (p.hubspotDefined === false && !p.name.startsWith("proemios_")) otherCustom++;
+    }
+  }
+  return { available, otherCustom };
+}
+const missingProperties = (available: Record<ObjectType, Set<string>>) => CUSTOM_PROPERTIES.filter((p) => !available[p.object].has(p.name));
 
 /**
  * Proprietà disponibili per contatti e trattative, creando le «proemios_*»
- * mancanti. Se il token non può crearle si prosegue con quelle che esistono.
+ * mancanti. Se una non essenziale non si può creare si prosegue e la si
+ * segnala; senza le essenziali si lancia HubSpotSetupError.
  */
 export async function ensureHubSpotProperties(client: HubSpotClient) {
-  const available: Record<"contacts" | "deals", Set<string>> = { contacts: new Set(), deals: new Set() };
-  for (const object of ["contacts", "deals"] as const) {
-    const list = await client.call<{ results: Array<{ name: string }> }>("GET", `/crm/v3/properties/${object}`);
-    for (const p of list.results ?? []) available[object].add(p.name);
-    const missing = CUSTOM_PROPERTIES[object].filter((p) => !available[object].has(p.name));
-    if (!missing.length) continue;
-    try {
-      await client.call("POST", `/crm/v3/properties/${object}/groups`, { name: "proemios", label: "Proemios", displayOrder: -1 });
-    } catch (error) {
-      if (!(error instanceof HubSpotError && error.status === 409)) console.warn("[HubSpot] gruppo proprietà non creato:", (error as Error).message);
-    }
-    for (const p of missing) {
+  const { available } = await readProperties(client);
+  const groups = new Set<ObjectType>();
+  let lastError = "";
+  for (const p of missingProperties(available)) {
+    if (!groups.has(p.object)) {
+      groups.add(p.object);
       try {
-        await client.call("POST", `/crm/v3/properties/${object}`, { name: p.name, label: p.label, groupName: "proemios", type: "string", fieldType: "text" });
-        available[object].add(p.name);
+        await client.call("POST", `/crm/v3/properties/${p.object}/groups`, { name: "proemios", label: "Proemios", displayOrder: -1 });
       } catch (error) {
-        if (error instanceof HubSpotError && error.status === 409) available[object].add(p.name);
-        else console.warn(`[HubSpot] proprietà ${p.name} non creata:`, (error as Error).message);
+        if (!(error instanceof HubSpotError && error.status === 409)) console.warn("[HubSpot] gruppo proprietà non creato:", (error as Error).message);
+      }
+    }
+    try {
+      await client.call("POST", `/crm/v3/properties/${p.object}`, { name: p.name, label: p.label, groupName: "proemios", type: "string", fieldType: "text" });
+      available[p.object].add(p.name);
+    } catch (error) {
+      if (error instanceof HubSpotError && error.status === 409) available[p.object].add(p.name);
+      else {
+        lastError = (error as Error).message;
+        console.warn(`[HubSpot] proprietà ${p.name} non creata:`, lastError);
       }
     }
   }
-  return available;
+  const missing = missingProperties(available);
+  const blocking = missing.filter((p) => p.essential);
+  if (blocking.length) throw new HubSpotSetupError(`Proprietà indispensabili mancanti in HubSpot (${blocking.map((p) => p.name).join(", ")}): nessun evento inviato. ${lastError}`.trim());
+  return { available, missing: missing.map((p) => p.name) };
 }
 
-export function onlyAvailable(props: Record<string, string | number | null | undefined>, available: Set<string>) {
-  return Object.fromEntries(
-    Object.entries(props).filter(([k, v]) => v !== null && v !== undefined && v !== "" && (!k.startsWith("proemios_") || available.has(k))),
-  ) as Record<string, string | number>;
+type Stage = { id: string; label: string; metadata?: { isClosed?: string; probability?: string } };
+/** Nomi delle fasi configurate, letti dalla pipeline. Una fase che non esiste (o «vinta»/«persa» che non chiude) ferma la sincronizzazione prima di scrivere. */
+export async function readStages(client: HubSpotClient) {
+  const cfg = hubSpotConfig();
+  const pipeline = await client.call<{ label?: string; stages?: Stage[] }>("GET", `/crm/v3/pipelines/deals/${encodeURIComponent(cfg.pipeline)}`);
+  const row = (env: string, use: string, id: string, closed?: "won" | "lost") => {
+    const found = pipeline.stages?.find((s) => s.id === id);
+    const m = found?.metadata;
+    const closes = !closed || !m || (m.isClosed === "true" && (closed === "won") === (Number(m.probability) === 1));
+    return { env: `HUBSPOT_DEAL_STAGE_${env}`, use, id, label: found && closes ? found.label : null };
+  };
+  return {
+    pipeline: pipeline.label ?? cfg.pipeline,
+    stages: [
+      row("LEAD", "nuova richiesta", cfg.leadStage),
+      row("READY", "proposta pronta", cfg.readyStage),
+      row("SENT", "proposta inviata", cfg.sentStage),
+      row("ACCEPTED", "proposta accettata", cfg.acceptedStage),
+      row("WON", "vinta", cfg.wonStage, "won"),
+      row("LOST", "persa", cfg.lostStage, "lost"),
+    ],
+  };
+}
+export async function verifyStages(client: HubSpotClient) {
+  const wrong = (await readStages(client)).stages.filter((s) => !s.label);
+  if (wrong.length) throw new HubSpotSetupError(`Fasi non trovate nella pipeline di HubSpot: ${wrong.map((s) => `${s.env}=${s.id}`).join(", ")}. Nessun evento inviato.`);
 }
 
-export async function upsertContact(client: HubSpotClient, email: string, properties: Record<string, string | number>) {
-  const res = await client.call<{ results: Array<{ id: string }> }>("POST", "/crm/v3/objects/contacts/batch/upsert", {
+/**
+ * Controllo in sola lettura per la diagnostica: portale, fasi, proprietà e
+ * permessi di lettura della chiave. Non crea e non modifica niente; i permessi
+ * di scrittura si provano solo con una scrittura autorizzata.
+ */
+export async function inspectHubSpot(client: HubSpotClient) {
+  await client.verifyPortal();
+  const { pipeline, stages } = await readStages(client);
+  const { available, otherCustom } = await readProperties(client);
+  const denied: string[] = [];
+  for (const [label, path] of [["responsabili", "/crm/v3/owners?limit=1"], ["attività", "/crm/v3/objects/tasks?limit=1&properties=hs_task_status"]] as const) {
+    try {
+      await client.call("GET", path);
+    } catch (error) {
+      if (error instanceof HubSpotError && (error.status === 401 || error.status === 403)) denied.push(label);
+      else throw error;
+    }
+  }
+  return { pipeline, stages, missing: missingProperties(available).map((p) => p.name), otherCustom, denied };
+}
+
+/** Toglie i valori vuoti e le proprietà che il portale non ha: una proprietà sconosciuta farebbe rifiutare tutta la scrittura. */
+export function onlyAvailable(props: Record<string, string | null | undefined>, available: Set<string>) {
+  return Object.fromEntries(Object.entries(props).filter(([k, v]) => v !== null && v !== undefined && v !== "" && available.has(k))) as Record<string, string>;
+}
+
+const enc = encodeURIComponent;
+type Row = { id: string; properties: Record<string, string | null>; propertiesWithHistory?: Record<string, Array<{ value: string; timestamp: string }>> };
+/** Legge un record: null se non esiste. Un record unito in HubSpot risponde con l'id nuovo. */
+async function readRow(client: HubSpotClient, path: string) {
+  try {
+    return await client.call<Row>("GET", path);
+  } catch (error) {
+    if (error instanceof HubSpotError && error.status === 404) return null;
+    throw error;
+  }
+}
+const CONTACT_FIELDS = "firstname,lastname,phone,email,proemios_stato_consensi";
+export const readContact = (client: HubSpotClient, by: { id: string } | { email: string }) =>
+  readRow(client, "id" in by ? `/crm/v3/objects/contacts/${enc(by.id)}?properties=${CONTACT_FIELDS}` : `/crm/v3/objects/contacts/${enc(by.email)}?idProperty=email&properties=${CONTACT_FIELDS}`);
+export async function updateContact(client: HubSpotClient, id: string, properties: Record<string, string>) {
+  if (Object.keys(properties).length) await client.call("PATCH", `/crm/v3/objects/contacts/${enc(id)}`, { properties });
+}
+/** Crea il contatto per email (se nel frattempo è nato, HubSpot restituisce quello). La risposta può essere parziale: senza id è un errore. */
+export async function createContact(client: HubSpotClient, email: string, properties: Record<string, string>) {
+  const res = await client.call<{ results?: Array<{ id: string }>; errors?: Array<{ message?: string }> }>("POST", "/crm/v3/objects/contacts/batch/upsert", {
     inputs: [{ id: email, idProperty: "email", properties: { ...properties, email } }],
   });
-  const id = res.results?.[0]?.id;
-  if (!id) throw new Error("HubSpot: contatto senza id");
+  const id = res?.results?.[0]?.id;
+  if (!id) throw new HubSpotError(502, `HubSpot: contatto non creato. ${res?.errors?.[0]?.message ?? "Risposta incompleta."}`);
   return id;
 }
 
@@ -142,84 +255,70 @@ export async function ownerIdByEmail(client: HubSpotClient, email: string | null
   if (!email) return null;
   const key = email.toLowerCase();
   if (ownerCache.has(key)) return ownerCache.get(key)!;
-  try {
-    const res = await client.call<{ results: Array<{ id: string; email?: string }> }>("GET", `/crm/v3/owners?email=${encodeURIComponent(key)}&limit=1`);
-    const id = res.results?.find((o) => o.email?.toLowerCase() === key)?.id ?? null;
-    ownerCache.set(key, id);
-    return id;
-  } catch (error) {
-    console.warn("[HubSpot] responsabile non trovato:", (error as Error).message);
-    return null;
-  }
+  // Un errore si propaga: assegnare senza responsabile perché HubSpot era occupato sarebbe un dato sbagliato.
+  const res = await client.call<{ results: Array<{ id: string; email?: string }> }>("GET", `/crm/v3/owners?email=${enc(key)}&limit=1`);
+  const id = res.results?.find((o) => o.email?.toLowerCase() === key)?.id ?? null;
+  if (id) ownerCache.set(key, id);
+  return id;
 }
 export function clearOwnerCache() {
   ownerCache.clear();
 }
 
-type DealRow = { id: string; properties: Record<string, string | null> };
-
-/** Trattativa con una proprietà proemios_* uguale al valore (ritentativi idempotenti). */
-export async function findDealBy(client: HubSpotClient, property: string, value: string | null | undefined, available: Set<string>) {
-  if (!value || !available.has(property)) return null;
-  const res = await client.call<{ results: DealRow[] }>("POST", "/crm/v3/objects/deals/search", {
-    filterGroups: [{ filters: [{ propertyName: property, operator: "EQ", value }] }],
-    properties: ["dealstage", "pipeline", "hubspot_owner_id", "hs_is_closed"],
-    sorts: [{ propertyName: "createdate", direction: "DESCENDING" }],
+/** Trattativa con questo id Proemios (serve quando il contatto è stato staccato a mano dalla trattativa). */
+export async function findDealByKey(client: HubSpotClient, key: string) {
+  const res = await client.call<{ results: Row[] }>("POST", "/crm/v3/objects/deals/search", {
+    filterGroups: [{ filters: [{ propertyName: "proemios_deal_id", operator: "EQ", value: key }] }],
+    properties: ["proemios_deal_id"],
     limit: 1,
   });
-  const d = res.results?.[0];
-  return d ? { id: d.id, ownerId: d.properties.hubspot_owner_id ?? null, closed: d.properties.hs_is_closed === "true" } : null;
+  return res.results?.[0]?.id ?? null;
 }
 
 /**
- * Trattativa aperta del contatto nella pipeline delle vendite e non ancora
- * collegata a Proemios: è quella che il commerciale ha aperto in HubSpot. La
- * si collega invece di crearne un doppione; se ce n'è più d'una, la più recente.
+ * Trattative del contatto, lette dalle associazioni e non dalla ricerca (che
+ * HubSpot aggiorna con qualche secondo di ritardo e darebbe doppioni):
+ * - `linked`: quella già collegata a questa trattativa Proemios;
+ * - `open`: quella aperta nella pipeline delle vendite e non ancora collegata,
+ *   cioè aperta dal commerciale in HubSpot. La si collega invece di crearne
+ *   un'altra; se ce n'è più d'una, la più recente.
  */
-export async function findOpenDealForContact(client: HubSpotClient, contactId: string, pipeline: string) {
-  const assoc = await client.call<{ results: Array<{ toObjectId: string | number }> }>("GET", `/crm/v4/objects/contacts/${contactId}/associations/deals?limit=100`);
+export async function findContactDeals(client: HubSpotClient, contactId: string, pipeline: string, key: string) {
+  const assoc = await client.call<{ results: Array<{ toObjectId: string | number }> }>("GET", `/crm/v4/objects/contacts/${contactId}/associations/deals?limit=500`);
   const ids = (assoc.results ?? []).map((r) => String(r.toObjectId));
-  if (!ids.length) return null;
-  const read = await client.call<{ results: DealRow[] }>("POST", "/crm/v3/objects/deals/batch/read", {
+  if (!ids.length) return { linked: null, open: null };
+  const read = await client.call<{ results?: Row[]; errors?: unknown[] }>("POST", "/crm/v3/objects/deals/batch/read", {
     inputs: ids.map((id) => ({ id })),
     properties: ["pipeline", "dealstage", "hs_is_closed", "proemios_deal_id", "hs_lastmodifieddate"],
   });
-  const open = (read.results ?? []).filter((d) => d.properties.pipeline === pipeline && d.properties.hs_is_closed !== "true" && !d.properties.proemios_deal_id);
+  const rows = read.results ?? [];
+  // Lettura parziale: decidere adesso potrebbe creare un doppione.
+  if (rows.length < ids.length) throw new HubSpotError(502, `HubSpot: lette ${rows.length} trattative su ${ids.length} del contatto.`);
+  const open = rows.filter((d) => d.properties.pipeline === pipeline && d.properties.hs_is_closed !== "true" && !d.properties.proemios_deal_id);
   open.sort((a, b) => String(b.properties.hs_lastmodifieddate ?? "").localeCompare(String(a.properties.hs_lastmodifieddate ?? "")));
-  return open[0]?.id ?? null;
+  return { linked: rows.find((d) => d.properties.proemios_deal_id === key)?.id ?? null, open: open[0]?.id ?? null };
 }
 
-export async function createDeal(client: HubSpotClient, properties: Record<string, string | number>, contactId: string) {
-  const res = await client.call<{ id: string }>("POST", "/crm/v3/objects/deals", {
+const DEAL_FIELDS = ["dealname", "pipeline", "dealstage", "amount", "hubspot_owner_id", "description", "hs_next_step", "hs_priority", "closed_lost_reason", "closedate", "proemios_deal_id", "proemios_stato"];
+/** Trattativa con la data dell'ultima modifica di ogni campo condiviso: serve a riconoscere le modifiche fatte in HubSpot. */
+export const readDeal = (client: HubSpotClient, id: string, available: Set<string>) => {
+  const fields = DEAL_FIELDS.filter((f) => available.has(f)).join(",");
+  return readRow(client, `/crm/v3/objects/deals/${enc(id)}?properties=${fields}&propertiesWithHistory=${fields}`);
+};
+
+export async function createDeal(client: HubSpotClient, properties: Record<string, string>, contactId: string) {
+  const res = await client.call<{ id?: string }>("POST", "/crm/v3/objects/deals", {
     properties,
     associations: [{ to: { id: contactId }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: 3 }] }],
   });
+  if (!res?.id) throw new HubSpotError(502, "HubSpot: trattativa senza id nella risposta.");
   return res.id;
 }
-
-export async function updateDeal(client: HubSpotClient, dealId: string, properties: Record<string, string | number>, contactId: string | null) {
-  await client.call("PATCH", `/crm/v3/objects/deals/${dealId}`, { properties });
-  if (contactId) await client.call("PUT", `/crm/v4/objects/deals/${dealId}/associations/default/contacts/${contactId}`);
+export async function updateDeal(client: HubSpotClient, dealId: string, properties: Record<string, string>) {
+  await client.call("PATCH", `/crm/v3/objects/deals/${enc(dealId)}`, { properties });
 }
-
-export type OrderLine = { name: string; priceCents: number; quantity: number; sku?: string };
-
-/** Righe d'ordine: create una sola volta per proposta (i ritentativi non duplicano). */
-export async function ensureLineItems(client: HubSpotClient, dealId: string, lines: OrderLine[], orderRef: string) {
-  if (!lines.length) return 0;
-  const existing = await client.call<{ results: Array<{ toObjectId: string | number }> }>("GET", `/crm/v4/objects/deals/${dealId}/associations/line_items?limit=100`);
-  if ((existing.results ?? []).length) {
-    const ids = existing.results.map((r) => ({ id: String(r.toObjectId) }));
-    const read = await client.call<{ results: Array<{ properties: Record<string, string | null> }> }>("POST", "/crm/v3/objects/line_items/batch/read", { inputs: ids, properties: ["hs_sku"] });
-    if ((read.results ?? []).some((r) => String(r.properties.hs_sku ?? "").startsWith(`${orderRef}:`))) return 0;
-  }
-  await client.call("POST", "/crm/v3/objects/line_items/batch/create", {
-    inputs: lines.map((l, i) => ({
-      properties: { name: l.name, quantity: String(l.quantity), price: (l.priceCents / 100).toFixed(2), hs_sku: `${orderRef}:${l.sku ?? i}` },
-      associations: [{ to: { id: dealId }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: 20 }] }],
-    })),
-  });
-  return lines.length;
+export async function linkDealContact(client: HubSpotClient, dealId: string, contactId: string) {
+  await client.call("PUT", `/crm/v4/objects/deals/${enc(dealId)}/associations/default/contacts/${enc(contactId)}`);
 }
 
 /** Attività collegata a una trattativa; il marcatore nel testo evita i doppioni ai ritentativi. */
@@ -232,10 +331,11 @@ export async function ensureDealTask(
   dueHours: number,
   now = new Date(),
 ) {
-  const existing = await client.call<{ results: Array<{ toObjectId: string | number }> }>("GET", `/crm/v4/objects/deals/${dealId}/associations/tasks?limit=100`);
+  const existing = await client.call<{ results: Array<{ toObjectId: string | number }> }>("GET", `/crm/v4/objects/deals/${dealId}/associations/tasks?limit=500`);
   const ids = (existing.results ?? []).map((r) => ({ id: String(r.toObjectId) }));
   if (ids.length) {
     const read = await client.call<{ results: Array<{ properties: Record<string, string | null> }> }>("POST", "/crm/v3/objects/tasks/batch/read", { inputs: ids, properties: ["hs_task_body"] });
+    if ((read.results ?? []).length < ids.length) throw new HubSpotError(502, "HubSpot: lettura parziale delle attività.");
     if ((read.results ?? []).some((t) => String(t.properties.hs_task_body ?? "").includes(text.marker))) return null;
   }
   const res = await client.call<{ id: string }>("POST", "/crm/v3/objects/tasks", {

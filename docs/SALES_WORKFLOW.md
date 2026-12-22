@@ -30,7 +30,7 @@ Il preventivatore decide il primo passo e lo dice al cliente e al commerciale (`
 - **Senza videocall**: progetto standard con imponibile sotto la soglia (proposta: 2.000 €). Il commerciale verifica la fattibilità e manda la proposta da confermare. La call resta disponibile se il cliente la chiede.
 - **Colloquio di approfondimento**: ghostwriting, memoir e biografie, bozze incomplete, oppure imponibile dalla soglia in su.
 
-In HubSpot il percorso è nella proprietà `proemios_percorso` e nella prossima azione; l'attività «Primo contatto» lo riporta insieme a valore, servizi aggiuntivi e lavorazione richiesta.
+In HubSpot il percorso è nella descrizione della trattativa e nel prossimo passo; l'attività «Primo contatto» lo riporta insieme a valore, servizi aggiuntivi e lavorazione richiesta.
 
 Se il cliente ha chiesto «solo lavorazione umana», sul progetto le lavorazioni AI non partono.
 
@@ -89,5 +89,5 @@ Se HubSpot non risponde il contatto resta comunque in Proemios e si sincronizza 
 
 1. Portale HubSpot di Proemios, oppure pipeline dedicata in quello di ProntoSito.
 2. Edgar invitato in HubSpot e in Proemios **con la stessa email**: così le trattative gli si assegnano da sole.
-3. `HUBSPOT_SALES_OWNER_EMAIL` con la sua email, `HUBSPOT_OPS_OWNER_EMAIL` con quella di Alberto.
+3. `HUBSPOT_SALES_OWNER_EMAIL` con la sua email. Alberto non usa HubSpot: riceve il passaggio in Proemios.
 4. Percentuale di provvigione approvata.

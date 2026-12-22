@@ -26,7 +26,7 @@ export function Colophon() {
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {NAV_COLOPHON.map((colonna) => (
               <div key={colonna.titolo}>
-                <h2 className="apparato text-ottone mb-3">{colonna.titolo}</h2>
+                <h2 className="apparato text-corallo mb-3">{colonna.titolo}</h2>
                 <ul className="space-y-2">
                   {colonna.voci.map((voce) => (
                     <li key={voce.href}>

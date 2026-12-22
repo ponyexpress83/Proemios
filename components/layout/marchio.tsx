@@ -26,7 +26,7 @@ export function Marchio({
           tono === "notte" ? "text-carta" : "text-inchiostro",
         )}
       >
-        <span className={tono === "notte" ? "text-ottone" : "text-alloro"}>P</span>
+        <span className={tono === "notte" ? "text-corallo" : "text-alloro"}>P</span>
         roemios
       </span>
       <span

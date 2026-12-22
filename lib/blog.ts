@@ -4,9 +4,11 @@ import matter from "gray-matter";
 import { z } from "zod";
 
 /**
- * Blog in MDX: i file vivono in `content/blog/*.mdx` con frontmatter completo.
- * In Fase 1 gli articoli sono outline di lavoro (`pubblicato: false`): la
- * struttura è pronta, i testi si scrivono uno alla volta.
+ * Magazine: un solo sistema di contenuti, i file `content/blog/*.mdx`.
+ * Stato: `bozza` (traccia o testo in scrittura), `revisione` (in attesa
+ * dell'approvazione), `pubblicato`. Solo i pubblicati diventano pagine, entrano
+ * nella sitemap e negli strumenti; la pubblicazione è il merge approvato
+ * (flusso in `docs/magazine/README.md`).
  */
 
 const CARTELLA = join(process.cwd(), "content", "blog");
@@ -17,13 +19,21 @@ const frontmatterSchema = z.object({
   categoria: z.string().min(2),
   slug: z.string().min(3),
   servizioCollegato: z.string().optional(),
-  pubblicato: z.boolean().default(false),
+  stato: z.enum(["bozza", "revisione", "pubblicato"]).default("bozza"),
   dataPubblicazione: z.string().nullable().optional(),
+  aggiornato: z.string().nullable().optional(),
   autore: z.string().default("Proemios"),
+  revisore: z.string().optional(),
 });
 
 export type Frontmatter = z.infer<typeof frontmatterSchema>;
-export type Articolo = Frontmatter & { corpo: string };
+export type Articolo = Frontmatter & { corpo: string; pubblicato: boolean; minutiLettura: number };
+
+/** Minuti di lettura dal testo reale (200 parole al minuto), senza i commenti di lavoro. */
+export function minutiLettura(corpo: string): number {
+  const parole = corpo.replace(/\{\/\*[\s\S]*?\*\/\}/g, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return Math.max(1, Math.round(parole / 200));
+}
 
 function leggi(slug: string): Articolo | null {
   try {
@@ -36,7 +46,9 @@ function leggi(slug: string): Articolo | null {
       );
       return null;
     }
-    return { ...esito.data, corpo: content };
+    // Un pubblicato senza data non si pubblica: resta fuori finché non è completo.
+    const pubblicato = esito.data.stato === "pubblicato" && Boolean(esito.data.dataPubblicazione);
+    return { ...esito.data, corpo: content, pubblicato, minutiLettura: minutiLettura(content) };
   } catch {
     return null;
   }
@@ -57,6 +69,19 @@ export function tuttiGliArticoli(): Articolo[] {
 
 export function getArticolo(slug: string): Articolo | null {
   return leggi(slug);
+}
+
+/** Solo i pubblicati, dal più recente. */
+export function articoliPubblicati(): Articolo[] {
+  return tuttiGliArticoli()
+    .filter((a) => a.pubblicato)
+    .sort((a, b) => (b.dataPubblicazione ?? "").localeCompare(a.dataPubblicazione ?? "") || a.titolo.localeCompare(b.titolo, "it"));
+}
+
+/** Fino a tre pubblicati della stessa categoria, poi gli altri. */
+export function correlati(articolo: Articolo, n = 3): Articolo[] {
+  const altri = articoliPubblicati().filter((a) => a.slug !== articolo.slug);
+  return [...altri.filter((a) => a.categoria === articolo.categoria), ...altri.filter((a) => a.categoria !== articolo.categoria)].slice(0, n);
 }
 
 export function slugArticoli(): string[] {

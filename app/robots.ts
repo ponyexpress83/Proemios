@@ -13,7 +13,7 @@ import { assoluto, indicizzazioneBloccata } from "@/lib/seo";
  */
 export const dynamic = "force-dynamic";
 
-const PRIVATE_PATHS = ["/admin", "/api/", "/area-autore", "/area-team", "/spazio", "/accedi", "/accesso-team", "/accesso-partner", "/partner", "/registrati", "/recupera-accesso", "/nuova-password", "/verifica-accesso", "/invito", "/collega-preventivo", "/sicurezza", "/preventivo/grazie", "/proposta/"];
+const PRIVATE_PATHS = ["/admin", "/api/", "/area-autore", "/area-team", "/spazio", "/accedi", "/accesso-team", "/accesso-partner", "/partner", "/registrati", "/recupera-accesso", "/nuova-password", "/verifica-accesso", "/invito", "/collega-preventivo", "/preferenze", "/sicurezza", "/preventivo/grazie", "/proposta/"];
 /**
  * Crawler degli assistenti AI che cercano e citano pagine per rispondere a una
  * persona: hanno le stesse regole dei motori di ricerca.

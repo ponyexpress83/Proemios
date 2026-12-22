@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`motore editoriale: prompt versionati > un prompt cambiato richiede una versione nuova 1`] = `"editor-2026-12-v1:b90be529353134f3"`;

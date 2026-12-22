@@ -18,6 +18,7 @@ import { json, notFound, PlatformError, readBody } from "../http";
 import { aiBlocker, approvedAiRules, callModel, estimateMicros } from "../ai-client";
 import { automationControl } from "../automation";
 import { loadDocument, currentRevision, notifyProduction, projectContract } from "./service";
+import { briefApproved } from "../briefs";
 
 /** Servizi e massima invasività ammessa. «notesOnly»: produce osservazioni, non modifiche al testo. */
 export const SERVICES = {
@@ -58,7 +59,13 @@ export function chunkParagraphs(paragraphs: DocParagraph[], words = WORDS_PER_CH
   if (current.length) chunks.push(current);
   return chunks;
 }
-function systemPrompt(service: Service) {
+/**
+ * Versione dei prompt del motore editoriale. Un cambio di regole o di testo del
+ * prompt richiede una versione nuova: tests/ai-engine-prompts.test.ts ne
+ * blocca l'impronta, così un benchmark resta legato al prompt che ha misurato.
+ */
+export const PROMPT_VERSION = "editor-2026-12-v1";
+export function systemPrompt(service: Service) {
   const s = SERVICES[service];
   return `Sei un editor professionista italiano che lavora per una casa di servizi editoriali. Servizio: ${s.label}.
 
@@ -74,7 +81,7 @@ Regole delle proposte:
 - Usa "notes" per osservazioni che non sono modifiche (dubbi, incoerenze di nomi o tempi, scelte da confermare con l'autore).
 - In "names" elenca nomi propri di personaggi e luoghi incontrati, per la coerenza delle porzioni successive.`;
 }
-function userPrompt(input: { paragraphs: DocParagraph[]; context: DocParagraph[]; glossary: string[]; instructions: Array<{ paragraphId: string | null; quote: string | null; text: string }>; originals: Array<{ id: string; text: string }> }) {
+export function userPrompt(input: { paragraphs: DocParagraph[]; context: DocParagraph[]; glossary: string[]; instructions: Array<{ paragraphId: string | null; quote: string | null; text: string }>; originals: Array<{ id: string; text: string }> }) {
   return JSON.stringify({
     glossario_nomi: input.glossary,
     richieste_cliente: input.instructions.length ? input.instructions : undefined,
@@ -136,8 +143,10 @@ export async function startJob(actorId: string | null, documentId: string, input
   const doc = await loadDocument(documentId);
   const [project] = await getDb().select().from(projects).where(eq(projects.id, doc.projectId));
   if (!project?.startedAt) throw new PlatformError(409, "NOT_STARTED", "Il progetto non ha ancora un incasso verificato che ne autorizzi l'avvio.");
-  if (!(await projectContract(project))) throw new PlatformError(409, "NO_CONTRACT", "Manca un contratto accettato per questo progetto.");
-  if (await humanOnlyProject(project.quoteId)) throw new PlatformError(409, "HUMAN_ONLY", "Il cliente ha chiesto una lavorazione solo umana, senza AI generativa: su questo progetto le lavorazioni AI non partono.");
+  const contract = await projectContract(project);
+  if (!contract) throw new PlatformError(409, "NO_CONTRACT", "Manca un contratto accettato per questo progetto.");
+  if (contract.orderSheet.aiMode?.key === "human_only" || (await humanOnlyProject(project.quoteId))) throw new PlatformError(409, "HUMAN_ONLY", "Il cliente ha chiesto una lavorazione solo umana, senza AI generativa: su questo progetto le lavorazioni AI non partono.");
+  if (!(await briefApproved(project.id))) throw new PlatformError(409, "BRIEF_NOT_APPROVED", "Il fascicolo del progetto non è ancora approvato: le lavorazioni partono dopo l'approvazione.");
   const open = await getDb().select({ id: aiJobs.id }).from(aiJobs).where(and(eq(aiJobs.documentId, documentId), inArray(aiJobs.status, ["queued", "running", "paused"])));
   if (open.length) throw new PlatformError(409, "AI_BUSY", "C'è già una lavorazione AI aperta su questo documento.");
   const rules = (await approvedAiRules())!;

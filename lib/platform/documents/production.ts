@@ -7,7 +7,7 @@
 import { and, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { user } from "@/db/auth-schema";
-import { projects, tasks } from "@/db/platform-schema";
+import { contracts, projectBriefs, projects, tasks } from "@/db/platform-schema";
 import { crmHandoffs } from "@/db/crm-schema";
 import { aiJobs, docSuggestions, documents, revisionCycles } from "@/db/document-schema";
 import { projectPredicate, type Actor } from "../access";
@@ -27,6 +27,18 @@ export async function productionDashboard(actor: Actor, now = new Date()) {
   const cycles = await db.select().from(revisionCycles).where(and(inArray(revisionCycles.projectId, ids), sql`${revisionCycles.status} not in ('delivered','rejected','collecting')`));
   const handoffs = await db.select({ projectId: crmHandoffs.projectId, status: crmHandoffs.status }).from(crmHandoffs).where(inArray(crmHandoffs.projectId, ids));
   const openTasks = await db.select({ projectId: tasks.projectId, assignedTo: tasks.assignedTo, name: user.name }).from(tasks).leftJoin(user, eq(user.id, tasks.assignedTo)).where(and(inArray(tasks.projectId, ids), ne(tasks.status, "done"), isNotNull(tasks.phase)));
+  // Fascicolo: conta solo l'ultima versione di ogni progetto.
+  const briefRows = await db.select({ projectId: projectBriefs.projectId, status: projectBriefs.status, version: projectBriefs.version }).from(projectBriefs).where(inArray(projectBriefs.projectId, ids)).orderBy(desc(projectBriefs.version));
+  const latestBrief = new Map<string, string>();
+  for (const b of briefRows) if (!latestBrief.has(b.projectId)) latestBrief.set(b.projectId, b.status);
+  const quoteIds = visible.map((p) => p.quoteId).filter((q): q is string => Boolean(q));
+  const contractRows = quoteIds.length ? await db.select({ quoteId: contracts.quoteId, version: contracts.version, consumer: contracts.consumer, acceptances: contracts.acceptances, withdrawalDeadline: contracts.withdrawalDeadline, withdrawalRequestedAt: contracts.withdrawalRequestedAt }).from(contracts).where(inArray(contracts.quoteId, quoteIds)).orderBy(desc(contracts.version)) : [];
+  const contractOf = (quoteId: string | null) => (quoteId ? contractRows.find((c) => c.quoteId === quoteId) ?? null : null);
+  // Consumatore senza richiesta di avvio anticipato: si lavora solo dopo il termine di recesso.
+  const inWithdrawal = (p: typeof visible[number]) => {
+    const c = contractOf(p.quoteId);
+    return Boolean(c && c.consumer && !c.acceptances?.earlyStart && !c.withdrawalRequestedAt && c.withdrawalDeadline && c.withdrawalDeadline > now);
+  };
   const docOf = (projectId: string) => docs.filter((d) => d.projectId === projectId);
   const row = (p: typeof visible[number]) => {
     const pDocs = docOf(p.id);
@@ -37,12 +49,16 @@ export async function productionDashboard(actor: Actor, now = new Date()) {
       cycles: cycles.filter((c) => c.projectId === p.id).map((c) => ({ id: c.id, documentId: c.documentId, number: c.number, status: c.status, kind: c.kind })),
       operators: [...new Set(openTasks.filter((t) => t.projectId === p.id && t.name).map((t) => t.name!))],
       handoff: handoffs.find((h) => h.projectId === p.id)?.status ?? null,
+      brief: latestBrief.get(p.id) ?? null,
+      withdrawalUntil: inWithdrawal(p) ? contractOf(p.quoteId)!.withdrawalDeadline : null,
     };
   };
   const rows = visible.map(row);
   const soon = new Date(now.getTime() + 14 * 86400_000);
   const sections = {
     newOrders: rows.filter((r) => r.opsStatus === "waiting_materials" || r.opsStatus === "ready_for_assignment").map((r) => r.id),
+    briefToValidate: rows.filter((r) => r.brief === "submitted" || r.brief === "change_requested").map((r) => r.id),
+    withdrawalWait: rows.filter((r) => r.withdrawalUntil).map((r) => r.id),
     toAssign: rows.filter((r) => r.opsStatus === "ready_for_assignment").map((r) => r.id),
     missingMaterials: rows.filter((r) => r.opsStatus === "waiting_materials").map((r) => r.id),
     aiRunning: rows.filter((r) => r.documents.some((d) => d.job && ["queued", "running"].includes(d.job.status))).map((r) => r.id),

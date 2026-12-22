@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
+import { recordFunnel } from "../funnel";
 import { user } from "@/db/auth-schema";
 import { contracts, notifications, projectFiles, projectMembers, projects, tasks } from "@/db/platform-schema";
 import { aiJobs, docComments, docRevisions, docSuggestions, docVersions, documents, revisionCycles, type DocParagraph } from "@/db/document-schema";
@@ -243,19 +244,21 @@ export async function approveVersion(actor: Actor, id: string, request: Request)
     const [v] = await tx.insert(docVersions).values({ documentId: id, number, label, kind: body.final ? "final" : "delivery", revisionId: rev.id, contentHash: rev.hash, docxFileId: docxFile?.id ?? null, pdfFileId: pdfFile?.id ?? null, cycleId: body.cycleId ?? null, approvedBy: actor.id, approvedAt: new Date(), createdBy: actor.id }).returning();
     if (body.cycleId) await tx.update(revisionCycles).set({ status: body.deliver ? "delivered" : "approved", deliveredVersionId: v!.id, updatedAt: new Date() }).where(and(eq(revisionCycles.id, body.cycleId), eq(revisionCycles.documentId, id)));
     if (body.deliver) await tx.update(projects).set({ stage: "review", opsStatus: "client_review", updatedAt: new Date() }).where(eq(projects.id, project.id));
+    // Fatto verificato lato server per i KPI: niente testo, solo il numero della versione.
+    if (body.deliver) await recordFunnel(tx, body.final ? "final_delivered" : "version_delivered", project.quoteId, { version: number });
     return v!;
   });
   await audit(actor, "document.version_approved", "document", id, { version: number, label, deliver: body.deliver, hash: rev.hash });
-  if (body.deliver) await notifyClient(project, "Nuova versione del tuo testo", `È disponibile «${label}». Puoi leggerla, commentarla e scaricarla nella tua area.`);
+  if (body.deliver) await notifyClient(project, "Nuova versione del tuo testo", `È disponibile «${label}». Puoi leggerla, commentarla e scaricarla nella tua area.`, `version:${version.id}`);
   return version;
 }
 
 /** Notifica al cliente: in app e per email, con il link alla sua area. Nessun dettaglio interno. */
-export async function notifyClient(project: typeof projects.$inferSelect, title: string, body: string) {
+export async function notifyClient(project: typeof projects.$inferSelect, title: string, body: string, eventKey: string) {
   const href = `/area-autore?progetto=${project.id}`;
   await getDb().insert(notifications).values({ userId: project.authorId, title, body, href });
   const [author] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, project.authorId));
-  if (author) await enqueueMail(`document:${project.id}:${createHash("sha256").update(title + body + Date.now()).digest("hex").slice(0, 16)}`, { to: author.email, subject: title, html: impaginaEmail(title, `<p>${esc(body)}</p><p><a href="${esc(appOrigin())}${href}">Apri la tua area</a></p>`) });
+  if (author) await enqueueMail(`document:${project.id}:${eventKey}`, { to: author.email, subject: title, html: impaginaEmail(title, `<p>${esc(body)}</p><p><a href="${esc(appOrigin())}${href}">Apri la tua area</a></p>`) });
 }
 /** Chi riceve gli avvisi di produzione su un progetto: responsabile operativo, editor assegnati, controllo qualità. */
 export async function productionRecipients(projectId: string) {

@@ -86,7 +86,7 @@ export const PREVENTIVO = {
     "Sei domande, due minuti. Ricevi tre percorsi possibili con prezzo, e decidi con i numeri davanti invece che dopo una settimana di attesa.",
   passi: ["Tipo di progetto", "Stato del testo", "Dimensione", "Servizi", "Tempi", "Contatto"],
   disclaimerStima:
-    "Questa è una stima costruita sui dati che hai inserito. La confermiamo dopo una call in cui guardiamo il testo: se il lavoro è meno di quanto previsto, il prezzo scende.",
+    "Questa è una stima costruita sui dati che hai inserito. La confermiamo dopo aver visto il testo: se il lavoro è meno di quanto previsto, il prezzo scende.",
   accontoCta: "Blocca la data — acconto 40%",
   incluso: "Cosa include",
   escluso: "Cosa non include",

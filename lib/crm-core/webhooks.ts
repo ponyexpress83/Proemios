@@ -19,5 +19,5 @@ export function verifySignature(secret: string, body: string, header: string, to
 /** Attesa prima del tentativo successivo: 30 s, 1, 2, 4… minuti, al massimo 6 ore. */
 export const retryDelaySeconds = (attempt: number) => Math.min(30 * 2 ** Math.max(0, attempt - 1), 6 * 3600);
 export const MAX_WEBHOOK_ATTEMPTS = 8;
-export const CRM_EVENTS = ["lead.created", "lead.assigned", "deal.stage_changed", "quote.accepted", "payment.confirmed", "project.handoff_ready"] as const;
+export const CRM_EVENTS = ["lead.created", "lead.assigned", "deal.stage_changed", "quote.updated", "quote.accepted", "payment.confirmed", "project.handoff_ready", "consent.changed", "lead.feedback"] as const;
 export type CrmEvent = (typeof CRM_EVENTS)[number];

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { CONSENT_TEXTS } from "@/config/consent-texts";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowRight, Check, Clock3, CreditCard, FileText, ShieldCheck, UserRound } from "lucide-react";
@@ -21,9 +22,9 @@ type Detail = {
   referente: { name: string } | null;
 };
 type Schedule = { kind: "deposit" | "balance"; sequence: number; amountCents: number; label: string; status: string; orderId: string | null };
-type Payments = { project: { id: string; stage: string; startedAt: string | null; startCondition: string } | null; contract: { id: string; withdrawn: boolean; pdfUrl: string } | null; plan: { installments: number; kind: string }; schedule: Schedule[]; checkoutAvailable: boolean; methods: string[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; status: string }[]; invoices: { id: string; kind: string; number: string | null; status: string; grossCents: number }[] };
-const cents = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v / 100);
-const euro = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
+type Payments = { project: { id: string; stage: string; startedAt: string | null; startCondition: string } | null; contract: { id: string; withdrawn: boolean; pdfUrl: string } | null; plan: { installments: number; kind: string }; schedule: Schedule[]; checkoutAvailable: boolean; contractsAvailable?: boolean; methods: string[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; status: string }[]; invoices: { id: string; kind: string; number: string | null; status: string; grossCents: number }[] };
+const cents = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(v / 100);
+const euro = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
 const date = (s: string) => new Date(s).toLocaleDateString("it-IT");
 const serviceNames: Record<string, string> = { proofreading: "Correzione bozze", editing: "Editing", layout: "Impaginazione", epub: "EPUB", cover: "Copertina", kdp: "Pubblicazione KDP", isbn: "Assistenza ISBN", amazonListing: "Scheda Amazon" };
 const projectNames: Record<string, string> = { romanzo: "Romanzo", saggio: "Saggio", memoir: "Memoir", "libro-professionale": "Libro professionale", "solo-grafica": "Solo grafica" };
@@ -134,7 +135,15 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
         </article>
       )}
 
-      {stage === "offer" && pkg && policy && (
+      {stage === "offer" && pkg && policy && payments?.contractsAvailable === false && (
+        <section className="workspace-card" data-testid="conferma-assistita">
+          <span className="eyebrow">CONFERMA CON IL TEAM</span>
+          <h2>La proposta è pronta: la confermi con il nostro consulente.</h2>
+          <p>Per ora l’accettazione e il pagamento online non sono attivi. Il consulente che segue la tua richiesta ti contatta per confermare pacchetto, condizioni e modalità di pagamento. Non devi fare altro.</p>
+        </section>
+      )}
+
+      {stage === "offer" && pkg && policy && payments?.contractsAvailable !== false && (
         <form className="workspace-card" onSubmit={confirm} aria-busy={busy}>
           <span className="eyebrow">CONFERMA E PAGAMENTO</span>
           <h2>Tutto quello che conferma questa proposta.</h2>
@@ -165,7 +174,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
           <label className="author-terms"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} required /> Ho letto e accetto le <Link href="/termini" target="_blank" rel="noopener">condizioni generali di contratto e di pagamento</Link> (versione {detail.terms.version}).</label>
           <label className="author-terms"><input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} required /> Ho verificato la scheda d’ordine: servizio, quantità, importi, tempi e condizioni di avvio sono corretti.</label>
           <label className="author-terms"><input type="checkbox" checked={earlyStart} onChange={(e) => setEarlyStart(e.target.checked)} /> Facoltativo: chiedo che la lavorazione inizi subito, anche durante i 14 giorni di recesso. So che in caso di recesso pagherò il lavoro già svolto e che, a servizio completato, il recesso non sarà più esercitabile.</label>
-          <label className="author-terms"><input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /> Facoltativo: voglio ricevere guide e comunicazioni informative di Proemios. Posso revocare quando voglio; non incide sul contratto.</label>
+          <label className="author-terms"><input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /> {CONSENT_TEXTS.marketingEmail} Non incide sul contratto.</label>
           <div className="author-approval">
             <button className="author-cta" disabled={busy || !terms || !sheet}>{payments.checkoutAvailable ? `Ordine con obbligo di pagare: ${cents(pkg.depositMoney.grossCents)} ora` : "Ordine con obbligo di pagare"} <ArrowRight size={16} /></button>
             <small>{payments.checkoutAvailable ? "Pagamento sulla pagina sicura di Stripe con i metodi disponibili. La conferma arriva da Stripe, non dal ritorno a questa pagina." : "Il pagamento online non è ancora attivo: dopo l’accettazione il team ti indica come procedere."}</small>

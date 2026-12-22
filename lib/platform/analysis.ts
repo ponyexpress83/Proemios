@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
+import { featureEnabled } from "./launch";
 import { analysisJobs, notifications } from "@/db/platform-schema";
 import { user } from "@/db/auth-schema";
 import { analizza, aiConfigurata, estratto, paroleEstratto, AiError, type ReportCompleto } from "@/lib/ai";
@@ -20,7 +21,8 @@ import { impaginaEmail } from "@/lib/email";
 
 function positiveSetting(key: string) { const n = Number(process.env[key]); return Number.isSafeInteger(n) && n > 0 ? n : 0; }
 export function analysisConfigured() {
-  return process.env.ANALYSIS_ENABLED === "1" && process.env.ANALYSIS_POLICY_APPROVED === "1" &&
+  // L'analisi automatica riceve il testo sul server: in produzione segue anche l'interruttore dei manoscritti.
+  return featureEnabled("manuscripts") && process.env.ANALYSIS_ENABLED === "1" && process.env.ANALYSIS_POLICY_APPROVED === "1" &&
     aiConfigurata() && authConfigured() && storageConfigured() && mailConfigured() && Boolean(process.env.CRON_SECRET) &&
     positiveSetting("ANALYSIS_MAX_JOBS_PER_DAY") > 0 && positiveSetting("ANALYSIS_PER_USER_DAILY_LIMIT") > 0 &&
     positiveSetting("MANUSCRIPT_RETENTION_DAYS") > 0;

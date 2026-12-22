@@ -5,13 +5,27 @@ import { TITOLARE } from "@/config/legal";
 
 /** Un'unica origine configurata, mai il dominio temporaneo di un deploy. */
 export function assoluto(path = "/"): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim() || BRAND.url;
-  const base = new URL(configured).origin;
-  if (new URL(base).protocol !== "https:" || new URL(base).hostname !== "proemios.it") throw new Error("NEXT_PUBLIC_SITE_URL deve essere https://proemios.it.");
+  // Solo il dominio del marchio: un valore diverso (anteprima, vecchio dominio) viene ignorato.
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  let base: string = BRAND.url;
+  try {
+    const url = configured ? new URL(configured) : null;
+    if (url && url.protocol === "https:" && url.hostname === BRAND.domain) base = url.origin;
+  } catch {
+    /* valore non valido: resta il dominio del marchio */
+  }
   return `${base}${path === "/" ? "" : path}`;
 }
 export function indicizzazioneBloccata(): boolean {
   return demoAttiva() || process.env.VERCEL_ENV !== "production" || process.env.PROEMIOS_PRODUCTION_READY !== "1";
+}
+
+/** Descrizione per i risultati di ricerca: al massimo 160 caratteri, tagliata a fine parola. */
+export function descrizioneBreve(testo: string, max = 160): string {
+  const t = testo.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const taglio = t.slice(0, max - 1);
+  return taglio.slice(0, taglio.lastIndexOf(" ")).replace(/[\s,;:.–-]+$/, "") + "…";
 }
 
 /** Metadata di pagina con canonical, Open Graph e Twitter coerenti. */
@@ -29,6 +43,7 @@ export function metadatiPagina({
   tipo?: "website" | "article";
 }): Metadata {
   const url = assoluto(path);
+  descrizione = descrizioneBreve(descrizione);
   const titoloCompleto =
     path === "/" ? `${BRAND.name} — ${BRAND.payoff}` : `${titolo} · ${BRAND.name}`;
   return {
@@ -46,8 +61,10 @@ export function metadatiPagina({
       siteName: BRAND.name,
       title: titoloCompleto,
       description: descrizione,
+      // Un openGraph di pagina sostituisce quello ereditato: senza questa riga si perde l'immagine di app/opengraph-image.
+      images: [assoluto("/opengraph-image")],
     },
-    twitter: { card: "summary_large_image", title: titoloCompleto, description: descrizione },
+    twitter: { card: "summary_large_image", title: titoloCompleto, description: descrizione, images: [assoluto("/opengraph-image")] },
   };
 }
 
@@ -139,6 +156,7 @@ export function articleJsonLd(params: {
   slug: string;
   sezione?: string;
   data?: string;
+  aggiornato?: string;
 }): Json {
   return {
     "@context": "https://schema.org",
@@ -147,6 +165,7 @@ export function articleJsonLd(params: {
     description: params.descrizione,
     articleSection: params.sezione,
     datePublished: params.data,
+    dateModified: params.aggiornato ?? params.data,
     author: { "@type": "Organization", name: BRAND.name },
     publisher: { "@type": "Organization", name: BRAND.name },
     url: assoluto(`/blog/${params.slug}`),

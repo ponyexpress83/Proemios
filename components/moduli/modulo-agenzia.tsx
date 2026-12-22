@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import { useState } from "react";
 import { Bottone } from "@/components/ui/bottone";
-import { Campo, Input, AreaTesto, Consenso } from "@/components/ui/campi";
+import { Campo, Input, AreaTesto } from "@/components/ui/campi";
 import { Filetto } from "@/components/ui/primitivi";
 import { UI, AZIONI } from "@/config/copy";
 import Link from "next/link";
@@ -14,14 +14,9 @@ export function ModuloAgenzia() {
   const [stato, setStato] = useState<Stato>("compilazione");
   const [errore, setErrore] = useState("");
   const [demo, setDemo] = useState(false);
-  const [consenso, setConsenso] = useState(false);
 
   async function invia(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!consenso) {
-      setErrore(UI.consensoRichiesto);
-      return;
-    }
     setStato("invio");
     setErrore("");
 
@@ -40,7 +35,6 @@ export function ModuloAgenzia() {
           sito: String(fd.get("sito") ?? ""),
           serviziEsternalizzati: String(fd.get("serviziEsternalizzati") ?? ""),
           volumeStimato: String(fd.get("volumeStimato") ?? ""),
-          consensoPrivacy: consenso,
           website: String(fd.get("website") ?? ""),
         }),
       });
@@ -61,7 +55,7 @@ export function ModuloAgenzia() {
         <p className="apparato text-esito-positivo">
           {demo ? "Richiesta simulata" : "Richiesta ricevuta"}
         </p>
-        <h3 className="font-display mt-3 text-xl font-medium">
+        <h3 className="font-display text-inchiostro mt-3 text-xl font-medium">
           {demo ? "Hai provato il percorso per le agenzie." : "Parliamo del vostro progetto."}
         </h3>
         <p className="prosa mt-3">
@@ -119,13 +113,10 @@ export function ModuloAgenzia() {
 
       <Filetto />
 
-      <Consenso id="ag-consenso" name="consensoPrivacy" checked={consenso} onChange={setConsenso}>
-        Ho letto la{" "}
-        <Link href={"/privacy" as Route} className="hover:text-alloro underline">
-          privacy policy
-        </Link>{" "}
-        e acconsento al trattamento dei dati per essere ricontattato.
-      </Consenso>
+      <p className="text-sm leading-relaxed text-stampa">
+        {"Usiamo questi dati solo per rispondere alla richiesta della tua agenzia. Nessuna comunicazione promozionale senza una tua scelta esplicita."}{" "}
+        <Link href={"/privacy" as Route} className="underline">Informativa privacy</Link>.
+      </p>
 
       {errore && (
         <p className="text-esito-critico text-sm" role="alert">

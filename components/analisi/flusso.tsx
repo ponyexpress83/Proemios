@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { CONSENT_TEXTS } from "@/config/consent-texts";
 import type { Route } from "next";
 import { Bottone } from "@/components/ui/bottone";
 import { Campo, Input, Consenso } from "@/components/ui/campi";
@@ -242,11 +243,11 @@ export function FlussoAnalisi({
             onChange={setConsenso}
             tono="carta"
           >
-            Ho letto la{" "}
+            Ho letto{" "}
             <Link href={"/privacy" as Route} className="hover:text-ottone underline">
-              privacy policy
+              l&rsquo;informativa
             </Link>{" "}
-            e acconsento al trattamento dei dati per ricevere il report. *
+            sul trattamento dell&rsquo;estratto e chiedo di analizzarlo: un estratto di massimo 8.000 parole viene elaborato da un fornitore AI solo per preparare il report. *
           </Consenso>
           <Consenso
             id="an-marketing"
@@ -255,7 +256,7 @@ export function FlussoAnalisi({
             onChange={setMarketing}
             tono="carta"
           >
-            Mandatemi anche le guide sull&rsquo;autopubblicazione. Facoltativo.
+            {CONSENT_TEXTS.marketingEmail}
           </Consenso>
         </div>
 

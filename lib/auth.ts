@@ -16,6 +16,7 @@ import { unavailable } from "@/lib/platform/http";
 import { stagingPasswordOnly } from "@/lib/platform/staging-password-only";
 import { linkLeadsToAuthor } from "@/lib/platform/lead-linking";
 import { recordFunnel } from "@/lib/platform/funnel";
+import { recordRegistration } from "@/lib/platform/legal";
 
 function createAuth() {
   return betterAuth({
@@ -53,6 +54,8 @@ function createAuth() {
         }
       } }, create: { after: async user => {
         await getDb().insert(memberships).values({ userId: user.id, role: "author" }).onConflictDoNothing();
+        // Termini accettati e informativa presentata, con versione: distinti dalle condizioni di vendita, che si accettano all'acquisto.
+        await recordRegistration(user.id);
       } } },
       session: { create: { before: async session => {
         const access = await getDb().select().from(memberships).where(eq(memberships.userId, session.userId));

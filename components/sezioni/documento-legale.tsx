@@ -55,7 +55,7 @@ export function DocumentoLegale({
           {sezioni.map((s, i) => (
             <li key={i}>
               <h2 className="font-display text-inchiostro text-xl font-medium">
-                <span className="cifre text-ottone mr-2">{String(i + 1).padStart(2, "0")}</span>
+                <span className="cifre text-alloro mr-2">{String(i + 1).padStart(2, "0")}</span>
                 {s.titolo}
               </h2>
               <Filetto className="mt-3" />

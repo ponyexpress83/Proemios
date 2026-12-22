@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { BookOpen, FolderOpen, CreditCard, MessageSquare, FileText, ArrowRight, CheckCircle2, Clock3, LogOut, PlusCircle, Upload, ThumbsUp, RotateCcw, Bell, UserRound, CalendarDays } from "lucide-react";
+import { LayoutDashboard, FolderOpen, CreditCard, MessageSquare, FileText, ArrowRight, CheckCircle2, Clock3, LogOut, PlusCircle, Upload, ThumbsUp, RotateCcw, Bell, UserRound, CalendarDays } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { BRAND } from "@/config/brand";
+import { BrandMark } from "@/components/editorial/brand";
+import { Book } from "@/components/editorial/book";
 import { platformApi } from "@/components/platform/workspace";
+import { ProjectBrief } from "@/components/platform/project-brief";
 import type { Grant } from "@/lib/platform/permissions";
 import { JOURNEY_LABELS, type JourneyStage } from "@/lib/platform/commercial";
 import { BillingSection } from "./billing";
@@ -15,11 +17,11 @@ type Project = { id: string; title: string; type: string; description: string | 
 type Quote = { id: string; stato: string; prezzoTotale: number | null; pacchettoScelto: string | null; acceptedAt: string | null; expiresAt: string | null; commercialState: string; preferredTier: string | null; selectedTier: string | null; journey: JourneyStage; depositPaid: boolean; balancePaid: boolean; paymentPending: boolean; name?: string; version?: number; input?: { singleService?: string; requestedServices?: string[] } };
 type FileEntry = { id: string; name: string; version: number; status: string; kind: string; createdAt?: string };
 type Approval = { fileId: string; decision: string };
-type Detail = { project: Project; referent?: { id: string; name: string } | null; files: FileEntry[]; tasks: { id: string; title: string; done: boolean }[]; approvals: Approval[]; members: { id: string; name: string }[] };
+type Detail = { project: Project; referent?: { id: string; name: string } | null; files: FileEntry[]; tasks: { id: string; title: string; done: boolean }[]; approvals: Approval[]; members: { id: string; name: string }[]; uploads?: boolean };
 type Invoice = { id: string; kind: string; grossCents: number; number: string | null; issuedOn: string | null; status: string };
 type Payments = { accepted: boolean; journey: JourneyStage; checkoutAvailable: boolean; vatMode: string; vatRateBps: number; methods: string[]; billingReady: boolean; invoices: Invoice[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; amountCents: number; status: string; createdAt: string }[] };
 type Notification = { id: string; title: string; body: string; href: string | null; read: boolean; createdAt: string };
-const format = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const format = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(v);
 const cents = (v: number) => format(v / 100);
 const date = (s: string) => new Date(s).toLocaleDateString("it-IT");
 const stages = [{ id: "brief", label: "Brief" }, { id: "estimate", label: "Preventivo" }, { id: "materials", label: "Materiali" }, { id: "intake", label: "Verifica iniziale" }, { id: "editing", label: "Lavorazione" }, { id: "review", label: "Revisione" }, { id: "approved", label: "Approvazione" }, { id: "delivered", label: "Consegna" }];
@@ -28,14 +30,14 @@ const fileStatus: Record<string, string> = { quarantine: "in controllo", ready: 
 const serviceNames: Record<string, string> = { proofreading: "Correzione bozze", editing: "Editing", layout: "Impaginazione", epub: "EPUB", cover: "Copertina", kdp: "Pubblicazione KDP", isbn: "Assistenza ISBN", amazonListing: "Scheda Amazon" };
 type View = "overview" | "projects" | "quotes" | "payments" | "messages" | "notifications";
 const viewFromQuery: Record<string, View> = { panoramica: "overview", progetti: "projects", preventivi: "quotes", pagamenti: "payments", messaggi: "messages", notifiche: "notifications" };
-const nav: [View, string, typeof BookOpen][] = [["overview", "Panoramica", BookOpen], ["projects", "I miei libri", FolderOpen], ["quotes", "Preventivi e servizi", FileText], ["payments", "Pagamenti", CreditCard], ["messages", "Messaggi e supporto", MessageSquare], ["notifications", "Notifiche", Bell]];
+const nav: [View, string, typeof LayoutDashboard][] = [["overview", "Panoramica", LayoutDashboard], ["projects", "I miei libri", FolderOpen], ["quotes", "Preventivi e servizi", FileText], ["payments", "Pagamenti", CreditCard], ["messages", "Messaggi e supporto", MessageSquare], ["notifications", "Notifiche", Bell]];
 function vatNote(policy: { vatMode: string; vatRateBps: number } | null) {
   if (!policy) return "";
   if (policy.vatMode === "exempt") return "Operazione esente IVA.";
   if (policy.vatMode === "included") return `IVA ${policy.vatRateBps / 100}% inclusa.`;
   return `+ IVA ${policy.vatRateBps / 100}%.`;
 }
-type NextAction = { key: string; title: string; detail: string; href?: string; onClick?: () => void; icon: typeof BookOpen; tone: "primary" | "info" };
+type NextAction = { key: string; title: string; detail: string; href?: string; onClick?: () => void; icon: typeof LayoutDashboard; tone: "primary" | "info" };
 const serviceSummary = (q: Quote) => q.input?.singleService ? serviceNames[q.input.singleService] ?? q.input.singleService : "Percorso editoriale";
 /**
  * Il prossimo passo dell’autore, dallo stato reale di proposte, pagamenti e
@@ -80,7 +82,14 @@ export function RealAuthorWorkspace({ user }: Props) {
     return () => { active = false; };
   }, [selected, view, reload]);
   async function action(fn: () => Promise<unknown>) { setError(""); setBusy(true); try { await fn(); setReload(x => x + 1); } catch (e) { setError(e instanceof Error ? e.message : "Operazione non riuscita."); } finally { setBusy(false); } }
-  const open = (v: View, id?: string) => { setView(v); setSelected(id ?? null); setError(""); setNotice(""); };
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+  const open = (v: View, id?: string) => { setView(v); setSelected(id ?? null); setError(""); setNotice(""); setMenuOpen(false); };
   const latest = projects[0];
   const pending = quotes.filter(q => ["estimate", "offer", "expired"].includes(q.journey)).length;
   const unread = notifications.filter(n => !n.read).length;
@@ -88,23 +97,29 @@ export function RealAuthorWorkspace({ user }: Props) {
   const accepted = quotes.filter(q => q.acceptedAt);
   const referent = (p: Project) => p.referent?.name ?? p.members[0]?.name ?? null;
   return <div className="author-workspace proemios-author-real">
-    <aside className="author-sidebar">
-      <Link href="/" className="author-logo">proemios<span>{BRAND.payoff}</span></Link>
-      <p className="sidebar-label">IL TUO SPAZIO</p>
+    {menuOpen && <button type="button" className="author-scrim" aria-label="Chiudi il menu" onClick={() => setMenuOpen(false)} />}
+    <div className="author-nav">
+    <div className="author-mobilebar">
+      <Link href="/" className="author-logo" aria-label="Proemios, homepage"><BrandMark /><span>Proemios</span></Link>
+      <button type="button" className="author-menu-toggle" aria-expanded={menuOpen} aria-controls="author-sidebar" onClick={() => setMenuOpen(o => !o)}>{menuOpen ? "Chiudi" : "Menu"}</button>
+    </div>
+    <aside id="author-sidebar" className={`author-sidebar${menuOpen ? " is-open" : ""}`}>
+      <Link href="/" className="author-logo" aria-label="Proemios, homepage"><BrandMark /><span>Proemios</span></Link>
+      <p className="sidebar-label">Il tuo spazio</p>
       <nav aria-label="Navigazione autore">{nav.map(([id, label, Icon]) => <button type="button" key={id} className={view === id ? "active" : ""} aria-current={view === id ? "page" : undefined} onClick={() => open(id)}><Icon size={19} />{label}{id === "quotes" && pending > 0 ? <span className="sidebar-counter">{pending}</span> : null}{id === "notifications" && unread > 0 ? <span className="sidebar-counter" aria-label={`${unread} notifiche non lette`}>{unread}</span> : null}</button>)}</nav>
-      <div className="sidebar-project"><BookOpen size={22} /><strong>{latest?.title ?? "Il tuo prossimo libro"}</strong><span>{latest ? labels[latest.stage] ?? latest.stage : "Il tuo progetto inizia da qui"}</span></div>
+      <div className="sidebar-project"><strong>{latest?.title ?? "Il tuo prossimo libro"}</strong><span>{latest ? labels[latest.stage] ?? latest.stage : "Il tuo progetto inizia da qui"}</span></div>
       <button className="sidebar-logout" onClick={() => authClient.signOut().then(() => window.location.assign("/accedi"))}><LogOut size={18} /> Esci</button>
     </aside>
+    </div>
     <div className="author-main">
       <header className="author-topbar"><span>Il tuo spazio / {nav.find(([v]) => v === view)?.[1]}</span><div><span className="author-avatar">{user.name.slice(0, 2).toUpperCase()}</span><strong>{user.name}</strong></div></header>
       <main id="contenuto" className="author-content">
-        <div className="workspace-intro"><div><p className="eyebrow">PROEMIOS · AREA AUTORE</p><h1>{view === "overview" ? <>La tua storia <em>prende forma.</em></> : nav.find(([v]) => v === view)?.[1]}</h1><p>{view === "overview" ? "Qui trovi sempre chi ti segue e qual è il prossimo passo." : "Il tuo percorso editoriale, dall’idea alla consegna."}</p></div><Link className="author-cta" href="/preventivo">Nuovo preventivo <ArrowRight size={16} /></Link></div>
+        <div className="workspace-intro"><div><h1>{view === "overview" ? `Ciao, ${user.name.split(" ")[0]}.` : nav.find(([v]) => v === view)?.[1]}</h1><p>{view === "overview" ? "Qui trovi sempre chi ti segue e qual è il prossimo passo." : "Il tuo percorso editoriale, dall’idea alla consegna."}</p></div><Link className="author-cta" href="/preventivo">Nuovo preventivo <ArrowRight size={16} /></Link></div>
         {error && <div className="platform-error" role="alert">{error}</div>}
         {notice && <div className="platform-notice" role="status">{notice}</div>}
         {loading ? <p role="status">Caricamento dei tuoi progetti e preventivi…</p> : <>
           {view === "overview" && <>
             <article className="workspace-card author-next" aria-labelledby="prossimo-passo">
-              <span className="eyebrow">IL TUO PROSSIMO PASSO</span>
               <h2 id="prossimo-passo">{actions.length ? (actions.length === 1 ? "Una cosa da fare." : `${actions.length} cose da fare.`) : "Nessuna azione da parte tua."}</h2>
               {actions.length ? actions.map(a => {
                 const Icon = a.icon;
@@ -117,14 +132,14 @@ export function RealAuthorWorkspace({ user }: Props) {
               <article className="workspace-card"><span>Proposte da valutare</span><strong>{pending}</strong><button className="author-text-link" onClick={() => open("quotes")}>Apri le proposte →</button></article>
               <article className="workspace-card"><span>Chi ti segue</span><strong>{latest && referent(latest) ? referent(latest) : "Il team Proemios"}</strong><small>{latest ? `Fase: ${labels[latest.stage] ?? latest.stage}${latest.dueAt ? ` · consegna confermata il ${date(latest.dueAt)}` : ""}` : "Un referente viene assegnato con il progetto"}</small></article>
             </div>
-            {latest && <article className="workspace-card project-card"><div><span className="eyebrow">IL TUO LIBRO</span><h2>{latest.title}</h2><p>{latest.description ?? "Il tuo progetto editoriale."}</p><div className="project-progress"><span style={{ width: `${Math.max(8, (stages.findIndex(s => s.id === latest.stage) + 1) / stages.length * 100)}%` }} /></div><button className="author-cta" onClick={() => open("projects", latest.id)}>Segui il percorso <ArrowRight size={16} /></button></div><BookOpen className="author-book-symbol" size={120} strokeWidth={1} /></article>}
+            {latest && <article className="workspace-card project-card"><div><h2>{latest.title}</h2><p>{latest.description ?? "Il tuo progetto editoriale."}</p><div className="project-progress"><span style={{ width: `${Math.max(8, (stages.findIndex(s => s.id === latest.stage) + 1) / stages.length * 100)}%` }} /></div><button className="author-cta" onClick={() => open("projects", latest.id)}>Segui il percorso <ArrowRight size={16} /></button></div><Book small title={latest.title} /></article>}
           </>}
           {view === "projects" && <>{selected ? <>
             <button className="author-text-link" onClick={() => setSelected(null)}>← Tutti i progetti</button>
             {detail ? <ProjectDetail detail={detail} userId={user.id} linkedQuote={detail.project.quoteId ? quotes.find(q => q.id === detail.project.quoteId) : undefined} busy={busy} action={action} onPayments={() => { const q = quotes.find(x => x.id === detail.project.quoteId); if (q) window.location.assign(`/area-autore/conferma/${q.id}`); }} onMessages={() => open("messages", detail.project.id)} /> : <p>Caricamento progetto…</p>}
           </> : <div className="author-real-grid">{projects.map(p => <button className="workspace-card author-project-choice" key={p.id} onClick={() => setSelected(p.id)}><span className="status-pill peach">{labels[p.stage] ?? p.stage}</span><h2>{p.title}</h2><p>{p.description ?? "Il tuo progetto editoriale."}</p><small>{referent(p) ? `Ti segue ${referent(p)} · ` : ""}aggiornato il {date(p.updatedAt)}{p.unreadMessages ? ` · ${p.unreadMessages} messaggi nuovi` : ""}</small><strong>Apri il progetto →</strong></button>)}{!projects.length && <article className="workspace-card"><h2>Non hai ancora progetti.</h2><p>Una volta accettata una proposta, il tuo percorso comparirà qui.</p><Link className="author-cta" href="/preventivo">Richiedi un preventivo <ArrowRight size={16} /></Link></article>}</div>}</>}
           {view === "quotes" && <div className="author-real-grid">{quotes.map(q => <Link className="workspace-card author-project-choice" key={q.id} href={`/area-autore/conferma/${q.id}` as Route}><span className={`status-pill ${["paid", "deposit_paid"].includes(q.journey) ? "peach" : "lavender"}`}>{JOURNEY_LABELS[q.journey].label}</span><h2>{serviceSummary(q)}</h2><p>{q.prezzoTotale ? `${format(q.prezzoTotale)} + IVA` : "Importo da confermare"}{q.preferredTier && !q.acceptedAt ? ` · pacchetto scelto: ${q.preferredTier}` : q.selectedTier ? ` · ${q.selectedTier}` : ""}</p><small>{JOURNEY_LABELS[q.journey].hint}</small><strong>Apri la proposta →</strong></Link>)}{!quotes.length && <article className="workspace-card"><h2>Nessuna proposta.</h2><p>Vuoi una sola correzione bozze o un percorso completo? Puoi scegliere il servizio.</p><Link className="author-cta" href="/preventivo">Calcola il preventivo <PlusCircle size={16} /></Link></article>}</div>}
-          {view === "payments" && <article className="workspace-card"><span className="eyebrow">PAGAMENTI E SCADENZE</span><h2>Acconto e saldo delle tue proposte.</h2><p>Il pagamento si apre dopo l’accettazione: prima l’acconto, poi il saldo alla consegna. Paghi sulla pagina sicura di Stripe con i metodi disponibili; lo stato è confermato da Stripe, non dal ritorno a questa pagina. A ogni incasso ricevi la fattura.</p>
+          {view === "payments" && <article className="workspace-card"><h2>Acconto e saldo delle tue proposte.</h2><p>Il pagamento si apre dopo l’accettazione: prima l’acconto, poi il saldo alla consegna. Paghi sulla pagina sicura di Stripe con i metodi disponibili; lo stato è confermato da Stripe, non dal ritorno a questa pagina. A ogni incasso ricevi la fattura.</p>
             <BillingSection user={user} onReady={() => setReload(x => x + 1)} />
             {accepted.map(q => <QuotePayments key={q.id} quote={q} title={serviceSummary(q)} highlighted={selected === q.id} busy={busy} action={action} reload={reload} />)}
             {!accepted.length && <p>Non hai ancora proposte accettate. {pending > 0 && <button className="author-text-link" onClick={() => open("quotes")}>Valuta le proposte in attesa →</button>}</p>}</article>}
@@ -208,7 +223,7 @@ function ProjectDetail({ detail, userId, linkedQuote, busy, action, onPayments, 
     });
   }
   return <>
-    <article className="workspace-card"><span className="eyebrow">IL PERCORSO EDITORIALE</span><h2>{detail.project.title}</h2><p>{detail.project.description}</p>
+    <article className="workspace-card"><h2>{detail.project.title}</h2><p>{detail.project.description}</p>
       <ul className="author-confirm-meta">
         <li><UserRound size={16} /> {referent ? `Ti segue ${referent}` : "Il referente viene assegnato dal team"}</li>
         <li><CalendarDays size={16} /> {detail.project.dueAt ? `Consegna confermata: ${date(detail.project.dueAt)}` : "Data di consegna: da confermare dal team"}</li>
@@ -216,10 +231,11 @@ function ProjectDetail({ detail, userId, linkedQuote, busy, action, onPayments, 
       <ol className="author-timeline">{stages.map((s, i) => { const done = i < current, now = i === current; return <li key={s.id} className={done ? "done" : now ? "current" : ""}><span>{done ? <CheckCircle2 size={18} /> : i + 1}</span><div><strong>{s.label}</strong><small>{done ? "Completato" : now ? "Fase attuale" : "Da iniziare"}</small></div></li>; })}</ol>
       {linkedQuote && <p>Servizio acquistato: {serviceSummary(linkedQuote)}. <button className="author-text-link" onClick={onPayments}>{paymentNeeded ? "Completa il pagamento →" : "Vedi acconto e saldo →"}</button></p>}
       <p>Queste sono le fasi operative della piattaforma; la produzione esegue esclusivamente le lavorazioni concordate.</p></article>
+    {!paymentNeeded && <ProjectBrief projectId={detail.project.id} cardClass="workspace-card" />}
     <div className="workspace-two-columns">
       <article className="workspace-card"><h2>I tuoi materiali</h2>
         {materials.length ? materials.map(f => <div className="author-action-line" key={f.id}><FolderOpen size={18} /><span><strong>{f.name}</strong><small>Versione {f.version}{f.version === latestVersion(f.name, f.kind) ? " (attuale)" : ""} · {fileStatus[f.status] ?? f.status}</small></span>{f.status === "ready" && <a href={`/api/platform/files/${f.id}/download`}>Scarica</a>}</div>) : <p>Non hai ancora caricato il manoscritto.</p>}
-        {paymentNeeded ? <p className="platform-notice">Il caricamento si attiva dopo la conferma dell’acconto.</p> : <form className="author-upload" onSubmit={upload}>
+        {paymentNeeded ? <p className="platform-notice">Il caricamento si attiva dopo la conferma dell’acconto.</p> : detail.uploads === false ? <p className="platform-notice">Il caricamento dei file dall’area autore non è ancora attivo: il tuo referente ti indica come inviarci il manoscritto.</p> : <form className="author-upload" onSubmit={upload}>
           <label>Carica il manoscritto o un nuovo materiale<input key={uploadKey} type="file" accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => { setFile(e.target.files?.[0] ?? null); setUploadError(""); }} /></label>
           <small>Fino a 40 MB (oltre i 4 MB il file va direttamente nell&apos;archivio protetto). Una nuova versione dello stesso nome conserva la precedente. DOCX e PDF restano in controllo finché la verifica non è completata.</small>
           {progress !== null && <progress value={progress} max={1} aria-label="Avanzamento del caricamento">{Math.round(progress * 100)}%</progress>}

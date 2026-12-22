@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { PIPELINE_STATES, PIPELINE_LABELS, type PipelineState } from "@/lib/platform/pipeline";
+import { BrandMark } from "@/components/editorial/brand";
 import Link from "next/link";
 import type { Route } from "next";
 import type { PricingInput } from "@/lib/pricing";
@@ -12,6 +13,7 @@ import { ControlRoomView, ProductionView, StudioView } from "./studio-views";
 import { SellerHomeView } from "./seller-views";
 import { crmMode, HUBSPOT_TABS } from "@/lib/crm-mode";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
+import { ProjectBrief } from "@/components/platform/project-brief";
 const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home"];
 import {
   can,
@@ -152,6 +154,7 @@ type ProjectDetail = {
   tasks: Task[];
   members: Array<{ id: string; name: string }>;
   approvals: Array<{ fileId: string; decision: string }>;
+  humanOnly?: boolean;
 };
 type QuoteDetail = {
   quote: Quote & { input: PricingInput; requestDetails?: QuoteRequestDetails | null };
@@ -187,9 +190,12 @@ type LeadDetail = {
   contracts: Array<{ id: string; quoteId: string; acceptedAt: string; withdrawalRequestedAt: string | null }>;
   states: PipelineState[];
   manualStates: PipelineState[];
+  consent?: { label: "non_contattare" | "revocato" | "marketing" | "solo_richiesta"; labelText: string; marketing: Record<string, string>; request: Record<string, boolean>; opposed: boolean; doNotContact: boolean; history: Array<{ purpose: string; channel: string; status: string; source: string; createdAt: string }> };
 };
+const CONSENT_STATUS: Record<string, string> = { granted: "dato", declined: "non dato", revoked: "revocato", opposed: "opposizione" };
+const CONSENT_PURPOSE: Record<string, string> = { contact_request: "contatto sulla richiesta", marketing: "promozioni", profiling: "profilazione", cookies_analytics: "statistiche", cookies_ads: "pubblicità" };
 const money = (cents: number) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
+  new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(cents / 100);
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("it-IT") : "Da concordare";
 const stages: Record<string, string> = {
@@ -309,6 +315,33 @@ const tabRules: Array<{ id: string; label: string; permission?: Permission; anyO
   { id: "preferences", label: "Preferenze" },
 ];
 
+/**
+ * Area di lavoro della scheda aperta: dà la tinta alla colonna e agli
+ * indicatori (vedi app/identita.css, «Aree della piattaforma»). Solo
+ * presentazione: i permessi restano quelli del server.
+ */
+const AREA_OF_TAB: Record<string, "direzione" | "commerciale" | "operativa" | "editoriale" | "affiliati"> = {
+  "sales-home": "commerciale",
+  deals: "commerciale",
+  contacts: "commerciale",
+  pool: "commerciale",
+  approvals: "commerciale",
+  leads: "commerciale",
+  quotes: "commerciale",
+  marketing: "commerciale",
+  production: "operativa",
+  work: "operativa",
+  tasks: "operativa",
+  people: "operativa",
+  studio: "editoriale",
+  projects: "editoriale",
+  affiliates: "affiliati",
+  commissions: "affiliati",
+};
+function areaOf(tab: string) {
+  return AREA_OF_TAB[tab] ?? "direzione";
+}
+
 export function PlatformWorkspace({ user }: { user: Profile }) {
   const tabs = tabRules.filter((t) => !(crmMode() === "hubspot" && HUBSPOT_TABS.has(t.id)) && (!t.staffOnly || user.staff) && (!t.permission || hasPermission(user.grants, t.permission)) && (!t.anyOf || t.anyOf.some((p) => hasPermission(user.grants, p))));
   const [tab, setTab] = useState(tabs[0]?.id ?? "notifications"),
@@ -373,10 +406,11 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
     setNotice("");
   }
   return (
-    <div className="platform-shell">
+    <div className="platform-shell" data-area={areaOf(tab)}>
       <aside className="platform-sidebar">
-        <Link href="/" className="platform-brand">
-          proemios<span>Il tuo spazio</span>
+        <Link href="/" className="platform-brand" aria-label="Proemios, homepage">
+          <BrandMark />
+          <span>Proemios</span>
         </Link>
         <p className="platform-user">
           {user.name}
@@ -404,14 +438,13 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
       </aside>
       <main id="contenuto" className="platform-main">
         <header className="platform-top">
-          <span>PROEMIOS / {tabs.find((t) => t.id === tab)?.label.toUpperCase()}</span>
+          <span>Il tuo spazio / {tabs.find((t) => t.id === tab)?.label}</span>
           <button className="platform-text-button" onClick={() => setRefresh((r) => r + 1)}>
             Aggiorna
           </button>
         </header>
         <div className="platform-heading">
           <div>
-            <p className="platform-eyebrow">UNO SPAZIO, TUTTO IL PERCORSO</p>
             <h1>
               {selected
                 ? "Seguiamo ogni dettaglio."
@@ -634,7 +667,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             {tab === "people" ? <PeopleView user={user} /> : null}
             {tab === "crm-setup" ? <SetupView /> : null}
             {tab === "crm-settings" ? <CrmSettingsView user={user} /> : null}
-            {tab === "sales-home" ? <SellerHomeView /> : null}
+            {tab === "sales-home" ? <SellerHomeView user={user} /> : null}
             {tab === "control" ? <ControlRoomView user={user} /> : null}
             {tab === "production" ? <ProductionView /> : null}
             {tab === "studio" ? <StudioView user={user} /> : null}
@@ -1112,6 +1145,11 @@ function ProjectView({ id, user }: { id: string; user: Profile }) {
         <p>
           Il team: {detail.members.map((m) => m.name).join(", ") || "In attesa di assegnazione"}
         </p>
+        {detail.humanOnly ? (
+          <p className="platform-notice" role="note">
+            <strong>Solo lavorazione umana.</strong> Il cliente l’ha chiesta nel preventivo: niente strumenti di AI generativa su questo progetto, per tutte le persone assegnate.
+          </p>
+        ) : null}
         {allowed("file.deliver") ? (
           <form
             className="platform-inline"
@@ -1159,6 +1197,7 @@ function ProjectView({ id, user }: { id: string; user: Profile }) {
           </form>
         ) : null}
       </section>
+      {allowed("project.read") ? <ProjectBrief projectId={id} cardClass="platform-card" /> : null}
       {error ? (
         <p role="alert" className="platform-error">
           {error}
@@ -1377,7 +1416,7 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
   if (!detail) return <p role={error ? "alert" : "status"}>{error || "Caricamento…"}</p>;
   const lead = detail.lead, prefs = lead.contactPreferences, pipeline = lead.pipeline ?? "received";
   const writable = hasPermission(user.grants, "crm.write");
-  const channelLabel: Record<string, string> = { call: "Telefonata", whatsapp: "WhatsApp", sms: "SMS", email: "Email", meeting: "Incontro", other: "Altro", automation: "Automazione", state: "Stato", assignment: "Assegnazione", import: "Import", created: "Creazione", consent: "Consenso", negotiation: "Negoziazione" };
+  const channelLabel: Record<string, string> = { feedback: "Motivo indicato dal cliente", retention: "Conservazione dati", call: "Telefonata", whatsapp: "WhatsApp", sms: "SMS", email: "Email", meeting: "Incontro", other: "Altro", automation: "Automazione", state: "Stato", assignment: "Assegnazione", import: "Import", created: "Creazione", consent: "Consenso", negotiation: "Negoziazione" };
   const toLocal = (iso: string | null | undefined) => iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
   return (
     <>
@@ -1397,7 +1436,14 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
           </details>
         ) : null}
         <p>{lead.note}</p>
-        <p><small>Consensi: informativa {lead.consensoPrivacy ? "accettata" : "non registrata"} · comunicazioni facoltative {lead.consensoMarketing ? "sì" : lead.marketingRevokedAt ? "revocate" : "no"} · canali ammessi: {prefs ? (["email", "phone", "whatsapp", "sms"] as const).filter((c) => prefs[c]).map((c) => ({ email: "email", phone: "telefono", whatsapp: "WhatsApp", sms: "SMS" })[c]).join(", ") || "nessuno" : "da verificare con la persona"}. Nessun messaggio automatico parte su WhatsApp o SMS.</small></p>
+        <p><small>Informativa {lead.consensoPrivacy ? "resa" : "non registrata"} · comunicazioni facoltative {lead.consensoMarketing ? "sì" : lead.marketingRevokedAt ? "revocate" : "no"} · canali ammessi: {prefs ? (["email", "phone", "whatsapp", "sms"] as const).filter((c) => prefs[c]).map((c) => ({ email: "email", phone: "telefono", whatsapp: "WhatsApp", sms: "SMS" })[c]).join(", ") || "nessuno" : "da verificare con la persona"}. Nessun messaggio automatico parte su WhatsApp o SMS.</small></p>
+        {detail.consent ? (
+          <details>
+            <summary><span className={`consent-badge ${({ marketing: "consent-ok", solo_richiesta: "consent-request", revocato: "consent-revoked", non_contattare: "consent-stop" } as const)[detail.consent.label]}`}>{detail.consent.labelText}</span> Offerte: {(["email", "whatsapp", "phone", "sms"] as const).filter((c) => detail.consent!.marketing[c] === "granted" && !detail.consent!.opposed && !detail.consent!.doNotContact).join(", ") || "nessun canale"} · sulla richiesta: {(["email", "phone", "whatsapp", "sms"] as const).filter((c) => detail.consent!.request[c] && !detail.consent!.doNotContact).join(", ") || "nessun canale"}</summary>
+            {detail.consent.history.length ? <ul>{detail.consent.history.map((h, i) => <li key={i}><small>{new Date(h.createdAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })} · {CONSENT_PURPOSE[h.purpose] ?? h.purpose} ({h.channel === "all" ? "tutti i canali" : h.channel}): {CONSENT_STATUS[h.status] ?? h.status} · {h.source}</small></li>)}</ul> : <p><small>Nessuna scelta nel registro: richiesta precedente al registro dei consensi.</small></p>}
+            <p><small>Vale per tutte le richieste della stessa persona. Il sistema blocca offerte e automazioni sui canali non autorizzati.</small></p>
+          </details>
+        ) : null}
         {writable ? (
           <form
             className="platform-inline"
@@ -1472,9 +1518,10 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
         ))}
         {!detail.activities.length ? <Empty>Nessuna attività registrata.</Empty> : null}
         {writable ? (
-          <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const form = e.currentTarget; run(() => platformApi(`leads/${id}/activities`, "POST", { kind: f.get("kind"), direction: f.get("direction"), body: f.get("body"), outcome: f.get("outcome"), ...(f.get("next") ? { nextAction: f.get("next") } : {}), ...(f.get("due") ? { nextActionAt: new Date(String(f.get("due"))).toISOString() } : {}) }).then(() => form.reset())); }}>
+          <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const form = e.currentTarget; run(() => platformApi(`leads/${id}/activities`, "POST", { kind: f.get("kind"), direction: f.get("direction"), purpose: f.get("purpose"), body: f.get("body"), outcome: f.get("outcome"), ...(f.get("next") ? { nextAction: f.get("next") } : {}), ...(f.get("due") ? { nextActionAt: new Date(String(f.get("due"))).toISOString() } : {}) }).then(() => form.reset())); }}>
             <label>Attività<select name="kind"><option value="call">Telefonata</option><option value="whatsapp">WhatsApp (manuale)</option><option value="sms">SMS (manuale)</option><option value="email">Email</option><option value="meeting">Incontro</option><option value="other">Altro</option></select></label>
             <label>Direzione<select name="direction"><option value="outbound">Fatta da noi</option><option value="inbound">Ricevuta dalla persona</option></select></label>
+            <label>Motivo<select name="purpose"><option value="request">Sulla sua richiesta</option><option value="promotional">Offerta o novità (serve il consenso sul canale)</option></select></label>
             <label>Cosa è successo<textarea name="body" required maxLength={5000} /></label>
             <label>Esito<select name="outcome"><option value="reached">Raggiunto</option><option value="no-answer">Nessuna risposta</option><option value="callback">Richiamare</option><option value="replied">Ha risposto</option><option value="declined">Ha rifiutato</option><option value="other">Altro</option></select></label>
             <Field label="Prossima azione (facoltativa)" name="next" />

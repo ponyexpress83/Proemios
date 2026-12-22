@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectBrief } from "@/lib/platform/briefs";
 import { flushMailAfterResponse } from "@/lib/platform/mail";
 import { billingProfile } from "@/lib/platform/billing";
 import { quoteConfirm, quotePrefer } from "@/lib/platform/purchase";
@@ -8,6 +9,7 @@ import { invoiceCollection, invoicePdf, invoiceRetry, invoiceStatus } from "@/li
 import { route, json, notFound, checkMutationOrigin, afterResponse } from "@/lib/platform/http";
 import { deliverWebhooks } from "@/lib/platform/crm-api";
 import { getActor } from "@/lib/platform/access";
+import { erasureRequest } from "@/lib/platform/retention";
 import { quotePdf } from "@/lib/platform/quote-pdf";
 import { contractDetail, contractCollection, contractPdf, contractWithdraw, contractWithdrawalHandle, quoteAttachment } from "@/lib/platform/contracts";
 import { campaignCollection, campaignDetail, campaignSpendImport, marketingContacts, marketingDashboard, automationDrafts } from "@/lib/platform/marketing";
@@ -86,7 +88,7 @@ const handler = route(async (request) => {
   }
   const parts = new URL(request.url).pathname.split("/").filter(Boolean).slice(2),
     [area, id, action] = parts;
-  if (parts.length > (area === "crm" || area === "studio" || (area === "projects" && action === "files") ? 4 : 3)) throw notFound();
+  if (parts.length > (area === "crm" && parts[1] === "ernesto" ? 5 : area === "crm" || area === "studio" || (area === "projects" && action === "files") ? 4 : 3)) throw notFound();
   const actor = await getActor(request, {
     allowUnenrolled: area === "me" || area === "invite-accept",
   });
@@ -121,6 +123,7 @@ const handler = route(async (request) => {
       if (action === "files" && parts[3] === "register") return registerDirectUpload(request, actor, id);
       if (action === "files" && !parts[3]) return projectUpload(request, actor, id);
       if (action === "reminders") return projectReminders(request, actor, id);
+      if (action === "brief") return projectBrief(request, actor, id);
       break;
     case "files":
       if (id && action === "download" && request.method === "GET") return fileDownload(actor, id);
@@ -237,6 +240,10 @@ const handler = route(async (request) => {
       break;
     case "account-request":
       if (!id) return accountRequest(request, actor);
+      break;
+    case "privacy":
+      // Richiesta di cancellazione di una persona: solo titolare, accesso verificato di recente.
+      if (id === "erasure") return erasureRequest(request, actor);
       break;
     case "preferences":
       if (!id) return preferences(request, actor);

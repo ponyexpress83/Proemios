@@ -1,0 +1,594 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Proemios — sistema d'identità (fase 3, dicembre 2026)
+
+   Unica fonte dei token del sito pubblico e dell'area autore. Si carica dopo
+   gli strati storici e ne sostituisce i valori: chi usa le variabili storiche
+   (--ink, --coral, --background…) eredita la nuova identità.
+
+   L'idea resta la matita dell'editor (vedi docs/IDENTITA_DI_MARCA.md): il
+   blu notte è la voce autorevole, il corallo l'azione e la correzione,
+   l'avorio la carta. La fase 3 riprende la tavolozza «Editorial Technology»
+   di ottobre: la prugna per le sezioni di strumento, e tre tinte di lavoro
+   (lilla, salvia, pesca) che distinguono famiglie di servizi, stati e aree.
+
+     Blu notte      #131936   testata, testi forti, fondi d'apertura
+     Inchiostro     #1A1F3A   testo corrente (15.2:1 su avorio)
+     Avorio         #FAF8F5   fondo delle pagine
+     Avorio 2       #F2EDE6   fondi tenui
+     Carta          #FFFDFA   fogli, moduli, schede
+     Corallo        #F16650   azione principale; testo blu notte (5.5:1)
+     Corallo testo  #B93D27   corallo per testo su avorio (5.3:1)
+     Corallo chiaro #F58A76   corallo su blu notte (7.2:1) e prugna (6.1:1)
+     Prugna         #382138   sezioni di strumento (Kalamos, piattaforma)
+     Lilla          #E3DAF2   scrittura ed editing; testo #5B3F86 (6.2:1)
+     Salvia         #DCE8D5   approvato, pubblicazione; testo #2F5A3A (6.3:1)
+     Pesca          #F5DCCD   grafica, attesa, commerciale; testo #8A4A2E (5.2:1)
+     Blu matita     #2F45A8   editing nei confronti (7.8:1 su avorio)
+     Grigio notte   #545872   testo secondario (6.6:1 su avorio)
+     Nebbia         #B5BAD3   testo secondario su blu notte (9.0:1)
+
+   Tipografia: Editorial = Source Serif 4 (titoli, testo editoriale, citazioni),
+   Interface = Manrope (interfaccia, preventivatore, dashboard), Marchio =
+   Bodoni Moda (solo logotipo e titoli molto grandi della homepage).
+   Breakpoint: 640px telefono · 900px tablet · 1200px desktop
+   ───────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --pm-notte: #131936;
+  --pm-notte-2: #1c2348;
+  --pm-notte-3: #2b3462;
+  --pm-inchiostro: #1a1f3a;
+  --pm-avorio: #faf8f5;
+  --pm-avorio-2: #f2ede6;
+  --pm-carta: #fffdfa;
+  /* I nomi «rosso» restano: oggi indicano il corallo. */
+  --pm-rosso: #f16650;
+  --pm-rosso-hover: #f58a76;
+  --pm-rosso-testo: #b93d27;
+  --pm-rosso-chiaro: #f58a76;
+  --pm-su-rosso: #131936;
+  --pm-blu: #2f45a8;
+  --pm-blu-chiaro: #8fa0e8;
+  --pm-grigio: #545872;
+  --pm-nebbia: #b5bad3;
+  --pm-prugna: #382138;
+  --pm-prugna-2: #4a2d4a;
+  --pm-nebbia-prugna: #c9c0d6;
+  --pm-lilla: #e3daf2;
+  --pm-lilla-tenue: #f3eff9;
+  --pm-lilla-testo: #5b3f86;
+  --pm-salvia: #dce8d5;
+  --pm-salvia-tenue: #eef4ea;
+  --pm-salvia-testo: #2f5a3a;
+  --pm-pesca: #f5dccd;
+  --pm-pesca-tenue: #fbefe7;
+  --pm-pesca-testo: #8a4a2e;
+  --pm-filetto: rgb(19 25 54 / 0.12);
+  --pm-filetto-forte: rgb(19 25 54 / 0.3);
+  --pm-filetto-notte: rgb(250 248 245 / 0.16);
+  --pm-ombra: 0 1px 2px rgb(19 25 54 / 0.06), 0 12px 32px -12px rgb(19 25 54 / 0.18);
+  --pm-ombra-alta: 0 2px 4px rgb(19 25 54 / 0.06), 0 30px 60px -24px rgb(19 25 54 / 0.35);
+  --pm-ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Nomi del sistema precedente, ora sulla nuova identità */
+  --ds-paper: var(--pm-avorio);
+  --ds-white: var(--pm-carta);
+  --ds-ink: var(--pm-notte);
+  --ds-ink-80: var(--pm-inchiostro);
+  --ds-ink-60: var(--pm-grigio);
+  --ds-coral: var(--pm-rosso);
+  --ds-coral-text: var(--pm-rosso-testo);
+  --ds-coral-wash: var(--pm-pesca-tenue);
+  --ds-bordeaux: var(--pm-notte-2);
+  --ds-bordeaux-deep: var(--pm-notte);
+  --ds-sage: var(--pm-salvia);
+  --ds-sage-wash: var(--pm-salvia-tenue);
+  --ds-sand: var(--pm-pesca-tenue);
+
+  --ds-bg: var(--ds-paper);
+  --ds-surface: var(--ds-white);
+  --ds-heading: var(--pm-notte);
+  --ds-text: var(--pm-inchiostro);
+  --ds-text-muted: var(--pm-grigio);
+  --ds-link: var(--pm-blu);
+  --ds-link-hover: var(--pm-rosso-testo);
+  --ds-cta-bg: var(--pm-rosso);
+  --ds-cta-text: var(--pm-su-rosso);
+  --ds-cta-bg-hover: var(--pm-rosso-hover);
+  --ds-border: var(--pm-filetto);
+  --ds-border-strong: var(--pm-filetto-forte);
+  --ds-focus: var(--pm-blu);
+
+  --ds-serif: Editorial, "Source Serif 4", Georgia, serif;
+  --ds-sans: Interface, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ds-text-xs: 0.8rem;
+  --ds-text-sm: 0.92rem;
+  --ds-text-md: 1.06rem;
+  --ds-text-lg: 1.22rem;
+  --ds-display-xl: clamp(3rem, 7.4vw, 6.4rem);
+  --ds-display-lg: clamp(2.5rem, 5.4vw, 4.6rem);
+  --ds-title: clamp(2rem, 3.6vw, 3.2rem);
+
+  --ds-s1: 4px;
+  --ds-s2: 8px;
+  --ds-s3: 12px;
+  --ds-s4: 16px;
+  --ds-s5: 24px;
+  --ds-s6: 32px;
+  --ds-s7: 48px;
+  --ds-s8: 72px;
+  --ds-s9: 112px;
+  --ds-section: clamp(72px, 9vw, 128px);
+
+  --ds-max: 1280px;
+  --ds-gutter: clamp(16px, 4vw, 48px);
+  --ds-radius: 4px;
+  --ds-radius-lg: 10px;
+}
+
+::selection {
+  background: var(--pm-notte);
+  color: var(--pm-avorio);
+}
+
+/* ── Strati storici: stessi nomi, nuovi valori ─────────────────────────── */
+.proemios-public {
+  --background: var(--pm-avorio);
+  --foreground: var(--pm-inchiostro);
+  --muted-foreground: var(--pm-grigio);
+  --border: var(--pm-filetto);
+  --ink: var(--pm-notte);
+  --ink-soft: var(--pm-notte-2);
+  --coral: var(--pm-rosso);
+  --coral-deep: var(--pm-rosso-testo);
+  --coral-wash: var(--ds-coral-wash);
+  --color-carta: var(--pm-avorio);
+  --color-inchiostro: var(--pm-notte);
+  --radius-lg: var(--ds-radius-lg);
+  --radius-md: 6px;
+  --radius-scheda: 6px;
+  background: var(--pm-avorio);
+  color: var(--pm-inchiostro);
+  font-family: var(--ds-sans);
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+}
+
+/* Titoli: Bodoni a corpo grande, nessuna parola evidenziata a colore. */
+.proemios-public h1,
+.proemios-public h2 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ds-heading);
+  text-wrap: balance;
+}
+.proemios-public h3 {
+  font-family: var(--ds-sans);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.proemios-public h1 em,
+.proemios-public h2 em,
+.proemios-public h3 em {
+  font-family: var(--ds-serif);
+  font-style: italic;
+  color: inherit;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+/* Etichette sopra i titoli: tolte dall'identità. Restano nel DOM solo dove
+   portano informazione; qui diventano testo corrente senza maiuscoletto. */
+.proemios-public .eyebrow {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pm-grigio);
+  font-family: var(--ds-sans);
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.proemios-public .eyebrow > span {
+  display: none;
+}
+
+/* Pulsanti: rosso matita per l'azione, blu notte per la seconda scelta. */
+.proemios-public .button {
+  border-radius: var(--ds-radius);
+  background: var(--ds-cta-bg);
+  color: var(--ds-cta-text);
+  box-shadow: none;
+  font-family: var(--ds-sans);
+  font-weight: 650;
+  letter-spacing: 0;
+  transition: background-color 160ms var(--pm-ease), transform 160ms var(--pm-ease);
+}
+.proemios-public .button:hover {
+  background: var(--ds-cta-bg-hover);
+  box-shadow: none;
+  transform: none;
+}
+.proemios-public .button:active {
+  transform: scale(0.98);
+}
+.proemios-public .button.secondary {
+  background: transparent;
+  color: var(--pm-notte);
+  border: 1px solid var(--pm-filetto-forte);
+}
+.proemios-public .button.secondary:hover {
+  background: var(--pm-carta);
+  border-color: var(--pm-notte);
+}
+.proemios-public :focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 3px;
+}
+.proemios-public a {
+  text-underline-offset: 0.2em;
+}
+
+/* ── Intestazione: carta avorio, come la testata di ottobre 2026 ────────── */
+.proemios-public .header {
+  background: rgb(250 248 245 / 0.94);
+  border-bottom: 1px solid var(--pm-filetto);
+  box-shadow: none;
+  backdrop-filter: saturate(1.2) blur(10px);
+  color: var(--pm-notte);
+}
+.proemios-public .header.scrolled {
+  background: rgb(250 248 245 / 0.97);
+  box-shadow: 0 10px 30px -22px rgb(19 25 54 / 0.35);
+}
+.proemios-public .header .logo,
+.proemios-public .header .logo * {
+  color: var(--pm-notte);
+}
+.proemios-public .header .desktop-nav a {
+  color: var(--pm-grigio);
+  font-weight: 500;
+}
+.proemios-public .header .desktop-nav a:hover,
+.proemios-public .header .desktop-nav a[aria-current="page"] {
+  color: var(--pm-notte);
+}
+.proemios-public .header .desktop-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--pm-rosso);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.5em;
+}
+.proemios-public .header .login-link {
+  color: var(--pm-notte);
+  font-weight: 650;
+}
+.proemios-public .header .header-cta {
+  background: var(--pm-rosso);
+  color: var(--pm-su-rosso);
+}
+.proemios-public .header .header-cta:hover {
+  background: var(--pm-rosso-hover);
+}
+.proemios-public .header .header-cta svg {
+  color: var(--pm-su-rosso);
+}
+.proemios-public .header .menu-toggle {
+  color: var(--pm-notte);
+  background: transparent;
+  border-color: var(--pm-filetto-forte);
+}
+.proemios-public .mobile-nav {
+  background: var(--pm-avorio);
+  border-top: 1px solid var(--pm-filetto);
+}
+.proemios-public .mobile-nav > a {
+  color: var(--pm-notte);
+  border-color: var(--pm-filetto);
+}
+.proemios-public .mobile-nav .button {
+  justify-content: center;
+  margin-top: var(--ds-s2);
+}
+.proemios-public .mobile-nav .button.secondary {
+  color: var(--pm-notte);
+  border: 1px solid var(--pm-filetto-forte);
+}
+.proemios-public .mobile-nav .mobile-nav__secondary a {
+  color: var(--pm-grigio);
+}
+
+/* Logo: monogramma (P costruita come segno di paragrafo) e nome in Bodoni. */
+.proemios-public .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.proemios-public .logo .pm-mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.proemios-public .logo > span {
+  font-family: var(--ds-serif);
+  font-size: 1.55rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+/* ── Piè di pagina: blu notte, come la testata ─────────────────────────── */
+.proemios-public .footer {
+  background: var(--pm-notte);
+  color: var(--pm-nebbia);
+}
+.proemios-public .footer h2 {
+  font-family: var(--ds-sans);
+  font-size: var(--ds-text-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pm-avorio);
+}
+.proemios-public .footer a,
+.proemios-public .footer p,
+.proemios-public .footer span {
+  color: var(--pm-nebbia);
+}
+.proemios-public .footer a:hover {
+  color: #ffffff;
+}
+.proemios-public .footer .logo,
+.proemios-public .footer .logo * {
+  color: var(--pm-avorio);
+}
+
+/* ── Niente inclinazioni decorative ────────────────────────────────────────
+   Restano solo le trasformazioni funzionali: il volume 3D del libro
+   (.book-volume, .book-spine) e i movimenti di stato (hover, aperture). */
+.proemios-public .hero-copy h1 em:after,
+.proemios-public .hero-book,
+.proemios-public .back-one,
+.proemios-public .back-two,
+.proemios-public .hero-dashboard,
+.proemios-public .status-edit,
+.proemios-public .status-review,
+.proemios-public .status-final,
+.proemios-public .path-object svg,
+.proemios-public .path-card:hover .path-object svg,
+.proemios-public .path-card:focus-visible,
+.proemios-public .path-card .path-paper,
+.proemios-public .path-object-1 .path-paper,
+.proemios-public .path-object-4 .path-paper,
+.proemios-public .path-card .path-pencil,
+.proemios-public .path-card .path-photo,
+.proemios-public .platform-visual .dashboard-wrap,
+.proemios-public .platform-visual:hover .dashboard-wrap,
+.proemios-public .platform-note,
+.proemios-public .manuscript,
+.proemios-public .testimonial-cover,
+.proemios-public .orbit-visual > img,
+.proemios-public .orbit-ring,
+.proemios-public .ring-two,
+.proemios-public .agency-visual > .dashboard-wrap,
+.proemios-public .agency-visual > .white-dashboard,
+.proemios-public .inner-aside,
+.proemios-public .login-art .dashboard-wrap,
+.proemios-public .hero-scene-focused .hero-dashboard,
+.scene-manuscripts,
+.scene-manuscripts i,
+.book-shadow {
+  transform: none !important;
+}
+.proemios-public .orbit-label {
+  animation: none !important;
+}
+.studio-paper-tiles span {
+  animation-name: ds-fade-in !important;
+}
+@keyframes ds-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Moduli: scelta della consulenza e report dell'analisi */
+.consult-choice {
+  display: grid;
+  gap: var(--ds-s2);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--ds-s5, 24px);
+}
+.consult-choice legend {
+  margin-bottom: var(--ds-s2);
+}
+.consult-option {
+  display: flex;
+  gap: var(--ds-s3);
+  align-items: flex-start;
+  padding: var(--ds-s3) var(--ds-s4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-white);
+  cursor: pointer;
+}
+.consult-option.is-selected {
+  border-color: var(--ds-ink);
+  background: var(--pm-avorio-2);
+}
+.consult-option input {
+  margin-top: 4px;
+  accent-color: var(--ds-ink);
+}
+.consult-option span {
+  display: grid;
+  gap: 2px;
+}
+.consult-option strong {
+  color: var(--ds-ink);
+  font-size: var(--ds-text-sm);
+}
+.consult-option small {
+  color: var(--ds-ink-60);
+  font-size: var(--ds-text-xs);
+}
+.report-email {
+  margin-top: var(--ds-s5);
+  padding: var(--ds-s5);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-white);
+}
+
+/* WhatsApp: solo con numero confermato. Tondo e piccolo per non coprire testi e CTA;
+   sul telefono sta sopra la barra del preventivo. Il colore del testo dei link non deve vincere. */
+a.whatsapp-fab,
+a.whatsapp-fab:visited {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #1f7a4d;
+  color: #fff;
+  box-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.45);
+}
+a.whatsapp-fab:hover {
+  background: #17603c;
+  color: #fff;
+}
+a.whatsapp-fab:focus-visible {
+  outline: 3px solid var(--ds-coral);
+  outline-offset: 3px;
+}
+a.whatsapp-fab span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+a.whatsapp-fab[data-shown="false"] {
+  visibility: hidden;
+  opacity: 0;
+}
+a.whatsapp-fab {
+  transition: opacity 0.2s ease, visibility 0.2s;
+}
+body.has-mobile-cta a.whatsapp-fab {
+  bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+
+/* Menu del telefono: voci secondarie più piccole, sotto i pulsanti. */
+.proemios-public .mobile-nav__secondary {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border);
+}
+.proemios-public .mobile-nav__secondary a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 0.95rem;
+  color: var(--ds-ink-80);
+}
+
+/* WhatsApp dentro le pagine con moduli: una riga discreta, mai sopra i campi. */
+.proemios-public .whatsapp-inline {
+  margin-top: 20px;
+  font-size: 0.95rem;
+  color: var(--ds-ink-60);
+}
+.proemios-public .whatsapp-inline a {
+  color: #17603c;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Contatti: la consulenza scelta, spiegata prima del modulo. */
+.proemios-public .consult-chosen dl {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--ds-border);
+}
+.proemios-public .consult-chosen dl > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 12px;
+}
+.proemios-public .consult-chosen dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ds-ink-60);
+}
+.proemios-public .consult-chosen dd {
+  margin: 0;
+  color: var(--ds-ink);
+}
+.proemios-public .consult-chosen__next {
+  margin-top: 14px;
+  font-size: 0.95rem;
+  color: var(--ds-ink-60);
+}
+
+/* ── Guide: griglia che non esce mai dallo schermo (audit P0-3) ─────────── */
+.proemios-public .article-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+.proemios-public .article-card {
+  min-width: 0;
+  margin: 0;
+  min-height: 0;
+  background: var(--pm-carta);
+  border: 1px solid var(--pm-filetto);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: none;
+  transition: border-color 160ms var(--pm-ease);
+}
+.proemios-public .article-card:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--pm-notte);
+}
+.proemios-public .article-card > span {
+  color: var(--pm-grigio);
+}
+.proemios-public .article-card h3 {
+  font-family: var(--ds-serif);
+  font-weight: 500;
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  color: var(--pm-notte);
+}
+.consult-option--compact {
+  align-items: center;
+  min-height: 0;
+}
+.consult-option--compact input {
+  margin-top: 0;
+}

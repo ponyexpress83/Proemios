@@ -70,7 +70,7 @@ type TimelineItem = { at: string; kind: string; title: string; detail?: string |
 export async function contactDetail(request: Request, actor: Actor, id: string) {
   if (request.method === "PATCH") {
     const contact = await contactAccess(actor, id, true);
-    const body = await readBody(request, z.object({ name: z.string().trim().min(2).max(200).optional(), phone: z.string().trim().max(40).nullable().optional(), language: z.string().min(2).max(8).optional(), companyId: z.string().uuid().nullable().optional(), custom: z.record(z.unknown()).optional() }).strict());
+    const body = await readBody(request, z.object({ name: z.string().trim().min(2).max(200).optional(), phone: z.string().trim().max(40).nullable().optional(), language: z.string().min(2).max(8).optional(), companyId: z.string().uuid().nullable().optional(), custom: z.record(z.string(), z.unknown()).optional() }).strict());
     let custom = contact.custom;
     if (body.custom) {
       const checked = validateCustomFields(await fieldDefinitions("contact"), { ...contact.custom, ...body.custom });
@@ -220,7 +220,7 @@ export async function companyCollection(request: Request, actor: Actor, id?: str
     return json({ companies: await getDb().select().from(crmCompanies).orderBy(crmCompanies.name).limit(300) });
   }
   demandAvailable(actor, "crm.write");
-  const schema = z.object({ name: z.string().trim().min(2).max(200), vatNumber: z.string().trim().max(40).nullable().optional(), website: z.string().trim().url().max(300).nullable().optional(), custom: z.record(z.unknown()).optional() }).strict();
+  const schema = z.object({ name: z.string().trim().min(2).max(200), vatNumber: z.string().trim().max(40).nullable().optional(), website: z.string().trim().url().max(300).nullable().optional(), custom: z.record(z.string(), z.unknown()).optional() }).strict();
   if (request.method === "POST" && !id) {
     const body = await readBody(request, schema);
     const checked = validateCustomFields(await fieldDefinitions("company"), body.custom ?? {});
@@ -240,7 +240,7 @@ export async function savedViews(request: Request, actor: Actor, id?: string) {
   demandAvailable(actor, "crm.read");
   if (request.method === "GET" && !id) return json({ views: await getDb().select().from(crmSavedViews).where(eq(crmSavedViews.userId, actor.id)).orderBy(crmSavedViews.name) });
   if (request.method === "POST" && !id) {
-    const body = await readBody(request, z.object({ entity: z.enum(["contacts", "deals", "leads", "work"]), name: z.string().trim().min(2).max(80), filters: z.record(z.string().max(100)).refine((f) => Object.keys(f).length <= 12), layout: z.enum(["table", "kanban", "calendar"]).default("table") }).strict());
+    const body = await readBody(request, z.object({ entity: z.enum(["contacts", "deals", "leads", "work"]), name: z.string().trim().min(2).max(80), filters: z.record(z.string(), z.string().max(100)).refine((f) => Object.keys(f).length <= 12), layout: z.enum(["table", "kanban", "calendar"]).default("table") }).strict());
     const count = await getDb().select({ n: sql<number>`count(*)::int` }).from(crmSavedViews).where(eq(crmSavedViews.userId, actor.id));
     if (Number(count[0]?.n ?? 0) >= 50) throw new PlatformError(409, "TOO_MANY_VIEWS", "Hai già 50 viste salvate.");
     const [view] = await getDb().insert(crmSavedViews).values({ ...body, userId: actor.id }).returning();

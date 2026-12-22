@@ -19,39 +19,41 @@ export function Processo({
   const normalizzati = passi.map((p) => (typeof p === "string" ? { titolo: p, testo: "" } : p));
 
   return (
-    <ol className="mt-2">
-      {normalizzati.map((passo, i) => (
-        <li key={i}>
-          <Filetto tono={tono === "notte" ? "notte" : "carta"} />
-          <div className="grid gap-x-8 gap-y-2 py-7 sm:grid-cols-[4rem_minmax(0,1fr)]">
-            <p
-              className={cx(
-                "cifre text-2xl font-medium",
-                tono === "notte" ? "text-ottone" : "text-alloro",
-              )}
-            >
-              {String(i + 1).padStart(2, "0")}
-            </p>
-            <div>
-              <h3
+    <>
+      <ol className="mt-2">
+        {normalizzati.map((passo, i) => (
+          <li key={i}>
+            <Filetto tono={tono === "notte" ? "notte" : "carta"} />
+            <div className="grid gap-x-8 gap-y-2 py-7 sm:grid-cols-[4rem_minmax(0,1fr)]">
+              <p
                 className={cx(
-                  "font-display text-xl font-medium",
-                  tono === "notte" ? "text-carta" : "text-inchiostro",
+                  "cifre text-2xl font-medium",
+                  tono === "notte" ? "text-corallo" : "text-alloro",
                 )}
               >
-                {passo.titolo}
-              </h3>
-              {passo.testo && (
-                <p className={cx("prosa specchio mt-2", tono === "notte" && "text-carta/70")}>
-                  {passo.testo}
-                </p>
-              )}
+                {String(i + 1).padStart(2, "0")}
+              </p>
+              <div>
+                <h3
+                  className={cx(
+                    "font-display text-xl font-medium",
+                    tono === "notte" ? "text-carta" : "text-inchiostro",
+                  )}
+                >
+                  {passo.titolo}
+                </h3>
+                {passo.testo && (
+                  <p className={cx("prosa specchio mt-2", tono === "notte" && "text-carta/70")}>
+                    {passo.testo}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        </li>
-      ))}
+          </li>
+        ))}
+      </ol>
       <Filetto tono={tono === "notte" ? "notte" : "carta"} />
-    </ol>
+    </>
   );
 }
 
@@ -69,7 +71,7 @@ export function ElencoIncluso({
       {voci.map((v, i) => (
         <li key={i} className="flex gap-3">
           <span
-            className={cx("mt-2 h-px w-4 shrink-0", tono === "notte" ? "bg-ottone" : "bg-alloro")}
+            className={cx("mt-2 h-px w-4 shrink-0", tono === "notte" ? "bg-corallo" : "bg-alloro")}
             aria-hidden
           />
           <span className={cx("prosa", tono === "notte" && "text-carta/80")}>{v}</span>

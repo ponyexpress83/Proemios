@@ -16,7 +16,7 @@ import { audit, demand, type Actor } from "./access";
 import { can } from "./permissions";
 import { json, notFound, readBody, PlatformError } from "./http";
 import { costRulesSchema } from "./crm-config";
-import { approvedAiRules, monthSpentMicros } from "./ai-client";
+import { approvedAiRules, ernestoBudget, monthSpentMicros } from "./ai-client";
 
 /** Stati mostrati in italiano: niente codici interni nella cabina di regia. */
 const STATE_LABEL: Record<string, string> = { pending: "in attesa", paid: "pagate", held: "trattenute", adjustment: "rettifiche", queued: "in coda", created: "emesse", sent: "inviate", failed: "non riuscite", draft: "bozze", cancelled: "annullate", requested: "richiesti", approved: "approvati", rejected: "respinti", executed: "eseguiti", verified: "Verificato", configured: "Configurato", not_configured: "Non configurato", error: "Errore" };
@@ -36,14 +36,18 @@ async function sales(since: Date) {
   const pipelineValue = await n(db.select({ n: sql<number>`coalesce(sum(t.amount),0)::bigint` }).from(sql`(select distinct on (${quoteRecords.dealId}) ${quotes.prezzoTotale} as amount from ${quoteRecords} join ${quotes} on ${quotes.id} = ${quoteRecords.quoteId} join ${crmDeals} on ${crmDeals.id} = ${quoteRecords.dealId} where ${crmDeals.closedAt} is null order by ${quoteRecords.dealId}, ${quotes.createdAt} desc) t`));
   const sent = await n(db.select({ n: sql<number>`count(*)::int` }).from(quoteRecords).where(gte(quoteRecords.offeredAt, since)));
   const accepted = await n(db.select({ n: sql<number>`count(distinct ${contracts.quoteId})::int` }).from(contracts).where(gte(contracts.acceptedAt, since)));
+  const avgTicket = await n(db.select({ n: sql<number>`coalesce(round(avg((${contracts.orderSheet}->'amounts'->>'netCents')::bigint)),0)::bigint` }).from(contracts).where(gte(contracts.acceptedAt, since)));
+  const days = Math.max(1, Math.round((Date.now() - since.getTime()) / DAY));
   const purchases = await n(db.select({ n: sql<number>`count(distinct ${paymentOrders.quoteId})::int` }).from(paymentOrders).where(and(gte(paymentOrders.updatedAt, since), inArray(paymentOrders.status, ["paid", "partially_refunded", "refunded"]))));
   return [
     ok("new_leads", "Nuovi contatti", newLeads, "count", "CRM (richieste)", "/spazio?tab=leads"),
+    ok("leads_per_day", "Contatti al giorno (obiettivo 5–10)", Math.round((newLeads * 10) / days) / 10, "count", `Nuovi contatti / ${days} giorni`, "/spazio?tab=leads"),
     ok("open_deals", "Trattative aperte", openDeals, "count", "CRM (trattative)", "/spazio?tab=deals"),
     ok("quotes_sent", "Preventivi inviati", sent, "count", "Proposte offerte nel periodo", "/spazio?tab=quotes"),
     ok("contracts", "Contratti accettati", accepted, "count", "Schede d'ordine accettate", "/spazio?tab=quotes"),
     ok("purchases", "Acquisti conclusi", purchases, "count", "Incassi verificati (Stripe)", "/spazio?tab=finance"),
     newLeads ? ok("conversion", "Conversione contatti → acquisti", Math.round((purchases * 100) / newLeads), "pct", "Acquisti / nuovi contatti nello stesso periodo (indicativo: non segue la singola persona)") : na("conversion", "Conversione contatti → acquisti", "pct", "CRM", "Nessun nuovo contatto nel periodo."),
+    accepted ? ok("average_ticket", "Valore medio d'ordine", avgTicket, "cents", "Imponibile medio delle schede d'ordine accettate nel periodo", "/spazio?tab=quotes") : na("average_ticket", "Valore medio d'ordine", "cents", "Schede d'ordine accettate", "Nessun contratto accettato nel periodo."),
     ok("pipeline_value", "Valore della pipeline", pipelineValue * 100, "cents", "Imponibile dell'ultima proposta di ogni trattativa aperta", "/spazio?tab=deals"),
   ];
 }
@@ -106,11 +110,13 @@ async function technology(now: Date) {
   const failures = await n(db.select({ n: sql<number>`count(*)::int` }).from(auditEvents).where(and(gte(auditEvents.createdAt, new Date(now.getTime() - DAY)), sql`${auditEvents.action} like '%failed%'`)));
   const rules = await approvedAiRules();
   const spent = await monthSpentMicros(now);
+  const ernesto = await ernestoBudget(undefined, now);
   return [
     ...items.map((i) => ({ key: `svc_${i.key}`, label: i.label, value: stateLabel(i.state), unit: "text" as const, source: i.detail, status: "ok" as const, href: "/spazio?tab=crm-settings&section=diagnostics" })),
     ok("job_errors", "Attività automatiche con errore (24 h)", runsWithError, "count", "Registro delle esecuzioni", "/spazio?tab=crm-settings&section=automation"),
     ok("failures", "Operazioni fallite registrate (24 h)", failures, "count", "Registro di audit"),
     ok("ai_month", "Spesa AI del mese", spent, "usd_micros", rules ? `Tetto mensile approvato: ${rules.monthlyCapUsd} $` : "Regole AI non ancora approvate"),
+    ok("ernesto_month", "Spesa di Ernesto del mese", ernesto.spentUsdMicros, "usd_micros", ernesto.capEur !== null ? `Tetto di Ernesto: ${ernesto.capEur} € (${ernesto.usdPerEur} $ per €)${ernesto.userCapEur !== null ? `, ${ernesto.userCapEur} € a persona` : ""}` : "Tetto di Ernesto non approvato: parte AI spenta"),
   ];
 }
 
@@ -118,7 +124,7 @@ async function technology(now: Date) {
 export async function projectMargins(limit = 100) {
   const db = getDb();
   const rows = await db.select({ id: projects.id, title: projects.title, quoteId: projects.quoteId, opsStatus: projects.opsStatus, createdAt: projects.createdAt }).from(projects).where(isNotNull(projects.quoteId)).orderBy(desc(projects.createdAt)).limit(limit);
-  if (!rows.length) return { rows: [], fx: null, missing: [] as string[] };
+  if (!rows.length) return { rows: [], byService: [], fx: null, missing: [] as string[] };
   const ids = rows.map((r) => r.id), quoteIds = rows.map((r) => r.quoteId!) as string[];
   const sheets = await db.select({ quoteId: contracts.quoteId, version: contracts.version, net: sql<number>`(${contracts.orderSheet}->'amounts'->>'netCents')::bigint`, service: sql<string>`${contracts.orderSheet}->>'service'` }).from(contracts).where(inArray(contracts.quoteId, quoteIds)).orderBy(desc(contracts.version));
   const comm = await db.select({ quoteId: paymentOrders.quoteId, total: sql<number>`coalesce(sum(${commissions.amountCents}),0)::bigint` }).from(commissions).innerJoin(paymentOrders, eq(paymentOrders.id, commissions.orderId)).where(and(inArray(paymentOrders.quoteId, quoteIds), notInArray(commissions.status, ["held"]))).groupBy(paymentOrders.quoteId);

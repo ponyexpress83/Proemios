@@ -15,7 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:seed": "tsx db/seed.ts"
+    "db:seed": "tsx db/seed.ts",
+    "verify:kalamos": "node scripts/verifica-kalamos-rete.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
@@ -31,7 +32,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^1.52.0",
     "mammoth": "^1.12.0",
-    "next": "^15.1.6",
+    "next": "^15.5.31",
     "next-mdx-remote": "^6.0.0",
     "otpauth": "9.5.2",
     "pdf-lib": "1.17.1",
@@ -43,7 +44,7 @@
     "react-dom": "^19.0.0",
     "resend": "^4.1.1",
     "stripe": "^17.5.0",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
@@ -66,6 +67,17 @@
     "tailwindcss": "^4.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
-    "vitest": "^3.0.2"
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.25"
+    },
+    "@vercel/cli-config": {
+      "zod": "^4.6.7"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

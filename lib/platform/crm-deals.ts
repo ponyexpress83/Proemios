@@ -153,7 +153,7 @@ export async function dealDetail(request: Request, actor: Actor, id: string) {
   });
 }
 
-async function dealUpdate(request: Request, actor: Actor, id: string) {
+export async function dealUpdate(request: Request, actor: Actor, id: string) {
   const deal = await dealAccess(actor, id, "crm.write");
   const body = await readBody(
     request,
@@ -168,7 +168,7 @@ async function dealUpdate(request: Request, actor: Actor, id: string) {
         lostNote: z.string().trim().max(1000).optional(),
         ownerId: z.string().min(1).max(100).nullable().optional(),
         reason: z.string().trim().min(3).max(300).optional(),
-        custom: z.record(z.unknown()).optional(),
+        custom: z.record(z.string(), z.unknown()).optional(),
       })
       .strict(),
   );
@@ -233,7 +233,7 @@ async function dealUpdate(request: Request, actor: Actor, id: string) {
     else if (deal.originLeadId && (body.nextAction !== undefined || body.nextActionAt !== undefined)) await tx.update(leads).set({ nextAction: nextAction ?? null, nextActionAt: nextActionAt ?? null }).where(eq(leads.id, deal.originLeadId));
     if (nextStage) {
       if (deal.originLeadId) await tx.insert(leadActivities).values({ leadId: deal.originLeadId, dealId: id, actorId: actor.id, kind: "state", body: `Fase: ${current.stage} → ${nextStage}${closing ? ` · ${body.lostReasonKey}${body.lostNote ? ` (${body.lostNote})` : ""}` : ""}`, outcome: nextStage });
-      await emitEvent(tx, "deal.stage_changed", `${id}:${nextStage}:${Date.now()}`, id, { dealId: id, from: current.stage, to: nextStage, pipeline: pipeline.key });
+      await emitEvent(tx, "deal.stage_changed", `${id}:${nextStage}:${Date.now()}`, id, { dealId: id, from: current.stage, to: nextStage, pipeline: pipeline.key, lost: closing, reopened: reopening });
     }
     if (body.ownerId !== undefined) {
       await tx.update(crmDeals).set({ ownerId: body.ownerId }).where(eq(crmDeals.id, id));
@@ -243,6 +243,7 @@ async function dealUpdate(request: Request, actor: Actor, id: string) {
         await tx.update(leadOwnership).set({ assignedTo: body.ownerId, updatedAt: new Date() }).where(eq(leadOwnership.leadId, l.id));
         await recordAssignment(tx, { entityType: "lead", entityId: l.id, fromUser: deal.ownerId, toUser: body.ownerId, method: "manual", reason: body.reason!, actorId: actor.id });
       }
+      if (body.ownerId) await emitEvent(tx, "lead.assigned", `deal:${id}:${body.ownerId}:${Date.now()}`, deal.originLeadId, { leadId: deal.originLeadId, dealId: id, ownerId: body.ownerId, reason: "manual" });
       if (body.ownerId && body.ownerId !== actor.id) await notify(tx, body.ownerId, "lead_assigned", { key: `deal:${id}:${Date.now()}`, title: "Trattativa assegnata a te", body: `${deal.title}: ${body.reason}`, href: `/spazio?tab=deals&deal=${id}` });
     }
   });

@@ -94,7 +94,8 @@ export function Report({
   const m = report.metriche;
 
   const hrefPreventivo =
-    `/preventivo?parole=${m.parole}${report.livelloIntervento === "correzione-bozze" ? "" : ""}` as Route;
+    // L'estratto non è il libro: la lunghezza del libro completo la chiede il preventivatore.
+    "/preventivo" as Route;
 
   return (
     <div className="space-y-6">

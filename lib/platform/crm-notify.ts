@@ -6,10 +6,11 @@
 import { eq, and } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { notificationPreferences } from "@/db/crm-schema";
-import { emailOutbox, notifications } from "@/db/platform-schema";
+import { emailOutbox, memberships, notifications } from "@/db/platform-schema";
 import { impaginaEmail, esc } from "@/lib/email";
 import { appOrigin } from "./config";
 import { protectMailHtml } from "./mail";
+import { can, effectiveGrants } from "./permissions";
 import type { Tx } from "./crm-relations";
 
 export const NOTIFICATION_EVENTS = {
@@ -29,11 +30,19 @@ export const NOTIFICATION_EVENTS = {
   ai_review_ready: { label: "Revisione AI completata: controllo umano richiesto", default: "both" },
   ai_job_problem: { label: "Lavorazione AI ferma o fallita", default: "both" },
   revision_requested: { label: "Richiesta di revisione del cliente", default: "both" },
+  hubspot_problem: { label: "HubSpot: dato da controllare", default: "both" },
+  mail_problem: { label: "Email non consegnata o segnalata come spam", default: "both" },
   quality_check: { label: "Documento da controllare in qualità", default: "both" },
 } as const;
 export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS;
 export const CHANNELS = ["in_app", "email", "both", "off"] as const;
 
+/** Avvisa chi gestisce i collegamenti esterni e le eventuali altre persone indicate, una volta ciascuna. */
+export async function notifyIntegrations(tx: Tx, event: NotificationEvent, message: { title: string; body: string; href?: string; key: string }, also: Array<string | null | undefined> = []) {
+  const rows = await tx.select().from(memberships).where(eq(memberships.active, true));
+  const admins = rows.map((r) => r.userId).filter((id) => can(effectiveGrants(rows.filter((r) => r.userId === id)), "integrations.manage"));
+  for (const id of new Set([...admins, ...also.filter((v): v is string => Boolean(v))])) await notify(tx, id, event, message);
+}
 export async function notify(tx: Tx, userId: string, event: NotificationEvent, message: { title: string; body: string; href?: string; key: string }) {
   const [pref] = await tx.select().from(notificationPreferences).where(and(eq(notificationPreferences.userId, userId), eq(notificationPreferences.event, event)));
   const channel = pref?.channel ?? NOTIFICATION_EVENTS[event].default;

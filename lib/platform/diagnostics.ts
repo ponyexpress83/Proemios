@@ -12,6 +12,7 @@ import { apiKeys, webhookDeliveries, webhookEndpoints } from "@/db/crm-schema";
 import { emailOutbox, invoices, webhookEvents } from "@/db/platform-schema";
 import journal from "@/drizzle/meta/_journal.json";
 import { stripeConfigurato } from "@/lib/stripe";
+import { featureEnabled, PRODUCTION_FLAGS, type ProductionFeature } from "./launch";
 import { mailConfigured, appOrigin } from "./config";
 import { ficConfigured, ficSendsToSdi } from "./fic";
 import { automationSnapshot } from "./automation";
@@ -82,6 +83,12 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   if (!stripeConfigurato()) out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: "not_configured", detail: "Chiave Stripe assente: il checkout rifiuta gli addebiti.", action: "Impostare STRIPE_SECRET_KEY (test per le prove) e STRIPE_WEBHOOK_SECRET." });
   else if (!process.env.STRIPE_WEBHOOK_SECRET) out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: "error", detail: `Chiave in modalità ${mode ?? "sconosciuta"} ma segreto del webhook assente: gli incassi non verrebbero confermati.`, action: "Registrare l'endpoint /api/webhooks/stripe nella Dashboard Stripe e impostare STRIPE_WEBHOOK_SECRET." });
   else out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: stripeEvent.length ? "verified" : "configured", detail: `Modalità ${mode ?? "sconosciuta"}; ${stripeEvent.length ? `ultimo evento firmato ricevuto il ${stripeEvent[0]!.at.toLocaleDateString("it-IT")} (${stripeEvent[0]!.type})` : "nessun evento firmato ricevuto negli ultimi 30 giorni"}.` });
+  // Funzioni critiche: in produzione ognuna si accende col suo flag (lib/platform/launch.ts).
+  const FEATURE_LABELS: Record<ProductionFeature, string> = { checkout: "Pagamento online", manuscripts: "Caricamento dei manoscritti", contracts: "Accettazione delle proposte (contratto)" };
+  for (const feature of Object.keys(PRODUCTION_FLAGS) as ProductionFeature[]) {
+    const on = featureEnabled(feature), flag = PRODUCTION_FLAGS[feature];
+    out.push({ key: `feature_${feature}`, label: FEATURE_LABELS[feature], optional: true, state: on ? "configured" : "not_configured", detail: process.env.VERCEL_ENV !== "production" ? "Anteprima o sviluppo: il flag di produzione non si applica." : on ? `Acceso (${flag}=1).` : `Spento dal server: manca ${flag}=1.`, ...(on ? {} : { action: `Impostare ${flag}=1 solo quando i requisiti legali e le prove reali sono soddisfatti.` }) });
+  }
   // Attività automatiche
   const auto = await automationSnapshot(now);
   for (const job of auto.jobs) {
@@ -118,15 +125,20 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   const aiRules = await approvedAiRules();
   const aiEnv = process.env.EDITORIAL_AI_ENABLED === "1" && Boolean(process.env.ANTHROPIC_API_KEY);
   {
-    const { hubSpotEnabled, hubSpotSyncState } = await import("./hubspot-sync");
+    const { hubSpotEnabled, hubSpotOverview, hubSpotSyncState } = await import("./hubspot-sync");
     const hs = process.env.HUBSPOT_ACCESS_TOKEN ? await hubSpotSyncState() : null;
-    out.push(!process.env.HUBSPOT_ACCESS_TOKEN
-      ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "not_configured", detail: "Nessun token: contatti, trattative e attività non vanno in HubSpot.", action: "Creare una app privata in HubSpot e impostare HUBSPOT_ACCESS_TOKEN (vedi docs/PROEMIOS_HUBSPOT.md)." }
-      : !hubSpotEnabled()
-        ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "configured", detail: "Token presente, sincronizzazione spenta in anteprima (HUBSPOT_SYNC_PREVIEW=1 per provarla)." }
-        : hs?.lastError && (!hs.lastSuccessAt || (hs.lastRunAt ?? "") > hs.lastSuccessAt)
-          ? { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: "error", detail: `Ultimo errore: ${hs.lastError.slice(0, 160)}`, action: "Controllare token, scope e portale." }
-          : { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true, state: hs?.lastSuccessAt ? "verified" : "configured", detail: hs?.lastSuccessAt ? `Ultima sincronizzazione riuscita il ${new Date(hs.lastSuccessAt).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}${hs.failed.length ? ` · ${hs.failed.length} eventi non sincronizzati` : ""}.` : "Token presente; nessun evento sincronizzato finora." });
+    const view = process.env.HUBSPOT_ACCESS_TOKEN ? await hubSpotOverview() : null;
+    const base = { key: "hubspot", label: "HubSpot (CRM commerciale)", optional: true } as const;
+    if (!process.env.HUBSPOT_ACCESS_TOKEN) out.push({ ...base, state: "not_configured", detail: "Nessun token: contatti, trattative e attività non vanno in HubSpot.", action: "Creare una app privata in HubSpot e impostare HUBSPOT_ACCESS_TOKEN (vedi docs/PROEMIOS_HUBSPOT.md)." });
+    else if (!process.env.HUBSPOT_PORTAL_ID?.trim()) out.push({ ...base, state: "error", detail: "Token presente ma portale autorizzato non dichiarato: nessuna operazione su HubSpot.", action: "Impostare HUBSPOT_PORTAL_ID con l'id del portale Proemios (mai quello di un'altra attività)." });
+    else {
+      out.push(!hubSpotEnabled()
+        ? { ...base, state: "configured", detail: "Token presente, sincronizzazione spenta in anteprima (HUBSPOT_SYNC_PREVIEW=1 per provarla)." }
+        : hs?.lastError || view?.counts.failed || view?.counts.incomplete
+          ? { ...base, state: "error", detail: [hs?.lastError ? `Ultimo errore: ${hs.lastError.slice(0, 160)}` : null, `trattative da controllare: ${view?.problems.length ?? 0}; allineate: ${view?.aligned ?? 0} su ${view?.linked ?? 0}`].filter(Boolean).join(" · "), action: "Aprire «Allineamento con HubSpot» qui sotto. Gli eventi in attesa ripartono da soli." }
+          : { ...base, state: hs?.lastSuccessAt ? "verified" : "configured", detail: hs?.lastSuccessAt ? `Ultima sincronizzazione riuscita il ${new Date(hs.lastSuccessAt).toLocaleString("it-IT", { timeZone: "Europe/Rome" })} · trattative allineate: ${view?.aligned ?? 0} su ${view?.linked ?? 0}.` : "Token presente; nessuna trattativa sincronizzata finora." });
+      out.push(await hubSpotPortalItem());
+    }
   }
   out.push(!aiEnv ? { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: "not_configured", detail: process.env.ANTHROPIC_API_KEY ? "Chiave presente ma lavorazioni non abilitate (EDITORIAL_AI_ENABLED)." : "Nessuna chiave Anthropic: le lavorazioni AI non partono.", action: "Impostare ANTHROPIC_API_KEY ed EDITORIAL_AI_ENABLED=1 dopo aver approvato fornitore, conservazione dei dati e costi." } : !aiRules ? { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: "configured", detail: "Chiave presente, ma regole dell'AI (modello e tetti di spesa) non approvate.", action: "Approvare le regole in Impostazioni CRM → AI." } : { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: aiOk.length ? "verified" : "configured", detail: aiOk.length ? `Ultima chiamata riuscita il ${aiOk[0]!.at.toLocaleDateString("it-IT")} · modello ${aiRules.model}.` : `Modello ${aiRules.model}; nessuna chiamata riuscita negli ultimi 30 giorni.` });
   const { googleStatus } = await import("./documents/google");
@@ -134,6 +146,32 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   out.push(!g.configured ? { key: "google", label: "Google Docs", optional: true, state: "not_configured", detail: "Client OAuth non impostato: i documenti si lavorano nell'editor di Proemios." } : g.status === "connected" ? { key: "google", label: "Google Docs", optional: true, state: "configured", detail: `Collegato${g.accountEmail ? ` all'account ${g.accountEmail}` : ""}. Le proposte restano in Proemios (modalità suggerimenti di Google non verificata).` } : { key: "google", label: "Google Docs", optional: true, state: g.status === "not_connected" || g.status === "pending" ? "not_configured" : "error", detail: g.lastError ? `Collegamento da rifare: ${g.lastError}` : "Client OAuth impostato, account non ancora collegato.", action: "Collegare l'account da Impostazioni CRM → Diagnostica." });
   out.push({ key: "app", label: "Indirizzo dell'applicazione", optional: false, state: process.env.APP_URL || process.env.BETTER_AUTH_URL ? "configured" : "not_configured", detail: `Link nelle email verso ${appOrigin()}.` });
   return out;
+}
+/** Portale HubSpot letto adesso, senza scrivere: fasi configurate, proprietà e permessi di lettura della chiave. */
+async function hubSpotPortalItem(): Promise<Diagnostic> {
+  const base = { key: "hubspot_portal", label: "HubSpot: portale, fasi e proprietà (sola lettura)", optional: true } as const;
+  const { hubSpotReadiness } = await import("./hubspot-owners");
+  const { CUSTOM_PROPERTIES, HUBSPOT_FREE_PROPERTY_LIMIT } = await import("./hubspot");
+  try {
+    const r = await hubSpotReadiness();
+    const wrong = r.stages.filter((s) => !s.label);
+    const total = CUSTOM_PROPERTIES.length + r.otherCustom;
+    const problems = [
+      ...wrong.map((s) => `${s.env}=${s.id} non esiste nella pipeline`),
+      ...(r.denied.length ? [`la chiave non può leggere: ${r.denied.join(", ")}`] : []),
+    ];
+    const notes = [
+      `Pipeline «${r.pipeline}»: ${r.stages.map((s) => `${s.use} → ${s.label ? `«${s.label}»` : "mancante"}`).join("; ")}`,
+      r.missing.length ? `proprietà Proemios da creare alla prima sincronizzazione: ${r.missing.length} su ${CUSTOM_PROPERTIES.length} (${r.missing.join(", ")})` : `proprietà Proemios presenti: ${CUSTOM_PROPERTIES.length}`,
+      `altre proprietà personalizzate di contatti e trattative: ${r.otherCustom}`,
+      ...(r.missing.length && total > HUBSPOT_FREE_PROPERTY_LIMIT ? [`col piano gratuito (${HUBSPOT_FREE_PROPERTY_LIMIT} in tutto) non ci starebbero`] : []),
+    ].join(". ");
+    return problems.length
+      ? { ...base, state: "error", detail: `${problems.join("; ")}. ${notes}.`, action: "Correggere le variabili HUBSPOT_DEAL_STAGE_* o i permessi della chiave (docs/PROEMIOS_HUBSPOT.md)." }
+      : { ...base, state: "verified", detail: `${notes}. I permessi di scrittura si provano solo con una scrittura autorizzata.`, action: "Controllare che i nomi delle fasi corrispondano all'uso indicato." };
+  } catch (error) {
+    return { ...base, state: "error", detail: `Lettura non riuscita: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, action: "Controllare token, permessi e HUBSPOT_PORTAL_ID." };
+  }
 }
 export async function diagnosticsCollection(request: Request, actor: Actor) {
   if (request.method !== "GET") throw notFound();

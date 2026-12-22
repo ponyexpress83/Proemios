@@ -11,8 +11,8 @@ import type { Route } from "next";
 
 type Money = { netCents: number; taxCents: number; grossCents: number };
 type Pkg = { tier: string; name: string; recommended: boolean; lineItems: Array<{ label: string; amount: number }>; includes: string[]; excludes: string[]; money: Money; depositMoney: Money; installments: Array<{ label: string; amountCents: number }> };
-type View = { kind: "quote" | "package"; name?: string; version?: number; accepted?: boolean; expiresAt?: string | null; linkExpiresAt: string; workTerms?: { deliveries?: string; revisions?: string; timing?: string; exclusions?: string[] } | null; vat: { mode: string; rateBps: number }; packages: Pkg[] };
-const eur = (c: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+type View = { kind: "quote" | "package"; name?: string; version?: number; accepted?: boolean; expiresAt?: string | null; linkExpiresAt: string; purchaseReady?: boolean; workTerms?: { deliveries?: string; revisions?: string; timing?: string; exclusions?: string[] } | null; vat: { mode: string; rateBps: number }; packages: Pkg[] };
+const eur = (c: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(c / 100);
 
 export function PublicProposal({ token }: { token: string }) {
   const [view, setView] = useState<View | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [sent, setSent] = useState("");
@@ -61,9 +61,11 @@ export function PublicProposal({ token }: { token: string }) {
           {view.workTerms ? <div className="platform-card"><h2>Condizioni di lavorazione</h2>{view.workTerms.revisions ? <p>Revisioni: {view.workTerms.revisions}</p> : null}{view.workTerms.deliveries ? <p>Consegne: {view.workTerms.deliveries}</p> : null}{view.workTerms.timing ? <p>Tempi: {view.workTerms.timing}</p> : null}{view.workTerms.exclusions?.length ? <p>Esclusioni: {view.workTerms.exclusions.join(", ")}</p> : null}</div> : null}
           {view.accepted ? <p className="platform-notice">Questa proposta è già stata accettata.</p> : (
             <>
-              <p>Per {view.kind === "package" ? "acquistare" : "accettare"} accedi o crea un account con il tuo indirizzo email: lo verifichiamo prima di procedere. Il contratto e il pagamento arrivano nella pagina successiva.</p>
+              {view.purchaseReady === false
+                ? <p>Accedi o crea un account con il tuo indirizzo email e collega la proposta: il consulente che ti segue ti contatta per confermarla. Accettazione e pagamento online non sono ancora attivi.</p>
+                : <p>Per {view.kind === "package" ? "acquistare" : "accettare"} accedi o crea un account con il tuo indirizzo email: lo verifichiamo prima di procedere. Il contratto e il pagamento arrivano nella pagina successiva.</p>}
               <div className="platform-auth-links"><Link href={`/accedi?ritorno=${back}` as Route}>Accedi</Link><Link href={`/registrati?ritorno=${back}` as Route}>Crea un account</Link></div>
-              <button className="platform-button" disabled={busy} onClick={proceed}>{view.kind === "package" ? "Ho un account: acquista →" : "Ho un account: collega e conferma →"}</button>
+              <button className="platform-button" disabled={busy} onClick={proceed}>{view.purchaseReady === false ? "Ho un account: collega la proposta →" : view.kind === "package" ? "Ho un account: acquista →" : "Ho un account: collega e conferma →"}</button>
             </>
           )}
           <form className="platform-form" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); message(f.get("kind") === "change_request" ? "change_request" : "clarification", String(f.get("body"))); }}>

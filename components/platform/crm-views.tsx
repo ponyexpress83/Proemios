@@ -42,7 +42,7 @@ export function useRun(after?: () => void) {
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "senza data");
 const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const euro = (n: number | null | undefined) => (n == null ? "—" : `€ ${n.toLocaleString("it-IT")}`);
-const cents = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n / 100);
+const cents = (n: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(n / 100);
 const SOURCE: Record<string, string> = { form: "modulo del sito", campaign: "campagna", social: "social", manual: "inserimento del team", seller: "portato da un venditore", marketplace: "marketplace", partner: "partner", api: "integrazione API", preventivo: "preventivo dal sito", contatto: "modulo contatti", agenzie: "agenzie", import: "importazione", analisi: "analisi del manoscritto" };
 const stageName = (k: string) => (PIPELINE_LABELS as Record<string, string>)[k] ?? k;
 const sourceName = (k: string | null | undefined) => (k ? SOURCE[k] ?? k : "sconosciuta");
@@ -50,7 +50,7 @@ const OPS_NAME: Record<string, string> = { waiting_materials: "in attesa dei mat
 const PRIORITY: Record<string, string> = { low: "bassa", normal: "normale", high: "alta", urgent: "urgente" };
 const TYPE: Record<string, string> = { lead: "Contatto", deal: "Trattativa", task: "Compito", project: "Progetto", approval: "Eccezione", question: "Domanda", support: "Assistenza" };
 const TASK_STATUS: Record<string, string> = { todo: "Da fare", in_progress: "In corso", blocked: "Bloccato", done: "Fatto" };
-const MISSING: Record<string, string> = { materials: "Materiali del cliente", billing_profile: "Dati di fatturazione", client_phone: "Telefono del cliente", contractual_due_date: "Data contrattuale" };
+const MISSING: Record<string, string> = { materials: "Materiali del cliente", billing_profile: "Dati di fatturazione", client_phone: "Telefono del cliente", contractual_due_date: "Data contrattuale", approved_brief: "Fascicolo del progetto approvato" };
 export function Tag({ children, tone }: { children: ReactNode; tone?: "warn" | "ok" }) {
   return <span className={`crm-tag${tone ? ` crm-tag-${tone}` : ""}`}>{children}</span>;
 }
@@ -210,7 +210,7 @@ function NewDeal({ onDone, user }: { onDone: () => void; user: Profile }) {
   );
 }
 type DealDetailData = { deal: Deal & { pipelineKey: string; lostReasonKey: string | null; owner: { name: string } | null; custom: Record<string, unknown> }; contact: { id: string; name: string; email: string; phone: string | null } | null; quotes: Array<{ id: string; version: number; commercialState: string; acceptedAt: string | null; total: number | null; paid: boolean }>; activities: Array<{ id: string; kind: string; body: string | null; createdAt: string; name: string | null }>; assignments: Array<{ at: string; to: string | null; method: string; reason: string }>; attributions: Array<{ quoteId: string; version: number; current: boolean; path: string; status: string; closing: string; creditedSellerId: string | null; reasons: Array<{ detail: string }> }>; pipeline: Pipeline; lossReasons: Array<{ key: string; label: string }> };
-function DealDetail({ id, user }: { id: string; user: Profile }) {
+export function DealDetail({ id, user }: { id: string; user: Profile }) {
   const detail = useLoad<DealDetailData>(`crm/deals/${id}`);
   const { run, busy, feedback } = useRun(detail.reload);
   const [link, setLink] = useState("");
@@ -438,7 +438,39 @@ export function PeopleView({ user }: { user: Profile }) {
           </div>
         ))}
       </Card>
+      {manage ? <HubspotOwners /> : null}
     </>
+  );
+}
+
+type OwnerRow = { id: string; name: string; email: string; roles: string[]; mapping: { ownerId: string; ownerEmail: string | null; portalId: string; active: boolean; verifiedAt: string | null; otherPortal: boolean } | null };
+/** Persona del team ↔ responsabile HubSpot: si collega solo dopo la conferma dell'API Owners sul portale autorizzato. */
+function HubspotOwners() {
+  const list = useLoad<{ portal: { authorized: string | null; configured: boolean }; people: OwnerRow[] }>("crm/team/hubspot-owners");
+  const { run, busy, feedback } = useRun(list.reload);
+  const [hint, setHint] = useState<Record<string, string>>({});
+  const d = list.data;
+  return (
+    <Card title="Collegamento a HubSpot">
+      {feedback}
+      {list.error ? <p className="platform-error" role="alert">{list.error}</p> : null}
+      {d ? (
+        !d.portal.configured || !d.portal.authorized
+          ? <p className="platform-notice">HubSpot non è collegato: servono il token dell&apos;app privata e l&apos;id del portale Proemios (HUBSPOT_PORTAL_ID). Il portale di altre attività non va mai usato.</p>
+          : <>
+            <p>Portale autorizzato: <strong>{d.portal.authorized}</strong>. Inserisci l&apos;id del responsabile HubSpot di ogni persona: Proemios lo verifica prima di salvarlo. L&apos;email serve solo come suggerimento.</p>
+            {d.people.map((p) => (
+              <form key={p.id} className="platform-inline" onSubmit={(e) => { e.preventDefault(); const ownerId = String(new FormData(e.currentTarget).get("ownerId") ?? "").trim(); run(() => api(`crm/team/${p.id}/hubspot-owner`, "PUT", { ownerId }), `${p.name} collegato al responsabile ${ownerId}.`); }}>
+                <span><strong>{p.name}</strong> · {p.roles.join(", ")} · {p.mapping?.active && !p.mapping.otherPortal ? <Tag tone="ok">collegato a {p.mapping.ownerId}{p.mapping.ownerEmail ? ` (${p.mapping.ownerEmail})` : ""}</Tag> : <Tag tone="warn">da collegare</Tag>}</span>
+                <label>Id responsabile<input name="ownerId" inputMode="numeric" pattern="[0-9]{1,20}" required defaultValue={hint[p.id] ?? (p.mapping?.active ? p.mapping.ownerId : "")} key={hint[p.id] ?? "x"} /></label>
+                <button type="button" className="platform-text-button" disabled={busy} onClick={() => run(async () => { const r = await api<{ suggestion: string | null }>(`crm/team/${p.id}/hubspot-owner`); if (!r.suggestion) throw new Error("Nessun responsabile HubSpot con la stessa email."); setHint((h) => ({ ...h, [p.id]: r.suggestion! })); }, "Suggerimento inserito: controllalo e conferma.")}>Suggerisci per email</button>
+                <button className="platform-button" disabled={busy}>Verifica e collega</button>
+                {p.mapping?.active ? <button type="button" className="platform-text-button" disabled={busy} onClick={() => { if (confirm(`Scollegare ${p.name} da HubSpot? Le sue trattative andranno al responsabile commerciale predefinito.`)) run(() => api(`crm/team/${p.id}/hubspot-owner`, "DELETE"), "Collegamento disattivato."); }}>Scollega</button> : null}
+              </form>
+            ))}
+          </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -487,7 +519,7 @@ export function ReportsCard() {
 }
 
 // ── Passaggio alla produzione (nel progetto) ───────────────────────────────
-type Handoff = { phases: Array<{ id: string; phase: string; skill: string | null; title: string; status: string; claimable: boolean; dueAt: string | null; assignee: string | null }>; status: string; opsStatus: string; opsLabel: string; ready: boolean; conditions: Record<string, boolean>; missing: string[]; inconsistencies: Array<{ code: string; detail: string }>; package: { service: string | null; contractual: { includes: string[]; excludes: string[]; revisions: string; deadlines: string } | null; amounts: { grossCents: number; depositCents: number } | null; client?: { name: string; email: string; phone: string | null } | null; extraRequests: Array<{ id: string; body: string; status: string }>; unapprovedPromises: Array<{ id: string; body: string; by: string | null }>; risks: Array<{ id: string; body: string }>; approvedNotes: Array<{ id: string; body: string }>; callDecisions: Array<{ summary: string | null; decisions: string[] }>; questions: Array<{ id: string; body: string; status: string; by: string | null; answers: Array<{ body: string; by: string | null }> }> } };
+type Handoff = { phases: Array<{ id: string; phase: string; skill: string | null; title: string; status: string; claimable: boolean; dueAt: string | null; assignee: string | null }>; status: string; opsStatus: string; opsLabel: string; ready: boolean; conditions: Record<string, boolean>; missing: string[]; inconsistencies: Array<{ code: string; detail: string }>; package: { service: string | null; contractual: { includes: string[]; excludes: string[]; revisions: string; deadlines: string } | null; amounts: { grossCents: number; depositCents: number } | null; brief?: { status: string; version: number }; processing: { label: string } | null; clientMessages: Array<{ at: string; kind: string; body: string | null }>; client?: { name: string; email: string; phone: string | null } | null; extraRequests: Array<{ id: string; body: string; status: string }>; unapprovedPromises: Array<{ id: string; body: string; by: string | null }>; risks: Array<{ id: string; body: string }>; approvedNotes: Array<{ id: string; body: string }>; callDecisions: Array<{ summary: string | null; decisions: string[] }>; questions: Array<{ id: string; body: string; status: string; by: string | null; answers: Array<{ body: string; by: string | null }> }> } };
 const OPS = [["waiting_materials", "In attesa dei materiali"], ["ready_for_assignment", "Pronto per l'assegnazione"], ["assigned", "Assegnato"], ["in_progress", "In lavorazione"], ["quality_check", "Controllo qualità"], ["client_review", "Revisione del cliente"], ["concluded", "Concluso"]];
 export function HandoffPanel({ projectId, user }: { projectId: string; user: Profile }) {
   const handoff = useLoad<Handoff>(`crm/handoffs/${projectId}`);
@@ -504,6 +536,9 @@ export function HandoffPanel({ projectId, user }: { projectId: string; user: Pro
       {h.missing.length ? <p>Mancano: {h.missing.map((m) => MISSING[m] ?? m).join(", ")}</p> : null}
       {h.inconsistencies.length ? <ul>{h.inconsistencies.map((x, i) => <li key={i}>{x.detail}</li>)}</ul> : null}
       {h.package.contractual ? <details><summary>Fatti contrattuali</summary><p>Incluso: {h.package.contractual.includes.join(", ")}</p><p>Escluso: {h.package.contractual.excludes.join(", ")}</p><p>{h.package.contractual.revisions}</p><p>{h.package.contractual.deadlines}</p>{h.package.amounts ? <p>Totale {cents(h.package.amounts.grossCents)} · acconto {cents(h.package.amounts.depositCents)}</p> : null}</details> : null}
+      {h.package.processing ? <p>Modalità di lavorazione: {h.package.processing.label}</p> : null}
+      {h.package.brief ? <p>Fascicolo del progetto: {h.package.brief.status === "approved" ? `approvato (versione ${h.package.brief.version})` : "non ancora approvato"}</p> : null}
+      {h.package.clientMessages.length ? <details><summary>Messaggi del cliente sulla proposta</summary>{h.package.clientMessages.map((m, i) => <p key={i}>{day(m.at)} · {m.kind === "clarification" ? "Chiarimento" : "Modifica"}: {m.body}</p>)}</details> : null}
       {h.package.client ? <p>Cliente: {h.package.client.name} · {h.package.client.email}{h.package.client.phone ? ` · ${h.package.client.phone}` : ""}</p> : null}
       {h.package.callDecisions.length ? <details><summary>Decisioni delle chiamate</summary>{h.package.callDecisions.map((c, i) => <p key={i}>{c.summary} {c.decisions.join("; ")}</p>)}</details> : null}
       <h3>Richieste extra e promesse</h3>

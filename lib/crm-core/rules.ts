@@ -19,7 +19,7 @@ export const assignmentRulesSchema = z
     /** Modalità predefinita: automatica. */
     mode: z.enum(ASSIGNMENT_MODES).default("automatic"),
     /** Modalità per fonte (es. marketplace in coda libera). */
-    sourceModes: z.record(z.enum(LEAD_SOURCES), z.enum(ASSIGNMENT_MODES)).default({}),
+    sourceModes: z.partialRecord(z.enum(LEAD_SOURCES), z.enum(ASSIGNMENT_MODES)).default({}),
     defaultLanguage: z.string().min(2).max(8).default("it"),
     /** Capacità usata per chi non ne ha una propria (trattative aperte). */
     defaultCapacity: z.number().int().min(1).max(1000).default(40),

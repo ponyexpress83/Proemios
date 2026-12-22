@@ -1,0 +1,436 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Proemios — strato «moderno» (dicembre 2026)
+   Si carica per ultimo e cambia solo l'aspetto del sito pubblico
+   (.proemios-public): titoli in sans-serif deciso con l'accento corsivo,
+   pulsanti a pillola, intestazione semitrasparente, schede morbide,
+   preventivatore più pulito. Testi, prezzi e funzioni non cambiano.
+   Per tornare all'aspetto precedente basta togliere l'import in app/layout.tsx.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.proemios-public {
+  --background: #fbfaf8;
+  --foreground: #0f1430;
+  --muted-foreground: #565b70;
+  --border: rgb(15 20 48 / 0.09);
+  --input: rgb(15 20 48 / 0.18);
+  --ink: #0f1430;
+  --ink-soft: #1d2450;
+  --coral: #f16650;
+  --coral-deep: #c9412c;
+  --coral-wash: #fff1ed;
+  --card: #ffffff;
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --shadow-sm: 0 1px 2px rgb(15 20 48 / 0.05);
+  --shadow: 0 1px 2px rgb(15 20 48 / 0.04), 0 14px 36px -14px rgb(15 20 48 / 0.16);
+  --shadow-lg: 0 2px 4px rgb(15 20 48 / 0.04), 0 30px 60px -24px rgb(15 20 48 / 0.28);
+  --color-carta: #fbfaf8;
+  --color-carta-alta: #ffffff;
+  --color-filetto: rgb(15 20 48 / 0.09);
+  --color-filetto-forte: rgb(15 20 48 / 0.2);
+  --color-inchiostro: #0f1430;
+  --radius-scheda: 18px;
+  --radius-campo: 12px;
+}
+
+/* ── Tipografia: titoli sans, accento in corsivo editoriale ─────────────── */
+.proemios-public h1,
+.proemios-public h2,
+.proemios-public h3 {
+  font-family: var(--sans);
+  font-weight: 700;
+}
+.proemios-public h1 {
+  font-size: clamp(2.7rem, 5.6vw, 5.4rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.proemios-public h2 {
+  font-size: clamp(2.1rem, 3.8vw, 3.6rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+.proemios-public h3 {
+  font-size: 1.3rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.proemios-public h1 em,
+.proemios-public h2 em,
+.proemios-public h3 em {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  padding-right: 0.06em;
+  color: var(--coral-deep);
+  background: linear-gradient(100deg, #e0482f 0%, #f16650 45%, #b5486f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.proemios-public .hero-copy h1 em:after {
+  display: none;
+}
+.proemios-public p {
+  color: var(--muted-foreground);
+}
+
+/* ── Etichette sopra i titoli: piccola pillola con un punto ─────────────── */
+.proemios-public .eyebrow {
+  display: inline-flex;
+  width: fit-content;
+  gap: 8px;
+  padding: 6px 13px 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.8);
+  box-shadow: var(--shadow-sm);
+  color: var(--coral-deep);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+}
+.proemios-public .eyebrow > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--coral);
+}
+
+/* ── Pulsanti a pillola ─────────────────────────────────────────────────── */
+.proemios-public .button {
+  min-height: 52px;
+  padding: 14px 24px;
+  gap: 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.95rem;
+  letter-spacing: -0.005em;
+  box-shadow: 0 1px 2px rgb(15 20 48 / 0.2), 0 10px 24px -10px rgb(15 20 48 / 0.55);
+}
+.proemios-public .button:hover {
+  background: var(--ink-soft);
+  box-shadow: 0 1px 2px rgb(15 20 48 / 0.2), 0 16px 30px -12px rgb(15 20 48 / 0.6);
+  transform: translateY(-1px);
+}
+.proemios-public .button svg {
+  color: var(--coral);
+}
+.proemios-public .button.secondary {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.proemios-public .button.secondary:hover {
+  background: #fff;
+  border-color: rgb(15 20 48 / 0.22);
+}
+.proemios-public .button.small {
+  min-height: 42px;
+  padding: 9px 18px;
+  font-size: 0.82rem;
+  gap: 10px;
+}
+.proemios-public .text-link:hover {
+  color: var(--coral-deep);
+}
+.proemios-public :focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* ── Intestazione: barra chiara e semitrasparente ───────────────────────── */
+.proemios-public .header {
+  background: rgb(251 250 248 / 0.72);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+}
+.proemios-public .header.scrolled {
+  background: rgb(255 255 255 / 0.82);
+  border-bottom-color: var(--border);
+  box-shadow: 0 8px 30px -18px rgb(15 20 48 / 0.25);
+}
+.proemios-public .nav-wrap {
+  height: 76px;
+}
+.proemios-public .logo > span {
+  font-family: var(--sans);
+  font-size: 1.6rem;
+  letter-spacing: -0.05em;
+}
+.proemios-public .desktop-nav {
+  gap: 4px;
+  font-size: 0.84rem;
+}
+.proemios-public .desktop-nav a {
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: #3a3f58;
+  transition: background 0.15s, color 0.15s;
+}
+.proemios-public .desktop-nav a:hover {
+  background: rgb(15 20 48 / 0.06);
+  color: var(--ink);
+}
+.proemios-public .login-link {
+  font-size: 0.84rem;
+}
+
+/* ── Apertura: sfondo con aloni di colore ───────────────────────────────── */
+.proemios-public .hero {
+  background:
+    radial-gradient(60% 70% at 85% 15%, rgb(241 102 80 / 0.14), transparent 70%),
+    radial-gradient(50% 60% at 5% 90%, rgb(147 120 255 / 0.12), transparent 70%),
+    var(--background);
+}
+.proemios-public .hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(15 20 48 / 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 40%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(70% 60% at 50% 40%, #000 0%, transparent 75%);
+  pointer-events: none;
+}
+.proemios-public .hero-copy > p:not(.eyebrow) {
+  font-size: 1.12rem;
+  line-height: 1.65;
+}
+.proemios-public .trust li {
+  color: #3a3f58;
+}
+.proemios-public .trust svg {
+  color: var(--coral-deep);
+}
+.proemios-public .hero-scene,
+.proemios-public .hero-scene-inner {
+  border-radius: 28px;
+}
+
+/* ── Sezioni e schede ───────────────────────────────────────────────────── */
+.proemios-public .section {
+  padding: 104px 0;
+}
+.proemios-public .path-card,
+.proemios-public .service-area,
+.proemios-public .status-card,
+.proemios-public .entry-card,
+.proemios-public .trust-card,
+.proemios-public .start-card {
+  border-radius: var(--radius-lg);
+  border-color: var(--border);
+  background-color: var(--card);
+  box-shadow: var(--shadow);
+}
+.proemios-public .path-card {
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.proemios-public .path-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+  border-color: rgb(241 102 80 / 0.35);
+}
+.proemios-public .step-circle {
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
+/* titoli delle aree di servizio e dei menu a scomparsa: stesso sans dei titoli */
+.proemios-public .service-area-title h3,
+.proemios-public .service-area h3,
+.proemios-public .unified-service-trigger,
+.proemios-public .unified-service-trigger > span,
+.proemios-public .mobile-service-trigger {
+  font-family: var(--sans);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* ── Sezione scura (spazio autore) ──────────────────────────────────────── */
+.proemios-public .platform-section {
+  background:
+    radial-gradient(50% 60% at 90% 10%, rgb(241 102 80 / 0.22), transparent 70%),
+    linear-gradient(120deg, #0f1430, #2a1d3d);
+}
+.proemios-public .platform-section h2 {
+  color: #fff;
+}
+.proemios-public .platform-section h2 em {
+  background: linear-gradient(100deg, #ffb4a6 0%, #f6897a 60%, #e7a0c4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.proemios-public .platform-section .eyebrow {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow: none;
+  color: #ffb4a6;
+}
+
+/* ── Preventivatore ─────────────────────────────────────────────────────── */
+.proemios-public .quote-operative {
+  background:
+    radial-gradient(50% 40% at 90% 0%, rgb(241 102 80 / 0.1), transparent 70%),
+    radial-gradient(40% 40% at 0% 30%, rgb(147 120 255 / 0.08), transparent 70%),
+    var(--background);
+}
+.proemios-public .operative-surface {
+  border-radius: 28px;
+  border: 1px solid var(--border);
+  background: #fff;
+  box-shadow: var(--shadow-lg);
+}
+.proemios-public .quote-wizard .wizard-question {
+  scroll-margin-top: 120px;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.proemios-public .quote-wizard .wizard-question:focus {
+  outline: none;
+}
+.proemios-public .quote-wizard .font-display {
+  font-family: var(--sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+/* passi in alto: pillole numerate */
+.proemios-public .quote-moments li {
+  border-radius: 999px;
+}
+.proemios-public .quote-moments li.current {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+/* barra di avanzamento più visibile */
+.proemios-public .quote-wizard .bg-filetto-notte.h-px {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(15 20 48 / 0.08);
+  overflow: hidden;
+}
+.proemios-public .quote-wizard .bg-filetto-notte.h-px > .bg-ottone {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f16650, #e0482f);
+}
+/* schede di scelta */
+.proemios-public .quote-wizard button.rounded-scheda {
+  border-radius: var(--radius-md);
+  padding: 18px;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s, transform 0.15s;
+}
+.proemios-public .quote-wizard button.rounded-scheda:hover {
+  border-color: rgb(15 20 48 / 0.25);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.proemios-public .quote-wizard button.rounded-scheda[aria-pressed="true"] {
+  border-color: var(--coral);
+  background: var(--coral-wash);
+  box-shadow: 0 0 0 3px rgb(241 102 80 / 0.18);
+}
+.proemios-public .quote-wizard button.rounded-scheda[aria-pressed="true"] > span:first-child {
+  border-color: var(--coral);
+  background: var(--coral);
+}
+/* pillole di scelta (unità, lunghezze, genere) */
+.proemios-public .quote-wizard button.rounded-campo[aria-pressed] {
+  border-radius: 999px;
+}
+.proemios-public .quote-wizard button.rounded-campo[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+/* pulsanti avanti / indietro */
+.proemios-public .editorial-button {
+  border-radius: 999px;
+}
+.proemios-public .editorial-button.bg-alloro {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.proemios-public .editorial-button.bg-alloro:hover:not(:disabled) {
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+}
+.proemios-public .editorial-button:disabled {
+  opacity: 0.35;
+}
+/* riepilogo laterale */
+.proemios-public .quote-wizard aside > .rounded-scheda {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #fff 0%, #fdf8f6 100%);
+  box-shadow: var(--shadow);
+}
+.proemios-public .quote-wizard aside .glossa {
+  font-family: var(--sans);
+  font-style: normal;
+}
+.proemios-public .operative-surface input,
+.proemios-public .operative-surface textarea,
+.proemios-public .operative-surface select {
+  border-radius: 12px;
+}
+.proemios-public .operative-surface input:focus,
+.proemios-public .operative-surface textarea:focus,
+.proemios-public .operative-surface select:focus {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 3px rgb(241 102 80 / 0.18);
+}
+
+/* ── Barra fissa sul telefono ───────────────────────────────────────────── */
+.proemios-public .mobile-cta {
+  background: rgb(255 255 255 / 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@media (max-width: 760px) {
+  .proemios-public h1 {
+    font-size: clamp(2.5rem, 11vw, 3.2rem);
+  }
+  .proemios-public h2 {
+    font-size: clamp(1.9rem, 8.5vw, 2.5rem);
+  }
+  .proemios-public .nav-wrap {
+    height: 66px;
+  }
+  .proemios-public .section {
+    padding: 72px 0;
+  }
+  .proemios-public .operative-surface {
+    border-radius: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proemios-public .path-card,
+  .proemios-public .quote-wizard button.rounded-scheda {
+    transition: none;
+  }
+  .proemios-public .path-card:hover,
+  .proemios-public .quote-wizard button.rounded-scheda:hover,
+  .proemios-public .button:hover {
+    transform: none;
+  }
+}
+
+/* Le pagine di libro dimostrative restano composte in carattere editoriale. */
+.proemios-public .manuscript h2,
+.proemios-public .manuscript h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}

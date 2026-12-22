@@ -13,7 +13,7 @@ Data: 12/12/2026. Per ogni servizio: cosa fa, quali variabili servono e a che li
 | Vercel Blob | file privati | `BLOB_READ_WRITE_TOKEN` | sì | sì | no | no | no |
 | Antivirus dei file | controllo completo di DOCX e PDF | `FILE_SCANNER_URL`, `FILE_SCANNER_TOKEN` | sì | sì | no | no | servizio da scegliere |
 | Controllo dei contenuti attivi | rifiuta macro, script, oggetti incorporati; interno, senza servizi esterni | facoltativa `UPLOAD_ALLOW_INSPECTED` | sì | sì, su file veri | — | — | attivo sempre; da solo basta solo per scelta esplicita |
-| HubSpot | contatti, trattative, righe, attività, punteggio | `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_SALES_OWNER_EMAIL`, `HUBSPOT_OPS_OWNER_EMAIL` e facoltative `HUBSPOT_DEAL_*` | sì | sì | no | no | no |
+| HubSpot | contatti, trattative, attività | `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_PORTAL_ID`, `HUBSPOT_SALES_OWNER_EMAIL` e facoltative `HUBSPOT_DEAL_*` | sì | sì | no | no | no |
 | Anthropic | analisi del manoscritto, AI editoriale | `ANTHROPIC_API_KEY`, facoltativa `ANTHROPIC_MODEL` | sì | sì | — | no | no |
 | Google Docs | editor collaborativo (facoltativo) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | sì | sì | no | no | no |
 | Brevo | campagne (facoltativo) | `BREVO_*` | sì | sì | no | no | no |
