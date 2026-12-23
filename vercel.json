@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "codex/funnel-operativo-2026-12-23": false } },
   "regions": ["fra1"],
   "crons": [{ "path": "/api/cron", "schedule": "0 5 * * *" }]
 }

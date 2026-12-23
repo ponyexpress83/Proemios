@@ -204,6 +204,7 @@ export async function createCheckout(actor: Actor, body: z.infer<typeof checkout
   await audit(actor, "checkout.created", "payment", order.id);
   await recordFunnel(getDb(), "checkout_started", order.quoteId, { kind: body.kind, sequence: order.sequence });
   await rescoreForQuote(getDb(), order.quoteId, { checkoutStarted: true });
+  await emitEvent(getDb(), "checkout.status_changed", `${order.id}:started`, order.quoteId, { quoteId: order.quoteId, orderId: order.id, status: "started" });
   return { url: session.url };
 }
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -480,13 +481,10 @@ export async function processStripeEvent(event: Stripe.Event) {
       event.type === "checkout.session.async_payment_failed"
     ) {
       const s = event.data.object as Stripe.Checkout.Session;
-      await tx
-        .update(paymentOrders)
-        .set({
-          status: event.type.endsWith("expired") ? "expired" : "failed",
-          updatedAt: new Date(),
-        })
-        .where(and(eq(paymentOrders.stripeSessionId, s.id), eq(paymentOrders.status, "pending")));
+      const status = event.type.endsWith("expired") ? "expired" : "failed";
+      const changed = await tx.update(paymentOrders).set({ status, updatedAt: new Date() })
+        .where(and(eq(paymentOrders.stripeSessionId, s.id), eq(paymentOrders.status, "pending"))).returning();
+      for (const order of changed) await emitEvent(tx, "checkout.status_changed", `${order.id}:${status}`, order.quoteId, { quoteId: order.quoteId, orderId: order.id, status });
     } else if (event.type === "refund.created" || event.type === "refund.updated")
       await recordRefund(tx, event.data.object as Stripe.Refund);
     else if (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed") {

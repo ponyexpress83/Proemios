@@ -68,6 +68,23 @@ async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, tit
       })
       .onConflictDoNothing();
 }
+/** Copia di servizio al titolare, senza duplicare la notifica alla casella commerciale. */
+async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null) {
+  const owner = process.env.PROEMIOS_OWNER_EMAIL?.trim().toLowerCase();
+  if (!owner || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner) || owner === destinatarioInterno("commerciale").toLowerCase()) return;
+  const [seller] = sellerId ? await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId)) : [];
+  if (seller?.email.toLowerCase() === owner) return;
+  await tx.insert(emailOutbox).values({
+    eventKey: `lead:${leadId}:owner`, recipient: owner, subject: "Nuova richiesta sul sito · Proemios",
+    html: await protectMailHtml(impaginaEmail("Nuova richiesta", `<p>Una nuova richiesta è stata acquisita. <a href="${esc(appOrigin())}/spazio?lead=${esc(leadId)}">Aprila nello spazio commerciale</a>.</p>`)),
+  }).onConflictDoNothing();
+}
+/** Ricezione automatica anche durante le festività, senza promettere orari non verificati. */
+export function holidayAcknowledgement(now = new Date()) {
+  const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", month: "2-digit", day: "2-digit" }).format(now);
+  return ["24/12", "25/12", "26/12", "31/12", "01/01"].includes(day)
+    ? "<p>Durante le festività i tempi di risposta potrebbero essere più lunghi. La tua richiesta è registrata: puoi rispondere a questa email per aggiungere informazioni.</p>" : "";
+}
 export function publicFormReady() {
   return Boolean(
     process.env.DATABASE_URL &&
@@ -211,6 +228,7 @@ export async function publicQuote(request: Request) {
           .values({ affiliateId: referral.id, quoteId: quote!.id, ruleVersion: rule.data.version });
     }
     await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${stime.map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${extrasText.length ? `Servizi aggiuntivi: ${extrasText.join(", ")}. ` : ""}${choicesText.length ? `${choicesText.join(" · ")}. ` : ""}Percorso: ${JOURNEY_LABELS[details.journey].toLowerCase()}. ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
+    await notifyOwner(tx, lead!.id, seller);
     const link = `${appOrigin()}/collega-preventivo?token=${token}`;
     await tx.insert(emailOutbox).values(await Promise.all([
       {
@@ -219,7 +237,7 @@ export async function publicQuote(request: Request) {
         subject: "Il tuo preventivo · Proemios",
         html: impaginaEmail(
           "Tre percorsi per il tuo libro",
-          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p><p>Le stime sono ${stime.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
+          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p>${holidayAcknowledgement()}<p>Le stime sono ${stime.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
         ),
       },
       {
@@ -312,6 +330,7 @@ export async function publicContact(request: Request, agency = false) {
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
+    await notifyOwner(tx, lead!.id, seller);
     await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : progetto ? "Nuovo progetto su misura" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
     await tx.insert(emailOutbox).values(await Promise.all([
       {
@@ -322,7 +341,7 @@ export async function publicContact(request: Request, agency = false) {
           stats ? "Il report del tuo estratto" : "Richiesta ricevuta",
           stats
             ? `<p>Ciao ${esc(name)}, ecco le statistiche calcolate nel tuo browser. Il testo non ci è stato inviato.</p>${statsTable(stats)}<p>Sono misure, non una valutazione editoriale. Se vuoi un parere professionale o una stima, rispondi a questa email oppure <a href="${esc(appOrigin())}/preventivo">calcola il preventivo</a> indicando la lunghezza del libro completo.</p>${preferencesFooter(lead!.id)}`
-            : `<p>Ciao ${esc(name)}, abbiamo registrato ${consulenza ? `la tua richiesta di ${esc(CONSULTATION_LABELS[consulenza].toLowerCase())}. Ti scriviamo per concordare giorno e modalità` : "il tuo messaggio. Il team ti risponderà appena possibile"}.</p>${preferencesFooter(lead!.id)}`,
+            : `<p>Ciao ${esc(name)}, abbiamo registrato ${consulenza ? `la tua richiesta di ${esc(CONSULTATION_LABELS[consulenza].toLowerCase())}. Ti scriviamo per concordare giorno e modalità` : "il tuo messaggio. Il team ti risponderà appena possibile"}.</p>${holidayAcknowledgement()}${preferencesFooter(lead!.id)}`,
         ),
       },
       {

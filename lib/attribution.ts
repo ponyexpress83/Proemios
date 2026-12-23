@@ -20,9 +20,19 @@ const MAX_VALUE = 500;
 function clean(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const normalized = value.trim().slice(0, MAX_VALUE);
-  return normalized || undefined;
+  return normalized && !normalized.includes("@") && !/%40/i.test(normalized) ? normalized : undefined;
 }
 
+export function attributionLandingPath(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return undefined;
+  const path = value.split(/[?#]/, 1)[0]!;
+  if (/^\/(?:area-autore|area-team|spazio|api|accedi|registrati|nuova-password|reset-password|proposta|paga)(?:\/|$)/i.test(path)) return undefined;
+  return clean(path);
+}
+export function attributionReferrer(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.origin : undefined; } catch { return undefined; }
+}
 export function sanitizeAttribution(input: unknown): LeadAttribution | null {
   if (!input || typeof input !== "object") return null;
   const raw = input as Record<string, unknown>;
@@ -34,8 +44,8 @@ export function sanitizeAttribution(input: unknown): LeadAttribution | null {
     utmTerm: clean(raw.utmTerm),
     gclid: clean(raw.gclid),
     fbclid: clean(raw.fbclid),
-    landingPath: clean(raw.landingPath),
-    referrer: clean(raw.referrer),
+    landingPath: attributionLandingPath(raw.landingPath),
+    referrer: attributionReferrer(raw.referrer),
     firstSeenAt: clean(raw.firstSeenAt),
     campaignId: typeof raw.campaignId === "string" && /^[0-9a-f-]{36}$/.test(raw.campaignId) ? raw.campaignId : undefined,
   };

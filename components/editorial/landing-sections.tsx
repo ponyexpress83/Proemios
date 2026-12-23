@@ -70,7 +70,7 @@ export function Faq() {
  * corpo della pagina, e compare solo quando i pulsanti dell'apertura e della
  * chiusura non sono in vista (niente doppioni sullo schermo).
  */
-export function MobileCta({ hidden = false }: { hidden?: boolean }) {
+export function MobileCta({ hidden = false, analysisFirst = false }: { hidden?: boolean; analysisFirst?: boolean }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 720px)");
@@ -88,9 +88,9 @@ export function MobileCta({ hidden = false }: { hidden?: boolean }) {
   }, []);
   if (!visible || hidden) return null;
   return (
-    <div className="mobile-cta" role="region" aria-label="Calcola il preventivo">
-      <span>Stima in due minuti, senza dati personali.</span>
-      <Link href="/preventivo" className="button">Calcola il preventivo <ArrowRight size={18} /></Link>
+    <div className="mobile-cta" role="region" aria-label={analysisFirst ? "Analizza il manoscritto" : "Calcola il preventivo"}>
+      <span>{analysisFirst ? "Gratis, nel tuo browser." : "Stima in due minuti, senza dati personali."}</span>
+      <Link href={analysisFirst ? "/analisi-manoscritto" : "/preventivo"} className="button">{analysisFirst ? "Analizza il manoscritto" : "Calcola il preventivo"} <ArrowRight size={18} /></Link>
     </div>
   );
 }

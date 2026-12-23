@@ -21,7 +21,7 @@ import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { crmDeals, crmEvents, jobLocks } from "@/db/crm-schema";
-import { platformSettings, quoteRecords } from "@/db/platform-schema";
+import { platformSettings, quoteRecords, paymentOrders } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
@@ -48,7 +48,7 @@ import {
   type HubSpotFetch,
 } from "./hubspot";
 
-export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "project.handoff_ready", "consent.changed", "lead.feedback", "lead.assigned", "deal.stage_changed"] as const;
+export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "checkout.status_changed", "project.handoff_ready", "consent.changed", "lead.feedback", "lead.assigned", "deal.stage_changed"] as const;
 const STATE_KEY = "hubspot-sync";
 const MAX_ATTEMPTS = 5;
 
@@ -80,7 +80,7 @@ function transient(error: unknown) {
  * Un solo giro alla volta (blocco in job_locks): la sincronizzazione parte dal lavoro
  * frequente, da quello giornaliero e subito dopo ogni richiesta dal sito.
  */
-export async function syncHubSpot(options: { limit?: number; fetchImpl?: HubSpotFetch; now?: Date } = {}) {
+export async function syncHubSpot(options: { limit?: number; fetchImpl?: HubSpotFetch; now?: Date; initialFrom?: Date } = {}) {
   if (!hubSpotEnabled()) return { skipped: "HubSpot non configurato" };
   const owner = randomUUID();
   const locked = await getDb()
@@ -96,11 +96,11 @@ export async function syncHubSpot(options: { limit?: number; fetchImpl?: HubSpot
   }
 }
 
-async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now?: Date }) {
+async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now?: Date; initialFrom?: Date }) {
   const now = options.now ?? new Date();
   const limit = options.limit ?? 25;
   const stored = await hubSpotSyncState();
-  const state: HubSpotSyncState = stored ?? { after: process.env.HUBSPOT_SYNC_FROM?.trim() || now.toISOString(), done: [], attempts: {}, failed: [] };
+  const state: HubSpotSyncState = stored ?? { after: process.env.HUBSPOT_SYNC_FROM?.trim() || (options.initialFrom ?? now).toISOString(), done: [], attempts: {}, failed: [] };
   const from = new Date(state.after ?? 0);
   const rows = await getDb()
     .select()
@@ -157,6 +157,7 @@ async function handleEvent(ctx: Ctx, event: Event) {
   const p = event.payload as Record<string, unknown>;
   if (event.type === "lead.created") return leadCreated(ctx, String(p.leadId), (p.dealId as string | null) ?? null, (p.source as string | null) ?? null);
   if (event.type === "quote.accepted") return quoteAccepted(ctx, String(p.quoteId), (p.tier as string | null) ?? null);
+  if (event.type === "checkout.status_changed") return checkoutStatus(ctx, String(p.quoteId), String(p.orderId), String(p.status));
   if (event.type === "payment.confirmed") return paymentConfirmed(ctx, String(p.quoteId), String(p.kind), Number(p.sequence ?? 1), Number(p.amountCents ?? 0));
   if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null, (p.opsStatus as string | null) ?? null);
   if (event.type === "consent.changed") return consentChanged(ctx, String(p.leadId));
@@ -330,6 +331,21 @@ async function quoteAccepted(ctx: Ctx, quoteId: string, tier: string | null) {
   await updateDeal(ctx.client, deal.id, onlyAvailable({ dealstage: hubSpotConfig().acceptedStage, ...(pkg ? { amount: pkg.total.toFixed(2) } : {}), proemios_quote_id: quoteId, proemios_servizio: q.service, proemios_pacchetto: pkg?.name ?? tier, proemios_stato: "contratto accettato, acconto da pagare", ...scoreProps(q.lead), proemios_prossima_azione: "Seguire il pagamento dell'acconto" }, ctx.available.deals), contactId);
 }
 
+/** Rilegge l'ordine: un evento vecchio non può far apparire un incasso confermato come carrello abbandonato. */
+async function checkoutStatus(ctx: Ctx, quoteId: string, orderId: string, status: string) {
+  const q = await quoteContext(quoteId);
+  if (!q) return;
+  const [order] = await getDb().select().from(paymentOrders).where(and(eq(paymentOrders.id, orderId), eq(paymentOrders.quoteId, quoteId)));
+  if (!order) return;
+  const orders = await getDb().select().from(paymentOrders).where(eq(paymentOrders.quoteId, quoteId)).orderBy(desc(paymentOrders.createdAt));
+  if (orders[0]?.id !== orderId || orders.some(o => o.status === "paid")) return;
+  const label = order.status === "expired" ? "Sessione scaduta" : order.status === "failed" ? "Pagamento fallito" : order.status === "pending" ? (status === "abandoned" ? "In sospeso oltre 24 ore" : "Checkout avviato") : null;
+  if (!label) return;
+  const contactId = await contactFor(ctx, q.lead);
+  const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
+  await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_checkout_stato: label, proemios_checkout_aggiornato: ctx.now.toISOString() }, ctx.available.deals), null);
+}
+
 async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequence: number, amountCents: number) {
   const q = await quoteContext(quoteId);
   if (!q) return;
@@ -338,7 +354,7 @@ async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequenc
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
   const euro = (amountCents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2 });
   const label = kind === "deposit" ? "acconto" : `saldo${sequence > 1 ? ` (rata ${sequence})` : ""}`;
-  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da Stripe`, proemios_stato: kind === "deposit" ? "acconto incassato" : "saldo incassato" };
+  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da Stripe`, proemios_checkout_stato: "Incasso verificato", proemios_checkout_aggiornato: ctx.now.toISOString(), proemios_stato: kind === "deposit" ? "acconto incassato" : "saldo incassato" };
   if (kind === "deposit") Object.assign(props, { dealstage: cfg.wonStage, closedate: ctx.now.toISOString(), ...(q.pkg ? { amount: q.pkg.total.toFixed(2), proemios_pacchetto: q.pkg.name } : {}), proemios_servizio: q.service });
   await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), contactId);
   if (kind !== "deposit") return;

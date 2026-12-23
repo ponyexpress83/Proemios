@@ -53,15 +53,15 @@ describe("redesign della homepage", () => {
     expect(header).not.toContain("Richiedi preventivo");
   });
   it("C · la hero contiene «Calcola il tuo preventivo»", () => {
-    expect(actions).toMatch(/<a[^>]*href="\/preventivo"[^>]*>Calcola il tuo preventivo/);
+    expect(actions).toMatch(/<a[^>]*href="\/preventivo"[^>]*>Scopri il percorso giusto per il tuo progetto/);
   });
   it("D · la hero contiene «Analizza il tuo testo»", () => {
-    expect(actions).toContain("Analizza il tuo testo");
+    expect(actions).toContain("Analizza il tuo manoscritto");
   });
   it("E · la CTA secondaria porta a /analisi-manoscritto", () => {
-    expect(actions).toMatch(/<a[^>]*href="\/analisi-manoscritto"[^>]*>Analizza il tuo testo/);
+    expect(actions).toMatch(/<a[^>]*href="\/analisi-manoscritto"[^>]*>Analizza il tuo manoscritto/);
     const links = [...actions.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    expect(links).toEqual(["/preventivo", "/analisi-manoscritto"]);
+    expect(links).toEqual(["/analisi-manoscritto", "/preventivo"]);
   });
   it("F · «Parla con un editor» non è più la CTA secondaria della hero", () => {
     expect(hero).not.toContain("Parla con un editor");

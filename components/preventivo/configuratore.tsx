@@ -86,7 +86,7 @@ function track(name: string, quoteId?: string) {
  * modificabili e non si chiedono due volte. Importi e acquistabilità li
  * decide sempre il server.
  */
-export function Configuratore({ precompilato, demoMode = false, analysisReady = false, accountsReady = true, purchaseReady = true, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; accountsReady?: boolean; purchaseReady?: boolean; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
+export function Configuratore({ precompilato, demoMode = false, analysisReady = false, accountsReady = true, purchaseReady = true, leadCaptureReady = true, calendarUrl = null, whatsappUrl = null, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; accountsReady?: boolean; purchaseReady?: boolean; leadCaptureReady?: boolean; calendarUrl?: string | null; whatsappUrl?: string | null; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [analysisReport, setAnalysisReport] = useState<ReportCompleto | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
@@ -286,7 +286,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
     }
   }
   async function calcola() {
-    if (!pricingInput) return;
+    if (!pricingInput || !leadCaptureReady) return;
     const validation = contattoPreventivoSchema.safeParse(s);
     if (!validation.success) {
       const errors: Record<string, string> = {};
@@ -367,7 +367,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
                   : "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto e ti ricontatta."}
           </p>
         </div>
-        <RisultatoPreventivo esito={risultato.esito} quoteId={risultato.quoteId} commercialState={risultato.commercialState} expiresAt={risultato.expiresAt} demo={risultato.demo} dettagli={risultato.dettagli} accountsReady={accountsReady} purchaseReady={purchaseReady} />
+        <RisultatoPreventivo esito={risultato.esito} quoteId={risultato.quoteId} commercialState={risultato.commercialState} expiresAt={risultato.expiresAt} demo={risultato.demo} dettagli={risultato.dettagli} accountsReady={accountsReady} purchaseReady={purchaseReady} calendarUrl={calendarUrl} whatsappUrl={whatsappUrl} consultationThresholdCents={catalog.consultationThresholdCents} complexProject={pathKind === "complex"} />
       </div>
     );
   }
@@ -406,6 +406,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             <p className="prosa text-stampa">Completa le risposte per vedere la stima.</p>
           )}
           <Filetto className="my-8" tono="carta" />
+          {!leadCaptureReady ? <p role="status" className="prosa text-stampa">La stima è disponibile, ma il salvataggio online non è ancora attivo. Scrivici a <a className="underline" href="mailto:info@proemios.io">info@proemios.io</a> per proseguire.</p> : <>
           <h3 className="font-display text-inchiostro text-xl">Salva la proposta e continua</h3>
           <p className="glossa text-stampa mt-1 mb-5">Ti scriviamo per ritrovarla quando vuoi. Il telefono è facoltativo: ti chiamiamo o scriviamo su WhatsApp solo se lo scegli tu.</p>
           <div className="space-y-5">
@@ -428,6 +429,8 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             <Bottone variante="secondario" misura="grande" onClick={back} disabled={invio}>← {UI.indietro}</Bottone>
             <Bottone variante="primario" misura="grande" onClick={calcola} disabled={invio || !anteprima}>{invio ? UI.caricamento : "Salva la proposta e continua →"}</Bottone>
           </div>
+          </>}
+          {!leadCaptureReady && <Bottone variante="secondario" onClick={back}>← {UI.indietro}</Bottone>}
         </div>
         <Riepilogo anteprima={anteprima} demoMode={demoMode} statoTesto={s.statoTesto} dettagli={dettagli} singolo={s.soloServizio} />
       </div>

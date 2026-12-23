@@ -116,6 +116,8 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
     { name: "proemios_servizio", label: "Proemios: servizio" },
     { name: "proemios_pacchetto", label: "Proemios: pacchetto" },
     { name: "proemios_stato", label: "Proemios: stato commerciale" },
+    { name: "proemios_checkout_stato", label: "Proemios: stato del checkout" },
+    { name: "proemios_checkout_aggiornato", label: "Proemios: aggiornamento checkout" },
     { name: "proemios_incassi", label: "Proemios: incassi verificati" },
     { name: "proemios_project_id", label: "Proemios: progetto" },
     { name: "proemios_stato_produzione", label: "Proemios: stato della produzione" },

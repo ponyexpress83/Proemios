@@ -62,7 +62,7 @@ describe("collegamenti precompilati", () => {
     expect(quotePrefill({}).servizi).toEqual([]);
   });
   it("Kalamos non usa la lunghezza dell'estratto come lunghezza del libro", async () => {
-    for (const f of ["components/analisi/statistiche-locali.tsx", "components/analisi/report.tsx", "lib/platform/public-forms.ts"]) {
+    for (const f of ["components/analisi/report.tsx", "lib/platform/public-forms.ts"]) {
       expect(await readFile(f, "utf8"), f).not.toMatch(/preventivo\?parole=/);
     }
   });

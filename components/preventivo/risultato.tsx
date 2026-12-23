@@ -9,7 +9,8 @@ import { Filetto, Etichetta, cx } from "@/components/ui/primitivi";
 import { euro, numero } from "@/lib/format";
 import { PREVENTIVO } from "@/config/copy";
 import type { QuoteResult } from "@/lib/pricing";
-import { euroCents, withVat, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { defaultServiceCatalog, euroCents, withVat, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { trackEvent } from "@/lib/analytics";
 import { Costi, Importi, vociPacchetto } from "./costi";
 
 /**
@@ -17,14 +18,17 @@ import { Costi, Importi, vociPacchetto } from "./costi";
  * riproposto dopo registrazione o accesso; il percorso interno di ritorno
  * porta alla pagina di conferma con la scelta ancora presente.
  */
-export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true, purchaseReady = true }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean; purchaseReady?: boolean }) {
+export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true, purchaseReady = true, calendarUrl = null, consultationThresholdCents = defaultServiceCatalog.consultationThresholdCents, complexProject, whatsappUrl = null }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean; purchaseReady?: boolean; calendarUrl?: string | null; consultationThresholdCents?: number; complexProject?: boolean; whatsappUrl?: string | null }) {
   const [chosen, setChosen] = useState<string | null>(esito.packages.find((p) => p.recommended)?.tier ?? null);
   // Senza area autore attiva la vendita è assistita: niente account né pagamento online.
   // Acquisto diretto solo se pagamento e accettazione sono attivi sul server; altrimenti si chiede la proposta.
   const offer = commercialState === "offer" && accountsReady && purchaseReady;
   // Sotto la soglia e per i progetti standard non serve una videocall: basta la verifica di fattibilità.
-  const direct = dettagli?.journey === "direct";
   const consigliato = esito.packages.find((p) => p.recommended);
+  const selected = esito.packages.find((p) => p.tier === chosen) ?? consigliato;
+  const selectedNet = dettagli && selected ? withVat(Math.round(selected.total * 100) + dettagli.extrasSummary.pricedCents, dettagli.vat).netCents : null;
+  const aboveThreshold = selectedNet !== null && selectedNet >= consultationThresholdCents;
+  const direct = Boolean(dettagli && (complexProject === undefined ? dettagli.journey === "direct" : !complexProject) && !aboveThreshold);
   const pacchetti = esito.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i);
   const ritorno = (tier: string) => `/area-autore/conferma/${quoteId}?pacchetto=${tier}`;
   const registration = (tier: string) => `/registrati?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
@@ -43,11 +47,16 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
             {offer
               ? `Crea l'account (o accedi): ritrovi questa proposta con il pacchetto scelto e paghi l'acconto in una pagina sola.${expiresAt ? ` La proposta vale fino al ${new Date(expiresAt).toLocaleDateString("it-IT")}.` : ""}`
               : direct
-                ? "Per un progetto come questo non serve una videocall: il team controlla che il lavoro sia fattibile nei tempi indicati e ti manda la proposta da confermare. Se preferisci parlarne, la call resta gratuita."
+                ? "Per un progetto come questo non serve una videocall: il team controlla che il lavoro sia fattibile nei tempi indicati e ti manda la proposta da confermare. Puoi scriverci per qualsiasi dubbio, senza dover prenotare una call."
                 : "Per i progetti editoriali la call resta gratuita: guardiamo il testo, capiamo cosa serve davvero e, se il lavoro è più semplice della stima, adeguiamo il prezzo."}
           </p>
         </div>
-        <BottoneLink href={`/contatti?quote=${encodeURIComponent(quoteId)}`} variante={offer || direct ? "secondario" : "primario"} className="mt-5 shrink-0 sm:mt-0">Richiedi una call</BottoneLink>
+        <div className="mt-5 flex shrink-0 flex-col gap-3 sm:mt-0">
+          <BottoneLink href={`/contatti?quote=${encodeURIComponent(quoteId)}`} variante={offer || direct ? "secondario" : "primario"}>{direct ? "Scrivi al team" : "Richiedi un colloquio"}</BottoneLink>
+          {aboveThreshold && calendarUrl && !demo && <a className="text-sm underline" href={calendarUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent("consultation_clicked")}>Prenota una call gratuita</a>}
+          {whatsappUrl && !demo && <a className="text-sm underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent("whatsapp_clicked")}>Scrivi su WhatsApp Business</a>}
+          {!demo && <a className="text-sm underline" href="mailto:info@proemios.io">Scrivi via email</a>}
+        </div>
       </div>
 
       <div className={cx("grid gap-5", pacchetti.length >= 3 ? "lg:grid-cols-3" : pacchetti.length === 2 ? "lg:grid-cols-2" : "")} role="group" aria-label="I pacchetti">
@@ -91,6 +100,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
         </p>
       )}
 
+      <p className="glossa text-stampa mt-6">Se preferisci dilazionare la spesa, puoi chiedere al team quali opzioni di pagamento rateale sono disponibili per la tua proposta.</p>
       <Filetto className="mt-10" tono="carta" />
       <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr] sm:gap-10">
         <dl className="flex gap-8">

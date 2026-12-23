@@ -69,12 +69,12 @@ function Hero() {
           </h1>
           <p className="ar-hero__lead">{HERO.lead}</p>
           <div className="ar-hero__actions" data-testid="hero-actions">
-            <Link href="/preventivo" className="hp-btn hp-btn--primary ar-cta">
-              Calcola il tuo preventivo <ArrowRight size={22} aria-hidden />
+            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary ar-cta">
+              Analizza il tuo manoscritto <ArrowRight size={22} aria-hidden />
             </Link>
-            <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro ar-cta ar-cta--seconda">Analizza il tuo testo</Link>
+            <Link href="/preventivo" className="hp-btn ar-btn--chiaro ar-cta ar-cta--seconda">Scopri il percorso giusto per il tuo progetto</Link>
           </div>
-          <p className="ar-hero__nota">{HERO.note}</p>
+          <p className="ar-hero__nota">Analisi gratuita dell’estratto nel browser · Stima senza registrazione</p>
           <ul className="ar-hero__facts">
             {HERO.facts.map((f) => <li key={f}>{f}</li>)}
           </ul>
@@ -171,7 +171,7 @@ function Kalamos() {
             <li><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</li>
             <li><strong>Decidi tu il seguito.</strong> Report via email, parere di un editor o preventivo.</li>
           </ol>
-          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo testo</Link>
+          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza gratuitamente il manoscritto</Link>
           <p className="ar-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
         </div>
         {rows.length > 0 && (
@@ -343,8 +343,8 @@ function FinalCta() {
           Il prossimo capitolo è <Sottolineato>il tuo</Sottolineato>.
         </h2>
         <div className="ar-final__actions">
-          <Link href="/preventivo" className="hp-btn hp-btn--primary">Calcola il tuo preventivo</Link>
-          <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro">Analizza il tuo testo</Link>
+          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo manoscritto</Link>
+          <Link href="/preventivo" className="hp-btn ar-btn--chiaro">Scopri il percorso giusto</Link>
           <Link href="/contatti?motivo=consulenza&tipo=conoscitivo" className="hp-link hp-link--light">Richiedi un colloquio gratuito</Link>
         </div>
         <Credito id="biblioteca" chiaro />
@@ -357,15 +357,15 @@ export function ArteHomePage() {
   return (
     <div className="hp hp-arte">
       <Hero />
+      <Kalamos />
       <Paths />
       <Services />
       <Pencils />
       <QuoteSection />
-      <Kalamos />
       <Method />
       <Magazine />
       <FinalCta />
-      <MobileCta />
+      <MobileCta analysisFirst />
     </div>
   );
 }

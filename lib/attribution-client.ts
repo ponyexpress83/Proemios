@@ -9,7 +9,7 @@
  * data della prima visita; ultima origine nota per UTM, click id e campagna.
  * Cambio di dispositivo, nuova sessione o consenso negato = origine sconosciuta.
  */
-import type { LeadAttribution } from "./attribution";
+import { attributionLandingPath, attributionReferrer, sanitizeAttribution, type LeadAttribution } from "./attribution";
 
 const KEY = "proemios-attribution-v1", VISITOR = "proemios-visitor-v1";
 const PARAMS: Record<string, keyof LeadAttribution> = { utm_source: "utmSource", utm_medium: "utmMedium", utm_campaign: "utmCampaign", utm_content: "utmContent", utm_term: "utmTerm", gclid: "gclid", fbclid: "fbclid", pc: "campaignId" };
@@ -21,19 +21,19 @@ export function captureSessionAttribution(href = typeof location !== "undefined"
   try {
     const url = new URL(href);
     const existing = readSessionAttribution() ?? {};
-    const next: LeadAttribution = { ...existing, landingPath: existing.landingPath ?? `${url.pathname}${url.search}`.slice(0, 500), referrer: existing.referrer ?? (document.referrer.slice(0, 500) || undefined), firstSeenAt: existing.firstSeenAt ?? new Date().toISOString() };
+    const next: LeadAttribution = { ...existing, landingPath: existing.landingPath ?? attributionLandingPath(url.pathname), referrer: existing.referrer ?? attributionReferrer(document.referrer), firstSeenAt: existing.firstSeenAt ?? new Date().toISOString() };
     let campaign = false;
     for (const [param, key] of Object.entries(PARAMS)) {
       const value = url.searchParams.get(param)?.trim();
       if (value) { next[key] = value.slice(0, 500); campaign = true; }
     }
     if (!campaign && Object.keys(existing).length) return;
-    sessionStorage.setItem(KEY, JSON.stringify(next));
+    sessionStorage.setItem(KEY, JSON.stringify(sanitizeAttribution(next)));
   } catch { /* la misurazione non blocca mai la pagina */ }
 }
 export function readSessionAttribution(): LeadAttribution | null {
   if (!allowed()) return null;
-  try { const raw = sessionStorage.getItem(KEY); return raw ? (JSON.parse(raw) as LeadAttribution) : null; } catch { return null; }
+  try { const raw = sessionStorage.getItem(KEY); return raw ? sanitizeAttribution(JSON.parse(raw)) : null; } catch { return null; }
 }
 /** Chiave di sessione anonima per contare passi e abbandoni del configuratore: vive quanto la scheda. */
 export function sessionVisitorKey(): string | undefined {

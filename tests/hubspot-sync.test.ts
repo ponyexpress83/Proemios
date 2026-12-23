@@ -191,6 +191,43 @@ describe("HubSpot: from platform events to the sales CRM", () => {
     try { expect(await syncHubSpot({ fetchImpl: hs.fetch })).toEqual({ skipped: "HubSpot non configurato" }); } finally { process.env.HUBSPOT_ACCESS_TOKEN = token; }
   });
 
+  it("tracks checkout attempts and abandoned orders without treating them as sales", async () => {
+    const t0 = new Date();
+    const [order] = await db.insert(platform.paymentOrders).values({ quoteId, authorId: sellerId, tier: "consigliato", amountCents: 88000, status: "pending", createdAt: new Date(t0.getTime() - 25*3600000) }).returning();
+    try {
+      const hs = fakeHubSpot();
+      await emit("checkout.status_changed", "test-checkout-started", { quoteId, orderId: order!.id, status: "started" }, t0);
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+      const deal = [...hs.s.deals.values()][0]!;
+      expect(deal.properties.proemios_checkout_stato).toBe("Checkout avviato");
+      expect(deal.properties.dealstage).not.toBe("closedwon");
+      await emit("checkout.status_changed", "test-abandoned", { quoteId, orderId: order!.id, status: "abandoned" }, new Date(t0.getTime()+1000));
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect(deal.properties.proemios_checkout_stato).toBe("In sospeso oltre 24 ore");
+      await db.update(platform.paymentOrders).set({ status: "expired" }).where(eq(platform.paymentOrders.id, order!.id));
+      await emit("checkout.status_changed", "test-expired", { quoteId, orderId: order!.id, status: "expired" }, new Date(t0.getTime()+2000));
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect(deal.properties.proemios_checkout_stato).toBe("Sessione scaduta");
+      await db.update(platform.paymentOrders).set({ status: "paid" }).where(eq(platform.paymentOrders.id, order!.id));
+      await emit("payment.confirmed", "test-paid", { quoteId, kind: "deposit", sequence: 1, amountCents: 88000 }, new Date(t0.getTime()+3000));
+      await emit("checkout.status_changed", "test-stale", { quoteId, orderId: order!.id, status: "abandoned" }, new Date(t0.getTime()+4000));
+      await syncHubSpot({ fetchImpl: hs.fetch, now: t0 });
+      expect(deal.properties.proemios_checkout_stato).toBe("Incasso verificato");
+      expect(deal.properties.dealstage).toBe("closedwon");
+    } finally { await db.delete(platform.paymentOrders).where(eq(platform.paymentOrders.id, order!.id)); }
+  });
+
+  it("includes the first request but excludes older events when initialized from its start", async () => {
+    const from = process.env.HUBSPOT_SYNC_FROM; delete process.env.HUBSPOT_SYNC_FROM;
+    const t0 = new Date();
+    try {
+      await emit("lead.created", "old-request", { leadId, dealId }, new Date(t0.getTime()-2000));
+      await emit("lead.created", "first-request", { leadId, dealId }, new Date(t0.getTime()+100));
+      const hs = fakeHubSpot();
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, initialFrom: t0, now: new Date(t0.getTime()+1000) })).toMatchObject({ processed: 1, failed: 0 });
+    } finally { process.env.HUBSPOT_SYNC_FROM = from; }
+  });
+
   it("never operates on a portal other than the authorized one, and consumes no events while blocked", async () => {
     const t0 = new Date("2026-11-12T09:00:00Z");
     await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);

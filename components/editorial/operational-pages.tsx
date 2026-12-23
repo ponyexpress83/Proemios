@@ -1,5 +1,7 @@
 import type { CustomProjectKind } from "@/lib/custom-projects";
 import { featureEnabled } from "@/lib/platform/launch";
+import { checkoutAvailable } from "@/lib/platform/payments";
+import { publicFormReady } from "@/lib/platform/public-forms";
 import { demoAttiva } from "@/lib/demo";
 import type { QuotePrefill } from "@/lib/quote-brief";
 import { Eyebrow } from "./elements";
@@ -14,8 +16,11 @@ import type { ServiceCatalog, VatPolicy } from "@/lib/service-catalog";
 import { analysisConfigured } from "@/lib/platform/analysis";
 import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
+import { BRAND } from "@/config/brand";
+import { configuredWhatsapp, whatsappHref } from "@/lib/whatsapp";
 import { WhatsappInline } from "@/components/marketing/whatsapp-inline";
 export function QuotePage({ precompilato, catalog, vat }: { precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
+  const whatsapp = configuredWhatsapp(publicEnv.NEXT_PUBLIC_WHATSAPP_NUMBER, BRAND.whatsapp);
   return (
     <section className="operative quote-operative">
       <div className="container">
@@ -36,7 +41,10 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
             demoMode={demoAttiva()}
             analysisReady={demoAttiva() || analysisConfigured()}
             accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
-            purchaseReady={demoAttiva() || (featureEnabled("checkout") && featureEnabled("contracts"))}
+            purchaseReady={demoAttiva() || (checkoutAvailable() && featureEnabled("contracts"))}
+            leadCaptureReady={demoAttiva() || publicFormReady()}
+            calendarUrl={publicEnv.NEXT_PUBLIC_CALENDAR_URL ?? null}
+            whatsappUrl={whatsapp ? whatsappHref(whatsapp, "/preventivo") : null}
             retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}
@@ -65,7 +73,7 @@ export function AnalysisPage({ retention }: { retention: number }) {
           </p>
         </div>
         <div className="operative-surface">
-          <StatisticheLocali />
+          <StatisticheLocali reportReady={demoAttiva() || publicFormReady()} />
           <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
           {(demoAttiva() || analysisConfigured()) && (
             <>
@@ -154,7 +162,7 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progett
               Raccontaci di cosa hai bisogno: il primo messaggio può essere breve.
             </p>
           )}
-          {publicEnv.NEXT_PUBLIC_CALENDAR_URL && (
+          {!quote && publicEnv.NEXT_PUBLIC_CALENDAR_URL && (
             <Link
               href={publicEnv.NEXT_PUBLIC_CALENDAR_URL}
               className="button secondary"
@@ -166,7 +174,7 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progett
         </div>
         <div className="form-card">
           <FormDemoNotice />
-          <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} consulenze={consulenze} tipoConsulenza={tipoConsulenza} progettoIniziale={progetto} />
+          {(demoAttiva() || publicFormReady()) ? <ModuloContatto motivo={motivo} quote={quote} demoMode={demoAttiva()} consulenze={consulenze} tipoConsulenza={tipoConsulenza} progettoIniziale={progetto} /> : <p role="status">Il modulo online non è ancora disponibile. Scrivici a <a href="mailto:info@proemios.io">info@proemios.io</a>.</p>}
           <WhatsappInline pathname="/contatti" />
         </div>
       </div>

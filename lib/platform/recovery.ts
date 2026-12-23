@@ -7,6 +7,7 @@ import { quoteRecords, leadOwnership, leadActivities, paymentOrders, emailOutbox
 import { impaginaEmail, esc } from "@/lib/email";
 import { appOrigin } from "./config";
 import { protectMailHtml } from "./mail";
+import { emitEvent } from "./crm-relations";
 import { getSetting } from "./crm";
 import { pipelineState, type PipelineState } from "./pipeline";
 import { changeConsent, consentState, emailOfLead, preferencesFooter, promotionalAllowed, requestContactAllowed } from "./consent";
@@ -113,6 +114,11 @@ export async function runRecovery(now = new Date()): Promise<RecoveryResult> {
     const [withdrawn] = await getDb().select({ id: contracts.id }).from(contracts).where(and(eq(contracts.quoteId, row.quote.id), sql`${contracts.withdrawalRequestedAt} is not null`)).limit(1);
     if (withdrawn) continue;
     const abandonedAt = orders.filter((o) => ["pending", "failed", "expired"].includes(o.status)).map((o) => o.createdAt).sort((a, b) => a.getTime() - b.getTime())[0] ?? row.order.createdAt;
+    // Segnale CRM distinto dal messaggio: non presuppone che l'utente abbia consentito al marketing.
+    const latest = [...orders].sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+    if (latest?.status === "pending" && now.getTime() - latest.createdAt.getTime() >= 24 * HOUR) {
+      await emitEvent(getDb(), "checkout.status_changed", `${latest.id}:abandoned`, row.quote.id, { quoteId: row.quote.id, orderId: latest.id, status: "abandoned" });
+    }
     const since = await getDb().select().from(leadActivities).where(and(eq(leadActivities.leadId, row.lead.id), gte(leadActivities.createdAt, abandonedAt))).orderBy(leadActivities.createdAt);
     // Fermi: risposta della persona, presa in carico del venditore, stato manuale chiuso o in negoziazione.
     // Un cambio di preferenze non è una risposta: lo gestisce il controllo dei permessi per finalità prima di ogni invio.

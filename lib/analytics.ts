@@ -12,6 +12,7 @@ export type ConversionEvent =
   | "checkout_opened"
   | "quote_generated"
   | "consultation_clicked"
+  | "whatsapp_clicked"
   | "lead_submitted"
   | "manuscript_analysis_completed"
   | "purchase";
