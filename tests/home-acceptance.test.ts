@@ -20,7 +20,7 @@ const { defaultConsultationCatalog } = await import("@/lib/consultations");
 
 // La homepage pubblica è la proposta D «The Art of Publishing» (app/page.tsx).
 const home = renderToStaticMarkup(createElement(ArteHomePage));
-const hero = home.slice(home.indexOf('class="ar-hero"'), home.indexOf('class="ar-sez ar-pencils"'));
+const hero = home.slice(home.indexOf('class="ar-hero"'), home.indexOf('id="analisi-gratuita"'));
 const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'), hero.indexOf("ar-hero__facts"));
 const header = renderToStaticMarkup(createElement(Header, {}));
 
@@ -48,20 +48,21 @@ describe("redesign della homepage", () => {
     expect(home).toContain("Ogni libro è diverso.");
     expect(home).toContain("Scopri quanto costa il tuo progetto");
   });
-  it("B · l'intestazione contiene «Calcola il preventivo» verso /preventivo", () => {
-    expect(header).toMatch(/<a[^>]*href="\/preventivo"[^>]*>Calcola il preventivo/);
+  it("B · l'intestazione mette in evidenza l’analisi e conserva il preventivo nella navigazione", () => {
+    expect(header).toMatch(/<a[^>]*href="\/analisi-manoscritto"[^>]*>Analizza il manoscritto/);
+    expect(header).toMatch(/<a[^>]*href="\/preventivo"[^>]*>Preventivo/);
     expect(header).not.toContain("Richiedi preventivo");
   });
-  it("C · la hero contiene «Calcola il tuo preventivo»", () => {
-    expect(actions).toMatch(/<a[^>]*href="\/preventivo"[^>]*>Calcola il tuo preventivo/);
+  it("C · la CTA principale porta all’analisi gratuita", () => {
+    expect(actions).toMatch(/<a[^>]*href="\/analisi-manoscritto"[^>]*>Analizza il tuo manoscritto/);
   });
-  it("D · la hero contiene «Analizza il tuo testo»", () => {
-    expect(actions).toContain("Analizza il tuo testo");
+  it("D · la CTA secondaria comunica il percorso", () => {
+    expect(actions).toContain("Scopri il percorso giusto per il tuo progetto");
   });
-  it("E · la CTA secondaria porta a /analisi-manoscritto", () => {
-    expect(actions).toMatch(/<a[^>]*href="\/analisi-manoscritto"[^>]*>Analizza il tuo testo/);
+  it("E · l’analisi precede il preventivatore, che resta raggiungibile", () => {
+    expect(actions).toMatch(/<a[^>]*href="\/preventivo"[^>]*>Scopri il percorso giusto per il tuo progetto/);
     const links = [...actions.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    expect(links).toEqual(["/preventivo", "/analisi-manoscritto"]);
+    expect(links).toEqual(["/analisi-manoscritto", "/preventivo"]);
   });
   it("F · «Parla con un editor» non è più la CTA secondaria della hero", () => {
     expect(hero).not.toContain("Parla con un editor");
@@ -70,8 +71,9 @@ describe("redesign della homepage", () => {
   it("G · Kalamos ha una sezione dedicata con la sua CTA", () => {
     expect(home).toContain('id="analisi-gratuita"');
     expect(home).toContain("Il tuo manoscritto è pronto per il");
-    // Da dicembre 2026 Kalamos viene dopo il preventivo e prima del metodo.
-    const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("ar-method"));
+    // Kalamos precede i percorsi e il preventivo.
+    expect(home.indexOf('id="analisi-gratuita"')).toBeLessThan(home.indexOf('id="percorsi"'));
+    const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf('id="percorsi"'));
     expect(section).toMatch(/href="\/analisi-manoscritto"/);
     expect(section).toContain("non viene inviato né salvato");
   });

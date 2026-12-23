@@ -9,7 +9,7 @@ import { services, paths } from "@/lib/editorial-content";
 const nav: [string, string][] = [
   ["Servizi", "/servizi"],
   ["Percorsi", "/percorsi"],
-  ["Analisi gratuita", "/analisi-manoscritto"],
+  ["Preventivo", "/preventivo"],
   ["Il nostro metodo", "/come-funziona"],
   ["Guide e risorse", "/blog"],
 ];
@@ -64,8 +64,8 @@ export function Header({ accountsReady = false }: { analysisReady?: boolean; acc
                 Area autori
               </Link>
             )}
-            <Link className="button small header-cta" href="/preventivo">
-              Calcola il preventivo <ArrowRight size={15} aria-hidden />
+            <Link className="button small header-cta" href="/analisi-manoscritto">
+              Analizza il manoscritto <ArrowRight size={15} aria-hidden />
             </Link>
             <button
               ref={menuButton}
@@ -87,11 +87,8 @@ export function Header({ accountsReady = false }: { analysisReady?: boolean; acc
                 <ArrowRight size={18} />
               </Link>
             ))}
-            <Link href="/preventivo" className="button" onClick={() => setOpen(false)}>
-              Calcola il preventivo <ArrowRight size={18} aria-hidden />
-            </Link>
-            <Link href="/analisi-manoscritto" className="button secondary" onClick={() => setOpen(false)}>
-              Analizza il tuo testo
+            <Link href="/analisi-manoscritto" className="button" onClick={() => setOpen(false)}>
+              Analizza il tuo manoscritto <ArrowRight size={18} aria-hidden />
             </Link>
             <div className="mobile-nav__secondary">
               {secondary.map(([n, h]) => (
