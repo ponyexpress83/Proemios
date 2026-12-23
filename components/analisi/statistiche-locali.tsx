@@ -66,8 +66,9 @@ export function StatisticheLocali() {
             <p className="font-lettura text-stampa mt-1 text-sm">Sono misure statistiche. Non sono una valutazione editoriale professionale: non giudicano trama, voce, struttura o qualità. E non permettono di stabilire in modo affidabile se un testo è stato scritto con l&rsquo;intelligenza artificiale: nessuna statistica di questo tipo può farlo.</p>
           </div>
           {!SHOWCASE_MODE && <ReportEmail stats={stats} />}
-          <div className="mt-6 flex flex-wrap gap-3">
-            <BottoneLink href={"/preventivo" as Route}>Calcola il preventivo →</BottoneLink>
+          <p className="prosa text-stampa mt-6 text-sm">Vuoi capire quale lavorazione può aiutare il tuo libro? Esplora il preventivatore e ottieni una stima indicativa, oppure chiedi un parere professionale.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <BottoneLink href={"/preventivo" as Route}>Scopri il costo del tuo progetto →</BottoneLink>
             <BottoneLink href={"/contatti?motivo=consulenza&tipo=manoscritto" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>
           </div>
         </div>

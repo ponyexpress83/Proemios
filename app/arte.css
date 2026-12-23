@@ -195,9 +195,19 @@ body:has(#mobile-nav) .proemios-public .mobile-cta {
 }
 .hp-arte .ar-hero__actions .ar-cta--seconda {
   min-height: 74px;
-  padding: 0 32px;
+  padding: 12px 24px;
   font-size: 1.14rem;
   font-weight: 500;
+}
+.hp-arte :is(.ar-hero__actions, .ar-final__actions, .ar-calamo) .hp-btn {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+.hp-arte .ar-hero__actions .hp-btn svg {
+  flex-shrink: 0;
 }
 .hp-arte .ar-cta.hp-btn--primary:hover {
   background: #ff7c66;

@@ -69,12 +69,12 @@ function Hero() {
           </h1>
           <p className="ar-hero__lead">{HERO.lead}</p>
           <div className="ar-hero__actions" data-testid="hero-actions">
-            <Link href="/preventivo" className="hp-btn hp-btn--primary ar-cta">
-              Calcola il tuo preventivo <ArrowRight size={22} aria-hidden />
+            <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary ar-cta">
+              Analizza il tuo manoscritto <ArrowRight size={22} aria-hidden />
             </Link>
-            <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro ar-cta ar-cta--seconda">Analizza il tuo testo</Link>
+            <Link href="/preventivo" className="hp-btn ar-btn--chiaro ar-cta ar-cta--seconda">Scopri il percorso giusto per il tuo progetto</Link>
           </div>
-          <p className="ar-hero__nota">{HERO.note}</p>
+          <p className="ar-hero__nota">Analisi gratuita dell’estratto nel browser · Stima senza registrazione</p>
           <ul className="ar-hero__facts">
             {HERO.facts.map((f) => <li key={f}>{f}</li>)}
           </ul>
@@ -153,13 +153,13 @@ function Kalamos() {
       <div className="hp-wrap ar-calamo__grid">
         <div className="ar-calamo__copy">
           <h2 id="hp-calamo-title" className="ar-title">Il tuo manoscritto è pronto per il prossimo passo?</h2>
-          <p><strong className="ar-calamo__nome">Kalamos</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
+          <p>Con <strong className="ar-calamo__nome">Kalamos</strong> scopri gratuitamente come si presenta un estratto del tuo manoscritto: leggibilità, ripetizioni, lunghezza delle frasi e altri indicatori utili per orientarti. Non serve registrarti.</p>
           <ol className="ar-passi">
-            <li><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</li>
-            <li><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</li>
-            <li><strong>Decidi tu il seguito.</strong> Richiedi un parere editoriale o calcola una stima.</li>
+            <li><strong>Parti da un estratto.</strong> Incolla alcune pagine o scegli un file TXT o DOCX. Resta nel tuo browser: non viene inviato né salvato.</li>
+            <li><strong>Leggi i risultati.</strong> Ogni indicatore è spiegato: ti aiuta a capire quali aspetti approfondire.</li>
+            <li><strong>Scegli il prossimo passo.</strong> Scopri il costo del percorso editoriale o richiedi il parere di un editor.</li>
           </ol>
-          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo testo</Link>
+          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza gratuitamente il manoscritto</Link>
           <p className="ar-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
         </div>
         {rows.length > 0 && (
@@ -331,8 +331,8 @@ function FinalCta() {
           Il prossimo capitolo è <Sottolineato>il tuo</Sottolineato>.
         </h2>
         <div className="ar-final__actions">
-          <Link href="/preventivo" className="hp-btn hp-btn--primary">Calcola il tuo preventivo</Link>
-          <Link href="/analisi-manoscritto" className="hp-btn ar-btn--chiaro">Analizza il tuo testo</Link>
+          <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza il tuo manoscritto</Link>
+          <Link href="/preventivo" className="hp-btn ar-btn--chiaro">Scopri il percorso giusto</Link>
           <Link href="/contatti?motivo=consulenza&tipo=conoscitivo" className="hp-link hp-link--light">Richiedi un colloquio gratuito</Link>
         </div>
       </div>
@@ -344,16 +344,16 @@ export function ArteHomePage() {
   return (
     <div className="hp hp-arte">
       <Hero />
+      <Kalamos />
       <Paths />
       <Services />
       <CaseStudy />
       <Pencils />
       <QuoteSection />
-      <Kalamos />
       <Method />
       <Magazine />
       <FinalCta />
-      <MobileCta />
+      <MobileCta analysisFirst />
     </div>
   );
 }
