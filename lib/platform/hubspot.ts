@@ -140,10 +140,15 @@ export const CUSTOM_PROPERTIES: Record<"contacts" | "deals", Array<{ name: strin
   ],
 };
 
-/**
- * Proprietà disponibili per contatti e trattative, creando le «proemios_*»
- * mancanti. Se il token non può crearle si prosegue con quelle che esistono.
- */
+/** Schema incompleto: non consumare eventi, perché mancherebbero dati di consenso,
+ * idempotenza, attribuzione o conversione. Si riprova dopo la correzione del portale. */
+export class HubSpotSchemaError extends HubSpotError {
+  constructor(missing: string[]) {
+    super(412, `HubSpot: proprietà obbligatorie mancanti (${missing.join(", ")}). Verificare gli scope di schema.`);
+  }
+}
+
+/** Proprietà disponibili per contatti e trattative, creando le «proemios_*» mancanti. */
 export async function ensureHubSpotProperties(client: HubSpotClient) {
   const available: Record<"contacts" | "deals", Set<string>> = { contacts: new Set(), deals: new Set() };
   for (const object of ["contacts", "deals"] as const) {
@@ -166,6 +171,9 @@ export async function ensureHubSpotProperties(client: HubSpotClient) {
       }
     }
   }
+  const missing = (["contacts", "deals"] as const).flatMap(object =>
+    CUSTOM_PROPERTIES[object].filter(p => !available[object].has(p.name)).map(p => `${object}.${p.name}`));
+  if (missing.length) throw new HubSpotSchemaError(missing);
   return available;
 }
 

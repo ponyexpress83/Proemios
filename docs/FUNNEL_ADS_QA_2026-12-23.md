@@ -17,3 +17,9 @@ Branch isolato da collaudo/esiti-2026-12-21 (non dal ramo showcase congelato). N
 - Pixel HubSpot e Ads opzionali solo dopo verifica ID, consenso, informativa e configurazione del provider; non duplicare form o eventi; non trasmettere manoscritti. GA4 già predisposto.
 - WhatsApp Business: attivare messaggio di assenza e verificare accesso condiviso Edgar/Valerio; calendario e disponibilità effettivi. Sconti/rate soltanto dopo autorizzazione economica e verifica provider.
 - Ads: massimo 20 euro/giorno, massimo complessivo 100 euro iniziali; budget non sufficiente alla soglia pubblicizzata di 500 euro per il credito. Nessuna attivazione prima del GO e della verifica dell'account.
+
+## Ripresa del collaudo serale (23/12/2026)
+- Account Ads Proemios: logo completato, fatturazione ancora da impostare (la schermata indica preautorizzazione temporanea di 4,50 EUR); nessuna campagna attiva e nessuna sorgente di conversione. Non contabilizzare il credito pubblicitario finché non è visibile e applicabile.
+- Portale HubSpot verificato nell'interfaccia: Smart Content Srls, utente `info@proemios.io`, ID `149747518`. Il codice di tracking del portale non è installato. Il CRM server-side non richiede questo script: non aggiungerlo globalmente senza revisione del consenso, dell'informativa e della CSP. Anche GA4 è predisposto ma la CSP corrente non consente i domini Google; da collaudare prima di attivare.
+- Sincronizzazione: uno schema HubSpot incompleto o una risposta 401/403/412 arresta ora il cursore senza consumare l'evento. Serve verificare che tutte le proprietà `proemios_*` siano presenti; dopo la correzione il lavoro riprende dalla coda. Nessun aggiornamento automatico a vinto dal tracking del browser.
+- La connessione Vercel deve essere riautenticata prima di verificare la preview, le variabili e gli alias. Non promuovere o attivare pagamenti/Ads in assenza dei gate sopra.

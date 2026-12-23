@@ -38,6 +38,7 @@ function fakeHubSpot() {
     portalId: 12345 as number,
     calls: [] as string[],
     failNext: 0,
+    deniedProperty: null as string | null,
     seq: 0,
   };
   const id = () => String(++s.seq);
@@ -54,7 +55,7 @@ function fakeHubSpot() {
     if (method === "GET" && (m = path.match(/^\/crm\/v3\/owners\/(\w+)$/))) { const o = s.owners.find((x) => x.id === m![1]); return o ? reply(o) : reply({ message: "not found" }, 404); }
     if (method === "GET" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) return reply({ results: [...s.props[m[1]!]!].map((name) => ({ name })) });
     if (method === "POST" && /^\/crm\/v3\/properties\/(contacts|deals)\/groups$/.test(path)) return reply({}, 201);
-    if (method === "POST" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) { s.props[m[1]!]!.add(body.name); return reply({}, 201); }
+    if (method === "POST" && (m = path.match(/^\/crm\/v3\/properties\/(contacts|deals)$/))) { if (body.name === s.deniedProperty) return reply({ message: "missing scope" }, 403); s.props[m[1]!]!.add(body.name); return reply({}, 201); }
     if (method === "POST" && path === "/crm/v3/objects/contacts/batch/upsert") {
       const input0 = body.inputs[0];
       const existing = s.contacts.get(input0.id) ?? { id: id(), properties: {} };
@@ -215,6 +216,20 @@ describe("HubSpot: from platform events to the sales CRM", () => {
       expect(deal.properties.proemios_checkout_stato).toBe("Incasso verificato");
       expect(deal.properties.dealstage).toBe("closedwon");
     } finally { await db.delete(platform.paymentOrders).where(eq(platform.paymentOrders.id, order!.id)); }
+  });
+
+  it("does not consume checkout or lead events when a required CRM property cannot be created", async () => {
+    const hs = fakeHubSpot();
+    hs.s.deniedProperty = "proemios_checkout_stato";
+    await emit("lead.created", "missing-schema", { leadId, dealId }, new Date());
+    const out = await syncHubSpot({ fetchImpl: hs.fetch });
+    expect(out).toMatchObject({ processed: 0, failed: 0, waiting: 1, blocked: expect.stringContaining("proemios_checkout_stato") });
+    expect(hs.s.contacts.size).toBe(0);
+    expect(hs.s.deals.size).toBe(0);
+    expect(await hubSpotSyncState()).toMatchObject({ done: [], failed: [] });
+    hs.s.deniedProperty = null;
+    expect(await syncHubSpot({ fetchImpl: hs.fetch })).toMatchObject({ processed: 1, failed: 0 });
+    expect(hs.s.deals.size).toBe(1);
   });
 
   it("includes the first request but excludes older events when initialized from its start", async () => {

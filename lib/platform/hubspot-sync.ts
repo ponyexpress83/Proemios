@@ -31,6 +31,7 @@ import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, PROCESSING, TIMING_LA
 import { CONSENT_LABELS, consentState, promotionalAllowed, requestContactAllowed } from "./consent";
 import {
   HubSpotError,
+  HubSpotSchemaError,
   createDeal,
   authorizedPortalId,
   createHubSpotClient,
@@ -132,8 +133,14 @@ async function syncOnce(options: { limit?: number; fetchImpl?: HubSpotFetch; now
       delete state.attempts[event.id];
     } catch (error) {
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
-      const attempts = (state.attempts[event.id] ?? 0) + 1;
       state.lastError = message;
+      // Errori di configurazione/scope non si risolvono consumando gli eventi:
+      // fermiamo il cursore finché il titolare non corregge la configurazione.
+      if (error instanceof HubSpotSchemaError || (error instanceof HubSpotError && [401, 403, 412].includes(error.status))) {
+        await saveState(state);
+        return { processed, failed, waiting: pending.length - processed - failed, blocked: message };
+      }
+      const attempts = (state.attempts[event.id] ?? 0) + 1;
       if (transient(error) && attempts < MAX_ATTEMPTS) {
         // Si riprova al prossimo giro, senza saltare l'ordine degli eventi.
         state.attempts[event.id] = attempts;
