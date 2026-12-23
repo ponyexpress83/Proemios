@@ -162,14 +162,11 @@ export function ContactPage({ motivo, quote, consulenze, tipoConsulenza, progett
               Raccontaci di cosa hai bisogno: il primo messaggio può essere breve.
             </p>
           )}
-          {!quote && publicEnv.NEXT_PUBLIC_CALENDAR_URL && (
-            <Link
-              href={publicEnv.NEXT_PUBLIC_CALENDAR_URL}
-              className="button secondary"
-              style={{ marginTop: 25 }}
-            >
-              Prenota una call
-            </Link>
+          {!quote && !motivo && (
+            <div className="mt-6">
+              <Link href="/preventivo" className="button">Scopri il percorso giusto per il tuo progetto</Link>
+              <p className="mt-3 text-sm">Per editing, correzione bozze e altri servizi editoriali, parti dalla stima: è gratuita e senza impegno. Il modulo resta disponibile per domande specifiche o assistenza.</p>
+            </div>
           )}
         </div>
         <div className="form-card">
