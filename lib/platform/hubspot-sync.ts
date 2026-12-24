@@ -27,7 +27,7 @@ import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import { mappedOwnerId } from "./hubspot-owners";
-import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { CONSENT_LABELS, consentState, promotionalAllowed, requestContactAllowed } from "./consent";
 import {
   HubSpotError,
@@ -233,7 +233,7 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
   const detail = lead.leadScoreDetail;
   const request = (quote?.requestDetails ?? null) as QuoteRequestDetails | null;
   // Il percorso deciso dal preventivo (senza videocall o con colloquio) indica il primo passo del venditore.
-  const step = request?.journey === "consultation" ? "fissare il colloquio di approfondimento" : request?.journey === "direct" ? "verificare la fattibilità e inviare la proposta da confermare, senza videocall" : null;
+  const step = request?.commercialLane === "strategic" ? "coinvolgere il responsabile commerciale per valutare la strategia e la call" : request?.journey === "consultation" ? "fissare il colloquio di approfondimento" : request?.journey === "direct" ? "verificare la fattibilità e inviare la proposta da confermare, senza videocall" : null;
   const next = step ? `${detail?.band === "high" ? "Oggi: " : ""}${step}`.replace(/^./, (c) => c.toUpperCase()) : detail?.band === "high" ? "Chiamare o scrivere oggi: il contatto è pronto a decidere" : detail?.band === "medium" ? "Scrivere entro la scadenza e proporre il passo successivo" : "Qualificare: capire progetto, tempi e budget";
   // Valore del preventivo: percorso consigliato più i servizi aggiuntivi a prezzo fisso, come mostrato al cliente.
   const total = quote?.prezzoTotale != null ? (request ? (request.totals.baseCents + request.totals.extrasCents) / 100 : quote.prezzoTotale) : null;
@@ -248,7 +248,7 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
       proemios_servizi_aggiuntivi: request.extrasSummary.lines.length ? request.extrasSummary.lines.map((l) => `${l.name} (${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)})`).join(", ") : "nessuno",
       proemios_genere: request.genre ? GENRES[request.genre] : null,
       proemios_lavorazione: PROCESSING[request.processing],
-      proemios_percorso: JOURNEY_LABELS[request.journey],
+      proemios_percorso: request.commercialLane ? COMMERCIAL_LANE_LABELS[request.commercialLane] : JOURNEY_LABELS[request.journey],
       proemios_budget: request.budget ? BUDGET_LABELS[request.budget] : null,
       proemios_tempi_partenza: request.timing ? TIMING_LABELS[request.timing] : null,
     } : {}),

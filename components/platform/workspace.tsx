@@ -5,7 +5,7 @@ import { BrandMark } from "@/components/editorial/brand";
 import Link from "next/link";
 import type { Route } from "next";
 import type { PricingInput } from "@/lib/pricing";
-import { euroCents, vatLabel, EDITING_LEVELS, GENRES, JOURNEY_LABELS, PROCESSING, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { euroCents, vatLabel, EDITING_LEVELS, GENRES, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, PROCESSING, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { authClient } from "@/lib/auth-client";
 import { WorkView, DealsView, ContactsView, PoolView, ApprovalsView, PeopleView, HandoffPanel } from "./crm-views";
 import { SetupView, CrmSettingsView } from "./crm-settings";
@@ -1714,6 +1714,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
           <h2>Richieste del cliente nel preventivo</h2>
           <ul>
             <li><strong>Percorso:</strong> {JOURNEY_LABELS[d.journey]}</li>
+            {d.commercialLane && <li><strong>Priorità commerciale:</strong> {COMMERCIAL_LANE_LABELS[d.commercialLane]}</li>}
             <li><strong>Lavorazione:</strong> {PROCESSING[d.processing]}{d.processing === "human_only" ? " — le lavorazioni AI su questo progetto sono bloccate." : ""}</li>
             {d.genre ? <li><strong>Genere:</strong> {GENRES[d.genre]}</li> : null}
             {d.editingLevel ? <li><strong>Editing indicato:</strong> {EDITING_LEVELS[d.editingLevel].split(":")[0]}</li> : null}

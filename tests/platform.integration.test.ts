@@ -1241,15 +1241,16 @@ describe("preventivo: servizi aggiuntivi, lavorazione e percorso", () => {
     const first = await data(await post({ input: cover, dettagli: { extras: ["copertina-cartacea", "inventato"], processing: "human_only", genre: "narrativa", lengthUnit: "cartelle" }, contatto: { nome: "Extra Default", email, consensoPrivacy: true, consensoMarketing: false } }), 201);
     expect(first.dettagli.extrasSummary.lines).toEqual([expect.objectContaining({ key: "copertina-cartacea", amountCents: null })]);
     expect(first.dettagli.totals.extrasCents).toBe(0);
-    expect(first.dettagli.journey).toBe("direct");
+    expect(first.dettagli.journey).toBe("consultation");
+    expect(first.dettagli.commercialLane).toBe("sales");
     // Un servizio a prezzo fisso sarebbe acquistabile subito; con un servizio aggiuntivo resta una stima da completare.
     expect(first.commercialState).toBe("estimate");
     const [row] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, first.quoteId));
-    expect(row!.requestDetails).toMatchObject({ processing: "human_only", genre: "narrativa", lengthUnit: "cartelle", extras: ["copertina-cartacea"], journey: "direct", vat: { vatMode: policy.vatMode, vatRateBps: policy.vatRateBps } });
+    expect(row!.requestDetails).toMatchObject({ processing: "human_only", genre: "narrativa", lengthUnit: "cartelle", extras: ["copertina-cartacea"], journey: "consultation", commercialLane: "sales", vat: { vatMode: policy.vatMode, vatRateBps: policy.vatRateBps } });
     const { revealMailHtml } = await import("@/lib/platform/mail");
     const mail = await revealMailHtml((await db.select().from(platform.emailOutbox)).find((r) => r.recipient === email && r.eventKey === `quote:${first.quoteId}:author`)!.html);
     expect(mail).toContain("Copertina per la stampa: su preventivo");
-    expect(mail).toContain("non serve una videocall");
+    expect(mail).toContain("colloquio di approfondimento");
     expect(mail).toContain("solo lavorazione umana");
     expect(mail).toContain("I servizi «su preventivo» non sono compresi");
     // I campi in più (un prezzo deciso dal browser) vengono rifiutati.
@@ -1282,5 +1283,41 @@ describe("preventivo: servizi aggiuntivi, lavorazione e percorso", () => {
     // Senza dettagli e sotto la soglia tutto resta com'era: il servizio a prezzo fisso è acquistabile.
     const plain = await data(await post({ input: cover, contatto: { nome: "Extra Plain", email: "extras-plain@example.test", consensoPrivacy: true, consensoMarketing: false } }), 201);
     expect(plain.commercialState).toBe("offer"); expect(plain.dettagli).toMatchObject({ extras: [], processing: "no_preference", journey: "direct" });
+  });
+});
+
+describe("follow-up commerciale a giorni lavorativi", () => {
+  it("accoda una sola email, ferma invii dopo la pausa e crea un solo compito manuale", async () => {
+    const { runQuoteFollowup, maySendQuoteFollowup } = await import("@/lib/platform/quote-followup");
+    const { computeQuote } = await import("@/lib/pricing");
+    const created = new Date(Date.now() + 1000);
+    const email = "quote-followup-v2@example.test";
+    const packages = computeQuote(priceInput as Parameters<typeof computeQuote>[0]).packages;
+    const [lead] = await db.insert(schema.leads).values({ nome: "Followup", email, fonte: "preventivo", consensoPrivacy: true, stage: "new", createdAt: created }).returning();
+    const [quote] = await db.insert(schema.quotes).values({ leadId: lead!.id, input: priceInput, pacchettiGenerati: packages, prezzoTotale: packages[1].total, acconto: packages[1].deposit, stato: "draft", createdAt: created }).returning();
+    await db.insert(platform.quoteRecords).values({ quoteId: quote!.id, pricingVersion: "test", commercialState: "estimate" });
+    await db.insert(platform.leadOwnership).values({ leadId: lead!.id, assignedTo: actors.sellerA!.id });
+    const first = new Date(created.getTime() + 14 * 86400_000);
+    const second = new Date(first.getTime() + 14 * 86400_000);
+    const key = `quote-followup-v2:${quote!.id}:email`;
+    process.env.QUOTE_FOLLOWUP_V2_ENABLED = "1";
+    process.env.QUOTE_FOLLOWUP_V2_FROM = created.toISOString();
+    try {
+      await runQuoteFollowup(first);
+      await runQuoteFollowup(first);
+      expect(await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey, key))).toHaveLength(1);
+      expect(await maySendQuoteFollowup(quote!.id, email)).toBe(true);
+      await db.update(platform.quoteRecords).set({ remindersPausedAt: new Date() }).where(eq(platform.quoteRecords.quoteId, quote!.id));
+      expect(await maySendQuoteFollowup(quote!.id, email)).toBe(false);
+      await runQuoteFollowup(second);
+      expect(await db.select().from(platform.tasks).where(eq(platform.tasks.leadId, lead!.id))).toHaveLength(0);
+      await db.update(platform.quoteRecords).set({ remindersPausedAt: null }).where(eq(platform.quoteRecords.quoteId, quote!.id));
+      await runQuoteFollowup(second);
+      await runQuoteFollowup(second);
+      expect(await db.select().from(platform.tasks).where(eq(platform.tasks.leadId, lead!.id))).toHaveLength(1);
+    } finally {
+      delete process.env.QUOTE_FOLLOWUP_V2_ENABLED;
+      delete process.env.QUOTE_FOLLOWUP_V2_FROM;
+    }
   });
 });

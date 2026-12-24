@@ -9,7 +9,7 @@ import { Filetto, Etichetta, cx } from "@/components/ui/primitivi";
 import { euro, numero } from "@/lib/format";
 import { PREVENTIVO } from "@/config/copy";
 import type { QuoteResult } from "@/lib/pricing";
-import { defaultServiceCatalog, euroCents, withVat, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { defaultServiceCatalog, euroCents, withVat, commercialLane, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { trackEvent } from "@/lib/analytics";
 import { Costi, Importi, vociPacchetto } from "./costi";
 
@@ -22,13 +22,20 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
   const [chosen, setChosen] = useState<string | null>(esito.packages.find((p) => p.recommended)?.tier ?? null);
   // Senza area autore attiva la vendita è assistita: niente account né pagamento online.
   // Acquisto diretto solo se pagamento e accettazione sono attivi sul server; altrimenti si chiede la proposta.
-  const offer = commercialState === "offer" && accountsReady && purchaseReady;
+  const offerReady = commercialState === "offer" && accountsReady && purchaseReady;
   // Sotto la soglia e per i progetti standard non serve una videocall: basta la verifica di fattibilità.
   const consigliato = esito.packages.find((p) => p.recommended);
   const selected = esito.packages.find((p) => p.tier === chosen) ?? consigliato;
-  const selectedNet = dettagli && selected ? withVat(Math.round(selected.total * 100) + dettagli.extrasSummary.pricedCents, dettagli.vat).netCents : null;
-  const aboveThreshold = selectedNet !== null && selectedNet >= consultationThresholdCents;
-  const direct = Boolean(dettagli && (complexProject === undefined ? dettagli.journey === "direct" : !complexProject) && !aboveThreshold);
+  const selectedMoney = dettagli && selected ? withVat(Math.round(selected.total * 100) + dettagli.extrasSummary.pricedCents, dettagli.vat) : null;
+  const lane = selectedMoney && dettagli ? commercialLane({
+    ...selectedMoney,
+    complex: complexProject ?? dettagli.commercialLane === "strategic",
+    requiresQuote: dettagli.extrasSummary.onRequest.length > 0,
+    thresholdCents: consultationThresholdCents,
+  }) : null;
+  const direct = lane === "self_service";
+  const aboveThreshold = lane !== null && !direct;
+  const offer = offerReady && !aboveThreshold;
   const pacchetti = esito.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i);
   const ritorno = (tier: string) => `/area-autore/conferma/${quoteId}?pacchetto=${tier}`;
   const registration = (tier: string) => `/registrati?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;

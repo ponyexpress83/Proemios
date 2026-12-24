@@ -51,7 +51,7 @@ export const defaultRecoveryRules: RecoveryRules = {
   enabled: true,
   triggers: ["checkout_started", "payment_failed"],
   steps: [
-    { key: "reminder", afterHours: 2, channel: "email", purpose: "assistance", subject: "Il tuo pagamento è rimasto in sospeso · Proemios", body: "il pagamento della proposta che hai accettato non è andato a buon fine o è rimasto a metà. Nessun importo è stato addebitato: puoi riprenderlo dalla tua area quando vuoi, oppure rispondere a questa email se qualcosa non ha funzionato." },
+    { key: "reminder", afterHours: 2, channel: "email", purpose: "assistance", subject: "Il tuo pagamento è rimasto in sospeso · Proemios", body: "il pagamento della proposta che hai accettato non è andato a buon fine o è rimasto a metà. Prima di riprovare, controlla lo stato del pagamento nella tua area. Se hai un dubbio, rispondi a questa email." },
     { key: "clarify", afterHours: 24, channel: "email", purpose: "assistance", subject: "Serve una mano con il pagamento? · Proemios", body: "se qualcosa non ha funzionato o hai un dubbio su importi, rate o tempi, rispondi a questa email: ti aiutiamo noi, senza impegno." },
     { key: "sales", afterHours: 60, channel: "task", purpose: "assistance" },
   ],
