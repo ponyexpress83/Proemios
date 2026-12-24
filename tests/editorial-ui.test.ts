@@ -150,7 +150,7 @@ describe("preventivatore in tre momenti", () => {
     const costi = screen.getByTestId("riepilogo-costi").textContent ?? "";
     expect(costi).toContain("Imponibile"); expect(costi).toContain("IVA 22%"); expect(costi).toContain("Totale IVA inclusa");
     expect(costi).toContain("Non compresi nel totale, perché su preventivo: Traduzione");
-    expect(screen.getByTestId("percorso").textContent).toContain("non serve una videocall");
+    expect(screen.getByTestId("percorso").textContent).toContain("colloquio di approfondimento");
     expect(screen.getByLabelText(/^Nome/)).toBeTruthy();
     expect(network.mock.calls.every((c) => String(c[0]).includes("/api/eventi"))).toBe(true);
     // Una risposta si modifica dai riepiloghi senza perdere le altre.

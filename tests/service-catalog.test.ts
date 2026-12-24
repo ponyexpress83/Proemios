@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRequestDetails, defaultServiceCatalog, priceExtras, quoteDetailsSchema, quoteJourney, serviceCatalogSchema, withVat, wordsFrom, wordsTo, type ServiceCatalog } from "@/lib/service-catalog";
+import { buildRequestDetails, commercialLane, defaultServiceCatalog, priceExtras, quoteDetailsSchema, quoteJourney, serviceCatalogSchema, withVat, wordsFrom, wordsTo, type ServiceCatalog } from "@/lib/service-catalog";
 import { moneyBreakdown, defaultPaymentPolicy } from "@/lib/platform/config";
 import { parseLength } from "@/components/preventivo/configuratore";
 
@@ -53,7 +53,16 @@ describe("catalogo dei servizi aggiuntivi", () => {
     expect(r.totals).toEqual({ baseCents: 190_000, extrasCents: 12_000, netCents: 202_000, taxCents: 44_440, grossCents: 246_440 });
     expect(r.journey).toBe("consultation");
     expect(r.processing).toBe("human_only");
-    expect(buildRequestDetails({ details: quoteDetailsSchema.parse({}), catalog, wordCount: 54_000, baseCents: 190_000, complex: false, vat: { vatMode: "excluded", vatRateBps: 2200 } }).journey).toBe("direct");
+    expect(buildRequestDetails({ details: quoteDetailsSchema.parse({}), catalog, wordCount: 54_000, baseCents: 81_967, complex: false, vat: { vatMode: "excluded", vatRateBps: 2200 } }).journey).toBe("direct");
+  });
+  it("classifica sulle soglie IVA inclusa, senza promuovere i progetti complessi", () => {
+    const lane = (grossCents: number, complex = false) => commercialLane({ grossCents, netCents: Math.round(grossCents / 1.22), thresholdCents: 200_000, complex });
+    expect(lane(100_000)).toBe("self_service");
+    expect(lane(100_001)).toBe("sales");
+    expect(lane(150_000)).toBe("sales");
+    expect(lane(300_000)).toBe("sales");
+    expect(lane(300_001)).toBe("strategic");
+    expect(lane(40_000, true)).toBe("strategic");
   });
   it("i dettagli della richiesta non accettano prezzi o campi in più dal browser", () => {
     expect(quoteDetailsSchema.safeParse({ extras: ["traduzione"], priceCents: 1 }).success).toBe(false);

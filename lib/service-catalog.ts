@@ -135,12 +135,29 @@ export type QuoteJourney = "direct" | "consultation";
 export function quoteJourney(input: { complex: boolean; netCents: number; thresholdCents: number }): QuoteJourney {
   return input.complex || input.netCents >= input.thresholdCents ? "consultation" : "direct";
 }
+/**
+ * Priorità operativa sul totale IVA inclusa. Non autorizza un acquisto:
+ * acquistabilità, contratto e pagamento restano controlli separati.
+ * La soglia storica del catalogo può rendere il percorso più prudente.
+ */
+export type CommercialLane = "self_service" | "sales" | "strategic";
+export function commercialLane(input: { grossCents: number; complex: boolean; requiresQuote?: boolean; netCents: number; thresholdCents: number }): CommercialLane {
+  if (input.complex || input.grossCents > 300_000) return "strategic";
+  if (input.requiresQuote || input.grossCents > 100_000 || input.netCents >= input.thresholdCents) return "sales";
+  return "self_service";
+}
+export const COMMERCIAL_LANE_LABELS: Record<CommercialLane, string> = {
+  self_service: "Percorso autonomo, assistenza disponibile",
+  sales: "Consulenza commerciale",
+  strategic: "Progetto strategico: valutazione con il responsabile",
+};
 export const JOURNEY_LABELS: Record<QuoteJourney, string> = { direct: "Senza videocall, dopo la verifica di fattibilità", consultation: "Con un colloquio di approfondimento" };
 
 /** Ciò che resta salvato con il preventivo: scelte del cliente, righe con i prezzi di quel momento, percorso. */
 export type QuoteRequestDetails = QuoteDetails & {
   extrasSummary: ExtrasSummary;
   journey: QuoteJourney;
+  commercialLane?: CommercialLane; // assente nelle stime storiche
   vat: VatPolicy;
   /** Percorso consigliato più servizi aggiuntivi con prezzo, in centesimi. */
   totals: { baseCents: number; extrasCents: number; netCents: number; taxCents: number; grossCents: number };
@@ -150,11 +167,13 @@ export type QuoteRequestDetails = QuoteDetails & {
 export function buildRequestDetails(input: { details: QuoteDetails; catalog: ServiceCatalog; wordCount: number; baseCents: number; complex: boolean; vat: VatPolicy }): QuoteRequestDetails {
   const extrasSummary = priceExtras(input.catalog, input.details.extras, input.wordCount);
   const money = withVat(input.baseCents + extrasSummary.pricedCents, input.vat);
+  const lane = commercialLane({ complex: input.complex, requiresQuote: extrasSummary.onRequest.length > 0, ...money, thresholdCents: input.catalog.consultationThresholdCents });
   return {
     ...input.details,
     extras: extrasSummary.lines.map((l) => l.key),
     extrasSummary,
-    journey: quoteJourney({ complex: input.complex, netCents: money.netCents, thresholdCents: input.catalog.consultationThresholdCents }),
+    journey: lane === "self_service" ? "direct" : "consultation",
+    commercialLane: lane,
     vat: { vatMode: input.vat.vatMode, vatRateBps: input.vat.vatRateBps },
     totals: { baseCents: input.baseCents, extrasCents: extrasSummary.pricedCents, ...money },
   };

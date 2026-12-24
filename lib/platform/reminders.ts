@@ -8,6 +8,7 @@ import { impaginaEmail, esc } from "@/lib/email";
 import { appOrigin } from "./config";
 import { protectMailHtml } from "./mail";
 import { getSetting } from "./crm";
+import { quoteFollowupEnabled, runQuoteFollowup } from "./quote-followup";
 
 /**
  * Promemoria automatici del percorso di acquisto. Ogni regola guarda lo stato
@@ -76,6 +77,8 @@ export async function runReminders(now = new Date()) {
   const rules = await resolveReminderRules();
   if (!rules.enabled) return { sent: 0, skipped: true };
   let sent = 0;
+  const followup = quoteFollowupEnabled();
+  if (followup) sent += (await runQuoteFollowup(now)).sent;
   const age = (from: Date | null, days: number) => from !== null && now.getTime() - from.getTime() >= days * DAY;
   // 1. Proposte senza accettazione (stima o acquistabile), non in valutazione.
   const open = await getDb()
@@ -86,7 +89,7 @@ export async function runReminders(now = new Date()) {
     .leftJoin(leadOwnership, eq(leadOwnership.leadId, leads.id))
     .where(and(isNull(quoteRecords.acceptedAt), isNull(quoteRecords.remindersPausedAt), inArray(quoteRecords.commercialState, ["estimate", "offer"]), lte(quotes.createdAt, new Date(now.getTime() - Math.min(...rules.unconfirmedDays, rules.expiryDays) * DAY))))
     .limit(200);
-  for (const row of open) {
+  for (const row of followup ? [] : open) {
     if (!row.lead.consensoPrivacy || row.lead.contactPreferences?.email === false) continue;
     const expired = row.record.expiresAt && row.record.expiresAt.getTime() <= now.getTime();
     if (expired) continue;

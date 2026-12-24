@@ -61,6 +61,14 @@ export async function flushMail(limit = 20) {
     });
     if (!item) break;
     try {
+      if (item.eventKey.startsWith("quote-followup-v2:")) {
+        const { maySendQuoteFollowup } = await import("./quote-followup");
+        const quoteId = item.eventKey.split(":")[1];
+        if (!quoteId || !(await maySendQuoteFollowup(quoteId, item.recipient))) {
+          await getDb().update(emailOutbox).set({ status: "cancelled", lockedUntil: null, lastError: "Follow-up non più autorizzato" }).where(eq(emailOutbox.id, item.id));
+          continue;
+        }
+      }
       // Gli allegati (es. contratto) si leggono dallo storage privato al momento
       // dell'invio: nell'outbox restano solo i riferimenti.
       const attachments = [] as Array<{ filename: string; content: Buffer; mime: string }>;
