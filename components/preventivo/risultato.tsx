@@ -76,7 +76,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
             </div>
             <p className="prosa text-stampa mt-2 text-[0.95rem]">{p.headline}</p>
             <Filetto className="my-5" tono="carta" />
-            {dettagli ? <Importi p={p} vat={dettagli.vat} extrasCents={dettagli.extrasSummary.pricedCents} pendingExtras={dettagli.extrasSummary.onRequest.length > 0} /> : <div className="quote-price-total"><span className="quote-price-label">Imponibile, IVA da calcolare</span><strong className="quote-price-value">{euro(p.total)}</strong><p className="quote-payment-note">Totale con IVA e modalità di pagamento saranno confermati prima dell'acquisto.</p></div>}
+            {dettagli ? <Importi p={p} vat={dettagli.vat} extrasCents={dettagli.extrasSummary.pricedCents} pendingExtras={dettagli.extrasSummary.onRequest.length > 0} /> : <div className="quote-price-total"><span className="quote-price-label">Imponibile, IVA da calcolare</span><strong className="quote-price-value">{euro(p.total)}</strong><p className="quote-payment-note">Totale con IVA e modalità di pagamento saranno confermati prima dell’acquisto.</p></div>}
             <Filetto className="my-5" tono="carta" />
             <p className="apparato text-ottone">{PREVENTIVO.incluso}</p>
             <ul className="mt-3 space-y-2">{vociPacchetto(p).map((v) => <li key={v.key} className="flex items-baseline justify-between gap-3 text-sm"><span className="font-lettura text-stampa">{v.label}</span><span className="cifre text-stampa shrink-0">{euro(v.amount)}</span></li>)}</ul>
