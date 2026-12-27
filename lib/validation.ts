@@ -97,6 +97,8 @@ export const preventivoSchema = z.object({
   input: pricingInputSchema,
   contatto: contattoPreventivoSchema,
   attribution: attributionSchema,
+  // Optional advertising metadata is validated separately and must never block a quote.
+  adsMeasurement: z.unknown().optional(),
   // Servizi aggiuntivi, genere, lavorazione: non entrano nel motore dei prezzi.
   dettagli: quoteDetailsSchema.optional(),
   // Honeypot: se compilato è un bot.

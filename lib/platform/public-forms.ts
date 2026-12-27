@@ -20,6 +20,7 @@ import {
 import { emitEvent } from "./crm-relations";
 import { user } from "@/db/auth-schema";
 import { preventivoSchema, contattoSchema, agenziaSchema, waitlistSchema } from "@/lib/validation";
+import { adsMeasurementMode, validAdsGrant, sendConfirmedConversion } from "./openai-ads";
 import { computeQuote } from "@/lib/pricing";
 import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { json, readBody, checkMutationOrigin, hashToken, unavailable, PlatformError, afterResponse } from "./http";
@@ -131,9 +132,11 @@ export async function publicQuote(request: Request) {
   const extrasText = details.extrasSummary.lines.map((l) => `${l.name}: ${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}`);
   const choicesText = [details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : "", details.budget ? `Budget indicato: ${BUDGET_LABELS[details.budget]}` : "", details.timing ? `Tempi: ${TIMING_LABELS[details.timing]}` : ""].filter(Boolean);
   const totalsText = `${euroCents(details.totals.netCents)} + ${vatLabel(tax)} ${euroCents(details.totals.taxCents)} = ${euroCents(details.totals.grossCents)}`;
+  const { adsMeasurement, ...quoteBody } = body;
+  const grant = adsMeasurementMode() !== "off" && request.headers.get("dnt") !== "1" && request.headers.get("sec-gpc") !== "1" && validAdsGrant(adsMeasurement) ? adsMeasurement : null;
   const token = randomBytes(32).toString("base64url"),
-    requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
-  const response = await getDb().transaction(async (tx) => {
+    requestHash = createHash("sha256").update(JSON.stringify(quoteBody)).digest("hex");
+  const outcome = await getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`quote:${key}`}))`);
     const [previous] = await tx
       .select()
@@ -146,7 +149,7 @@ export async function publicQuote(request: Request) {
           "REQUEST_CHANGED",
           "Questa richiesta è cambiata. Aggiorna la pagina e riprova.",
         );
-      return previous.result;
+      return { response: previous.result, conversionKey: null };
     }
     const { ricontatto: askedCallback, marketingWhatsapp, canalePreferito, consensoPrivacy: _notice, ...contatto } = body.contatto;
     const hasPhone = Boolean(contatto.telefono);
@@ -200,7 +203,7 @@ export async function publicQuote(request: Request) {
         offeredAt: commercialState === "offer" ? new Date() : null,
         expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000) : null,
       });
-    await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full", journey: details.journey, lane: details.commercialLane, extras: details.extrasSummary.lines.length });
+    await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full", journey: details.journey, lane: details.commercialLane, extras: details.extrasSummary.lines.length, ...(grant ? { adsMeasurementConsent: grant.version, adsMeasurementConsentAt: grant.acceptedAt } : {}) });
     await tx
       .insert(quoteClaims)
       .values({
@@ -252,10 +255,14 @@ export async function publicQuote(request: Request) {
         result: saved,
         expiresAt: new Date(Date.now() + 86400_000),
       });
-    return saved;
+    return { response: saved, conversionKey: quote!.id };
   });
+  if (grant && outcome.conversionKey) {
+    const eventKey = outcome.conversionKey, at = Date.now();
+    afterResponse(() => sendConfirmedConversion({ kind: "lead_created", eventKey, at }, grant));
+  }
   if (body.contatto.consensoMarketing) afterResponse(() => getDb().select({ id: leads.id }).from(leads).where(eq(leads.email, body.contatto.email.toLowerCase())).then((rows) => Promise.all(rows.map((r) => syncBrevoContact(r.id)))).catch(() => undefined));
-  return json(response, 201);
+  return json(outcome.response, 201);
 }
 export async function publicContact(request: Request, agency = false) {
   checkMutationOrigin(request);

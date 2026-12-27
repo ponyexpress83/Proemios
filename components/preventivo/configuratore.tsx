@@ -1,5 +1,6 @@
 "use client";
 import { readSessionAttribution, sessionVisitorKey } from "@/lib/attribution-client";
+import { readAdsMeasurementGrant } from "@/lib/ads-measurement-client";
 import { trackEvent, type ConversionEvent } from "@/lib/analytics";
 
 import { contattoPreventivoSchema } from "@/lib/validation";
@@ -303,6 +304,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
     try {
       submissionKey.current ??= crypto.randomUUID();
       const ref = new URL(window.location.href).searchParams.get("ref");
+      const adsGrant = readAdsMeasurementGrant();
       const res = await fetch("/api/preventivo", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": submissionKey.current },
@@ -313,6 +315,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           dettagli: scelte,
           contatto: { nome: s.nome, email: s.email, telefono: s.telefono, note: s.note, ...scelteDaInviare(s.contatti, Boolean(s.telefono.trim())) },
           ...(readSessionAttribution() ? { attribution: readSessionAttribution() } : {}),
+          ...(adsGrant ? { adsMeasurement: adsGrant } : {}),
         }),
       });
       const dati = (await res.json()) as { quoteId?: string; demo?: boolean; preventivo?: QuoteResult; errore?: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; dettagli?: QuoteRequestDetails };

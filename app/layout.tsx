@@ -5,6 +5,8 @@ import { UI } from "@/config/copy";
 import { SiteChrome } from "@/components/editorial/site-chrome";
 import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { SessionAttribution } from "@/components/marketing/session-attribution";
+import { AdsMeasurement } from "@/components/marketing/ads-measurement";
+import { adsMeasurementMode } from "@/lib/platform/openai-ads";
 import { Analytics } from "@/components/marketing/analytics";
 import { publicEnv } from "@/lib/env";
 
@@ -96,6 +98,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <FasciaDemo />
         <SessionAttribution />
+        <AdsMeasurement enabled={adsMeasurementMode() !== "off"} />
         <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
         <SiteChrome analysisReady={analysisConfigured()} accountsReady={authConfigured() && mailConfigured()}>{children}</SiteChrome>
       </body>
