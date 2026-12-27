@@ -79,6 +79,7 @@ function track(name: string, quoteId?: string) {
     if (typeof navigator !== "undefined" && navigator.doNotTrack === "1") return;
     const visitor = sessionVisitorKey();
     trackEvent(name as ConversionEvent);
+    if (!visitor) return;
     void fetch("/api/eventi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, ...(quoteId ? { quoteId } : {}), ...(visitor ? { visitor } : {}) }), keepalive: true }).catch(() => {});
   } catch {
     /* la misurazione non deve mai bloccare il percorso */

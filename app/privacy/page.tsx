@@ -76,7 +76,7 @@ export default function PrivacyPage() {
           titolo: "Dati che raccogliamo",
           contenuto: (
             <>
-              <p>Trattiamo esclusivamente i dati che ci fornisci di tua iniziativa.</p>
+              <p>Trattiamo i dati che ci fornisci di tua iniziativa, quelli tecnici essenziali e, solo se acconsenti, quelli di misurazione descritti nella cookie policy.</p>
               <ul className="mt-3 list-disc pl-5">
                 <li>
                   <strong>Configuratore di preventivo</strong>: nome, indirizzo email, numero di
@@ -137,6 +137,9 @@ export default function PrivacyPage() {
                   <strong>Invio di guide e comunicazioni informative</strong>: consenso libero,
                   specifico e revocabile in ogni momento — art. 6, par. 1, lett. a) GDPR. Il
                   consenso è facoltativo e il suo rifiuto non pregiudica l&rsquo;accesso ai servizi.
+                </li>
+                <li>
+                  <strong>Misurazione facoltativa della provenienza e delle campagne</strong>: consenso libero e revocabile, distinto dal consenso alle promozioni; l’opposizione non impedisce di ricevere i servizi. Con il consenso il riferimento della fonte può accompagnare la richiesta in HubSpot; se il collegamento Ads è attivo e autorizzato, il solo evento di richiesta ricevuta e il riferimento del clic possono essere comunicati a OpenAI.
                 </li>
                 <li>
                   <strong>Sicurezza del sito e prevenzione degli abusi</strong>: legittimo interesse
@@ -311,8 +314,7 @@ export default function PrivacyPage() {
           titolo: "Cookie",
           contenuto: (
             <p>
-              Il sito non utilizza cookie di profilazione né strumenti di tracciamento
-              pubblicitario. Il dettaglio è nella{" "}
+              Il sito non installa automaticamente cookie di profilazione. La misurazione facoltativa delle campagne e della provenienza è descritta, con i controlli per modificarne le preferenze, nella{" "}
               <a href="/cookie" className="text-alloro underline underline-offset-2">
                 cookie policy
               </a>
