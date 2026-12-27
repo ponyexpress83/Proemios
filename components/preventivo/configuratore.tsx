@@ -374,7 +374,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             {risultato.demo
               ? "Questo è un preventivo dimostrativo: nessuna email è stata inviata e nessun pagamento viene addebitato."
               : risultato.commercialState === "offer"
-                ? accountsReady && purchaseReady ? "Prezzo e condizioni sono quelli di listino per questo servizio: puoi confermare e pagare l'acconto dopo aver creato l'account." : "Prezzo e condizioni sono quelli di listino per questo servizio: il nostro consulente ti contatta per la conferma."
+                ? accountsReady && purchaseReady ? "Prezzo e condizioni sono quelli di listino per questo servizio: puoi confermare e verificare le modalità di pagamento dopo aver creato l’account." : "Prezzo e condizioni sono quelli di listino per questo servizio: il nostro consulente ti contatta per la conferma."
                 : accountsReady
                   ? "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto: lo chiedi con un clic dalla tua area, dopo aver creato l'account."
                   : "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto e ti ricontatta."}
@@ -388,32 +388,30 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
   // ── Momento 2: la proposta ────────────────────────────────────────────
   if (!current) {
     return (
-      <div className="quote-wizard grid gap-10 lg:grid-cols-[1.7fr_1fr]">
-        <div>
+      <div className="quote-wizard quote-proposal-layout">
+        <div className="quote-main">
           {progress}
           <h2 ref={question} tabIndex={-1} className="wizard-question">La tua proposta</h2>
           {anteprima ? (
             <>
-              <p className="glossa text-stampa mb-4">
+              <p className="quote-proposal-intro">
                 {pathKind === "standard"
-                  ? "Servizio singolo con prezzo di listino: la proposta è coerente con quanto hai scelto, senza servizi aggiunti."
+                  ? "Il servizio che hai scelto, con il prezzo completo e le opzioni per proseguire."
                   : pathKind === "complex"
                     ? "Per questo progetto il team costruisce con te una proposta per fasi: questa è una stima di partenza."
                     : "Stima dal listino per i dati inseriti. Dopo la verifica del testo il team la conferma: se il lavoro è meno di quanto stimato, il prezzo scende."}
               </p>
-              <div className={cx("grid gap-4", pacchettiAnteprima.length >= 3 ? "sm:grid-cols-3" : pacchettiAnteprima.length === 2 ? "sm:grid-cols-2" : "max-w-xl")}>
+              <div className={cx("quote-proposal-grid", pacchettiAnteprima.length === 1 ? "quote-proposal-single" : "")}>
                 {pacchettiAnteprima.map((p) => (
-                  <div key={p.tier} className={cx("rounded-scheda border p-5", p.tier === selectedPreview?.tier ? "border-ottone bg-carta-alta ring-ottone/25 ring-1" : "border-filetto bg-carta-alta")}>
-                    <p className="font-display text-inchiostro text-xl">{p.name}</p>
-                    {/* La cifra principale è quella che il cliente paga: il totale con IVA. */}
-                    <p className="text-inchiostro mt-2"><span className="cifre text-2xl">{euroCents(withVat(Math.round(p.total * 100) + (dettagli?.extrasSummary.pricedCents ?? 0), vat).grossCents)}</span>{vat.vatMode !== "exempt" && <span className="apparato text-stampa ml-2">IVA inclusa</span>}</p>
-                    <Importi p={p} vat={vat} extrasCents={dettagli?.extrasSummary.pricedCents ?? 0} pendingExtras={Boolean(dettagli?.extrasSummary.lines.length)} />
-                    <ul className="mt-3 space-y-1">{p.lineItems.map((li) => <li key={li.key} className="font-lettura text-stampa text-sm">{li.label}</li>)}</ul>
-                    {pacchettiAnteprima.length > 1 && <button type="button" className="mt-4 rounded-campo border border-filetto-forte px-3 py-2 text-sm" aria-pressed={p.tier === selectedPreview?.tier} onClick={() => agg("preferredTier", p.tier)}>{p.tier === selectedPreview?.tier ? "Percorso scelto" : "Scegli questo percorso"}</button>}
+                  <div key={p.tier} className={cx("quote-proposal-card", p.tier === selectedPreview?.tier ? "is-selected" : "")}>
+                    <h3 className="quote-card-title">{p.name}</h3>
+                    <Importi p={p} vat={vat} extrasCents={dettagli?.extrasSummary.pricedCents ?? 0} pendingExtras={Boolean(dettagli?.extrasSummary.onRequest.length)} />
+                    <ul className="quote-included-list">{p.lineItems.map((li) => <li key={li.key}>{li.label}</li>)}</ul>
+                    {pacchettiAnteprima.length > 1 && <button type="button" className="quote-choice-button" aria-pressed={p.tier === selectedPreview?.tier} onClick={() => agg("preferredTier", p.tier)}>{p.tier === selectedPreview?.tier ? "Percorso scelto" : "Scegli questo percorso"}</button>}
                   </div>
                 ))}
               </div>
-              <p className="glossa text-stampa mt-3">{anteprima.disclaimer}</p>
+              <p className="quote-proposal-footnote">{anteprima.disclaimer}</p>
               {dettagli && selectedPreview && <Costi dettagli={dettagli} consigliato={selectedPreview} />}
             </>
           ) : (
@@ -421,8 +419,8 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           )}
           <Filetto className="my-8" tono="carta" />
           {!leadCaptureReady ? <p role="status" className="prosa text-stampa">La stima è disponibile, ma il salvataggio online non è ancora attivo. Scrivici a <a className="underline" href="mailto:info@proemios.io">info@proemios.io</a> per proseguire.</p> : <>
-          <h3 className="font-display text-inchiostro text-xl">Salva la proposta e continua</h3>
-          <p className="glossa text-stampa mt-1 mb-5">Ti scriviamo per ritrovarla quando vuoi. Il telefono è facoltativo: ti chiamiamo o scriviamo su WhatsApp solo se lo scegli tu.</p>
+          <h3 className="quote-card-title">Conferma i tuoi recapiti</h3>
+          <p className="glossa text-stampa mt-1 mb-5">Ricevi la proposta e scopri come confermare il lavoro e organizzare il pagamento. Il telefono è facoltativo.</p>
           <div className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <Campo id="pv-nome" label="Nome" obbligatorio errore={fieldErrors.nome}>{(p) => <Input {...p} tono="carta" value={s.nome} onChange={(e) => agg("nome", e.target.value)} autoComplete="name" />}</Campo>
@@ -447,7 +445,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
             <ScelteContatto id="pv" valore={s.contatti} onChange={(v) => agg("contatti", v)} haTelefono={Boolean(s.telefono.trim())} />
             {errore && <p className="text-ottone text-sm" role="alert">{errore}</p>}
           </div>
-          <div className="border-filetto mt-10 flex items-center justify-between border-t pt-6">
+          <div className="quote-wizard-actions border-filetto mt-10 flex items-center justify-between border-t pt-6">
             <Bottone variante="secondario" misura="grande" onClick={back} disabled={invio}>← {UI.indietro}</Bottone>
             <Bottone variante="primario" misura="grande" onClick={calcola} disabled={invio || !anteprima}>{invio ? UI.caricamento : "Salva la proposta e continua →"}</Bottone>
           </div>
@@ -461,8 +459,8 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
 
   // ── Momento 1: il progetto, una domanda alla volta ────────────────────
   return (
-    <div className="quote-wizard grid gap-10 lg:grid-cols-[1.7fr_1fr]">
-      <div>
+    <div className="quote-wizard quote-proposal-layout">
+      <div className="quote-main">
         {progress}
         <div className="min-h-[22rem]">
           <h2 ref={question} tabIndex={-1} className="wizard-question">{TITLES[current]}</h2>
@@ -611,8 +609,8 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
 function Riepilogo({ anteprima, demoMode, statoTesto, dettagli, vat, selectedTier, singolo = false }: { anteprima: QuoteResult | null; demoMode: boolean; statoTesto: TextState | null; dettagli: QuoteRequestDetails | null; vat: VatPolicy; selectedTier?: PackageTier; singolo?: boolean }) {
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
-      <div className="rounded-scheda border-filetto bg-carta-alta border p-6">
-        <p className="apparato text-ottone">Simulazione · stima anonima</p>
+      <div className="quote-sidebar">
+        <p className="quote-sidebar-title">Il tuo progetto</p>
         <p className="glossa text-stampa">Stima {vat.vatMode === "exempt" ? "del totale" : "IVA inclusa"}, senza upload né dati personali. Il prezzo definitivo si conferma con il team.</p>
         {statoTesto === "solo-materiali" && <p className="glossa text-stampa mt-3">Parti da materiali o da un’idea: non ti chiediamo un manoscritto.</p>}
         {anteprima ? (

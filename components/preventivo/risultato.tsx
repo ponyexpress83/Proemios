@@ -9,7 +9,7 @@ import { Filetto, Etichetta, cx } from "@/components/ui/primitivi";
 import { euro, numero } from "@/lib/format";
 import { PREVENTIVO } from "@/config/copy";
 import type { QuoteResult, PackageTier } from "@/lib/pricing";
-import { defaultServiceCatalog, euroCents, withVat, commercialLane, type QuoteRequestDetails } from "@/lib/service-catalog";
+import { defaultServiceCatalog, withVat, commercialLane, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { trackEvent } from "@/lib/analytics";
 import { Costi, Importi, vociPacchetto } from "./costi";
 
@@ -52,7 +52,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
           <h3 className="font-display text-inchiostro mt-2 text-2xl font-medium">{offer ? "Scegli il pacchetto e conferma dalla tua area." : direct ? "Verifichiamo la fattibilità e ti scriviamo." : dettagli ? "Fissiamo un colloquio di approfondimento." : "Vuoi verificare insieme il preventivo?"}</h3>
           <p className="prosa text-stampa mt-2 max-w-2xl text-sm">
             {offer
-              ? `Crea l'account (o accedi): ritrovi questa proposta con il pacchetto scelto e paghi l'acconto in una pagina sola.${expiresAt ? ` La proposta vale fino al ${new Date(expiresAt).toLocaleDateString("it-IT")}.` : ""}`
+              ? `Crea l'account (o accedi): ritrovi questa proposta con il pacchetto scelto e verifichi le modalità di pagamento prima della conferma.${expiresAt ? ` La proposta vale fino al ${new Date(expiresAt).toLocaleDateString("it-IT")}.` : ""}`
               : direct
                 ? "Il team verifica il progetto e ti invia la proposta. Se preferisci confrontarti prima di decidere, chiedi un breve colloquio conoscitivo. Dopo la conferma e il pagamento concordiamo l’avvio con l’editor."
                 : "Il team verifica per iscritto progetto, tempi e budget, poi concorda un colloquio commerciale gratuito se utile a definire la proposta. Dopo la conferma e il pagamento organizziamo l’avvio con l’editor."}
@@ -67,27 +67,23 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
         </div>
       </div>
 
-      <div className={cx("grid gap-5", pacchetti.length >= 3 ? "lg:grid-cols-3" : pacchetti.length === 2 ? "lg:grid-cols-2" : "")} role="group" aria-label="I pacchetti">
+      <div className={cx("quote-proposal-grid quote-saved-grid", pacchetti.length === 1 ? "quote-proposal-single" : "")} role="group" aria-label="I pacchetti">
         {pacchetti.map((p) => (
-          <div key={p.tier} className={cx("rounded-scheda flex flex-col border p-6", chosen === p.tier ? "border-ottone bg-carta-alta ring-ottone/25 ring-1" : "border-filetto bg-carta-alta")}>
+          <div key={p.tier} className={cx("quote-proposal-card", chosen === p.tier ? "is-selected" : "")}>
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="font-display text-inchiostro text-2xl font-medium">{p.name}</h3>
+              <h3 className="quote-card-title">{p.name}</h3>
               {p.recommended && <Etichetta tono="ottone">Consigliato</Etichetta>}
             </div>
             <p className="prosa text-stampa mt-2 text-[0.95rem]">{p.headline}</p>
             <Filetto className="my-5" tono="carta" />
-            {/* Per il cliente la cifra principale è quella che paga: il totale con IVA, quando l'IVA è nota. */}
-            {dettagli ? (
-              <p className="text-inchiostro"><span className="cifre text-3xl font-medium">{euroCents(withVat(Math.round(p.total * 100) + dettagli.extrasSummary.pricedCents, dettagli.vat).grossCents)}</span>{dettagli.vat.vatMode !== "exempt" && <span className="apparato text-stampa ml-2">IVA inclusa</span>}</p>
-            ) : <p className="cifre text-inchiostro text-3xl font-medium">{euro(p.total)}</p>}
-            {dettagli ? <Importi p={p} vat={dettagli.vat} extrasCents={dettagli.extrasSummary.pricedCents} pendingExtras={dettagli.extrasSummary.lines.length > 0} /> : <p className="apparato text-stampa mt-2">Acconto {euro(p.deposit)}, saldo a consegna. IVA esclusa: il totale con IVA lo vedi prima di confermare.</p>}
+            {dettagli ? <Importi p={p} vat={dettagli.vat} extrasCents={dettagli.extrasSummary.pricedCents} pendingExtras={dettagli.extrasSummary.onRequest.length > 0} /> : <div className="quote-price-total"><span className="quote-price-label">Imponibile, IVA da calcolare</span><strong className="quote-price-value">{euro(p.total)}</strong><p className="quote-payment-note">Totale con IVA e modalità di pagamento saranno confermati prima dell'acquisto.</p></div>}
             <Filetto className="my-5" tono="carta" />
             <p className="apparato text-ottone">{PREVENTIVO.incluso}</p>
             <ul className="mt-3 space-y-2">{vociPacchetto(p).map((v) => <li key={v.key} className="flex items-baseline justify-between gap-3 text-sm"><span className="font-lettura text-stampa">{v.label}</span><span className="cifre text-stampa shrink-0">{euro(v.amount)}</span></li>)}</ul>
             {p.excludes.length > 0 ? (
               <><p className="apparato text-stampa mt-5">{PREVENTIVO.escluso}</p><ul className="mt-3 flex-1 space-y-1.5">{p.excludes.map((v, i) => <li key={i} className="font-lettura text-stampa text-sm">{v}</li>)}</ul></>
             ) : <div className="flex-1" />}
-            <button type="button" className={cx("garbo rounded-campo mt-6 border px-4 py-2 text-sm", chosen === p.tier ? "border-ottone bg-ottone/15 text-inchiostro" : "border-filetto text-stampa hover:border-ottone")} aria-pressed={chosen === p.tier} onClick={() => choose(p.tier)}>{chosen === p.tier ? "Pacchetto scelto" : "Scegli questo pacchetto"}</button>
+            <button type="button" className="quote-choice-button mt-6" aria-pressed={chosen === p.tier} onClick={() => choose(p.tier)}>{chosen === p.tier ? "Pacchetto scelto" : "Scegli questo pacchetto"}</button>
             {accountsReady && <BottoneLink href={registration(p.tier)} className="mt-3 w-full" onClick={() => choose(p.tier)}>{offer ? "Crea l’account e conferma →" : "Crea l’account e chiedi la proposta →"}</BottoneLink>}
           </div>
         ))}
@@ -108,7 +104,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
         </p>
       )}
 
-      <p className="glossa text-stampa mt-6">Se preferisci dilazionare la spesa, puoi chiedere al team quali opzioni di pagamento rateale sono disponibili per la tua proposta.</p>
+      <p className="glossa text-stampa mt-6">Preferisci distribuire la spesa nel tempo? Il team ti indica le opzioni di pagamento disponibili per la tua proposta, senza impegno.</p>
       <Filetto className="mt-10" tono="carta" />
       <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr] sm:gap-10">
         <dl className="flex gap-8">

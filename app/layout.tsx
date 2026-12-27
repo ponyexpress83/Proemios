@@ -28,6 +28,7 @@ import "./area-autore.css";
 import "./identita.css";
 import "./arte.css";
 import "./pagine.css";
+import "./quote-v2.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),
