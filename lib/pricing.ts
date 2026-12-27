@@ -138,8 +138,12 @@ function wordPrice(bands: WordBand[], wordCount: number) {
   const w = Math.max(0, Math.floor(wordCount));
   const list = continuousListCost(bands, w);
   const after = (n: number) => { const cost = continuousListCost(bands, n); return cost - round(cost * volumeDiscountRate(n)); };
-  const previous = VOLUME_DISCOUNTS.map(v => v.minWords - 1).filter(n => n >= 0 && n < w);
-  const net = Math.max(after(w), ...previous.map(after));
+  // Preserve the approved quote at the exact volume threshold: approach its
+  // discounted price from below, and retain it as the minimum after the cutoff.
+  const cuts = VOLUME_DISCOUNTS.map(v => v.minWords);
+  const previous = cuts.filter(n => n < w).map(after);
+  const following = cuts.filter(n => n > w).map(after);
+  const net = Math.max(Math.min(after(w), ...following), ...previous);
   return { list, discount: list - net, net };
 }
 export function editingCost(wordCount: number): number {

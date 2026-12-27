@@ -1283,6 +1283,22 @@ describe("preventivo: servizi aggiuntivi, lavorazione e percorso", () => {
     // Senza dettagli e sotto la soglia tutto resta com'era: il servizio a prezzo fisso è acquistabile.
     const plain = await data(await post({ input: cover, contatto: { nome: "Extra Plain", email: "extras-plain@example.test", consensoPrivacy: true, consensoMarketing: false } }), 201);
     expect(plain.commercialState).toBe("offer"); expect(plain.dettagli).toMatchObject({ extras: [], processing: "no_preference", journey: "direct" });
+    const optional = await data(await post({ input: cover, preferredTier: "essenziale", dettagli: { introCallRequested: true }, contatto: { nome: "Optional Call", email: "optional-call@example.test", consensoMarketing: false } }), 201);
+    expect(optional.preferredTier).toBe("essenziale");
+    expect(optional.commercialState).toBe("offer");
+    expect(optional.dettagli).toMatchObject({ introCallRequested: true, journey: "direct", totals: plain.dettagli.totals });
+    const [optionalQuote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, optional.quoteId));
+    const [optionalRecord] = await db.select().from(platform.quoteRecords).where(eq(platform.quoteRecords.quoteId, optional.quoteId));
+    const [optionalLead] = await db.select().from(schema.leads).where(eq(schema.leads.id, optionalQuote!.leadId!));
+    expect(optionalRecord!.preferredTier).toBe("essenziale");
+    expect(optionalLead!.nextAction).toContain("breve colloquio conoscitivo");
+    expect((optionalLead!.contactPreferences as { phone?: boolean }).phone).toBe(false);
+    const selected = await data(await post({ input: { ...priceInput, singleService: undefined, requestedServices: [] }, preferredTier: "essenziale", contatto: { nome: "Selected Path", email: "selected-path@example.test", consensoMarketing: false } }), 201);
+    expect(selected.preferredTier).toBe("essenziale");
+    expect(selected.dettagli.totals.baseCents).toBe(selected.preventivo.packages[0].total * 100);
+    const [selectedRow] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, selected.quoteId));
+    expect(selectedRow!.prezzoTotale).toBe(selected.preventivo.packages[0].total);
+
   });
 });
 

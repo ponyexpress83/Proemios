@@ -330,7 +330,7 @@ describe("HubSpot: dettagli del preventivo", () => {
       const hs = fakeHubSpot();
       expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
       const deal = [...hs.s.deals.values()][0]!;
-      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_preventivo_totale: "2320.00", proemios_genere: "Narrativa", proemios_lavorazione: "Solo lavorazione umana, senza AI generativa", proemios_percorso: "Con un colloquio di approfondimento", proemios_prossima_azione: "Fissare il colloquio di approfondimento" });
+      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_preventivo_totale: "2320.00", proemios_genere: "Narrativa", proemios_lavorazione: "Solo lavorazione umana, senza AI generativa", proemios_percorso: "Con un colloquio di approfondimento", proemios_prossima_azione: "Qualificare per iscritto, poi un colloquio mirato; secondo incontro solo se serve per chiudere." });
       expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Traduzione (su preventivo)");
       expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Copertina per la stampa (");
       const task = hs.s.tasks.get(deal.tasks[0]!)!;

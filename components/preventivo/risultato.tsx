@@ -104,7 +104,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
         </p>
       ) : (
         <p className="prosa mt-6" data-testid="vendita-assistita">
-          Abbiamo registrato la richiesta e il pacchetto che hai scelto. Il team verifica il progetto e ti scrive con la proposta da confermare e le modalità di pagamento. Se hai richiesto un colloquio, concorderemo anche quello.
+          Abbiamo registrato la richiesta e il pacchetto che hai scelto. Il consulente commerciale verifica il progetto e ti scrive con la proposta da confermare e le modalità di pagamento. Se hai richiesto un colloquio, concorderemo anche quello.
         </p>
       )}
 

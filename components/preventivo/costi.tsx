@@ -66,7 +66,7 @@ export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails
         </tfoot>
       </table>
       {dettagli.extrasSummary.onRequest.length > 0 && <p className="glossa text-stampa mt-3">Non compresi nel totale, perché su preventivo: {dettagli.extrasSummary.onRequest.join(", ")}.</p>}
-      <p className="font-lettura text-inchiostro mt-3 text-sm" data-testid="percorso">{dettagli.journey === "direct" ? "Verifichiamo la fattibilità e ti scriviamo con la proposta. Puoi chiedere un breve colloquio conoscitivo, senza obbligo di prenotazione." : "Il commerciale verifica progetto, budget e tempi prima della proposta; un colloquio mirato aiuta a definire il percorso."}</p>
+      <p className="font-lettura text-inchiostro mt-3 text-sm" data-testid="percorso">{dettagli.journey === "direct" ? "Verifichiamo la fattibilità e ti scriviamo con la proposta. Puoi chiedere un breve colloquio conoscitivo, senza obbligo di prenotazione." : "Il commerciale verifica progetto, budget e tempi prima della proposta; un colloquio di approfondimento mirato aiuta a definire il percorso."}</p>
     </div>
   );
 }
