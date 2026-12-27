@@ -11,6 +11,7 @@ import { Filetto, cx } from "@/components/ui/primitivi";
 import { RisultatoPreventivo } from "./risultato";
 import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "@/components/moduli/scelte-contatto";
 import { Costi, Importi } from "./costi";
+import { monthlyBudgetEstimate } from "@/lib/installment-estimate";
 import { VoiceBrief } from "./voice-brief";
 import { TIPI_PROGETTO, STATI_TESTO, QUANTITA_MATERIALE, PRESET_PAROLE, SERVIZI, TEMPI } from "./opzioni";
 import { computeQuote, type ProjectType, type TextState, type ServiceKey, type QuoteResult, type PackageTier } from "@/lib/pricing";
@@ -619,10 +620,11 @@ function Riepilogo({ anteprima, demoMode, statoTesto, dettagli, vat, selectedTie
               {anteprima.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i).map((p) => (
                 <div key={p.tier} className={cx("flex items-baseline justify-between gap-3 rounded-[2px] px-3 py-2.5", p.tier === selectedTier ? "bg-ottone/15" : "bg-carta")}>
                   <span className={cx("font-ui text-sm", p.tier === selectedTier ? "text-inchiostro" : "text-stampa")}>{p.name}</span>
-                  <span className="cifre text-inchiostro text-sm">{euroCents(withVat(Math.round(p.total * 100) + (dettagli?.extrasSummary.pricedCents ?? 0), vat).grossCents)}</span>
+                  <span className="quote-sidebar-monthly">{sidebarBudget(withVat(Math.round(p.total * 100) + (dettagli?.extrasSummary.pricedCents ?? 0), vat).grossCents)}</span>
                 </div>
               ))}
             </div>
+            <p className="quote-payment-note mt-2">Importi mensili indicativi: solo capitale su 24 mesi, non un’offerta di credito. Verifica disponibilità e condizioni.</p>
             <button type="button" className="text-link" onClick={() => {
               const text = `PROEMIOS — STIMA INDICATIVA${demoMode ? " DEMO" : ""}\n${anteprima.wordCount} parole\n\n` + anteprima.packages.filter((p, i, all) => all.findIndex(o => o.tier === p.tier) === i).map((p) => `${p.name}: ${euroCents(withVat(Math.round(p.total * 100) + (dettagli?.extrasSummary.pricedCents ?? 0), vat).grossCents)}${vat.vatMode === "exempt" ? "" : " IVA inclusa"}\n${p.includes.join(", ")}`).join("\n\n") + (dettagli ? `\n\nServizi aggiuntivi: ${dettagli.extrasSummary.lines.map((l) => `${l.name} (${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)})`).join(", ") || "nessuno"}\nPercorso scelto: imponibile ${euroCents(dettagli.totals.netCents)}, ${vatLabel(dettagli.vat)} ${euroCents(dettagli.totals.taxCents)}, totale ${euroCents(dettagli.totals.grossCents)}` : "") + "\n\n" + anteprima.disclaimer;
               const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
@@ -644,6 +646,11 @@ function Riepilogo({ anteprima, demoMode, statoTesto, dettagli, vat, selectedTie
       </div>
     </aside>
   );
+}
+
+function sidebarBudget(grossCents: number) {
+  const monthly = monthlyBudgetEstimate(grossCents);
+  return monthly === null ? euroCents(grossCents) : `≈ ${euroCents(monthly)}/mese`;
 }
 
 // ── Sotto-componenti ──────────────────────────────────────────────────────

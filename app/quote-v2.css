@@ -52,3 +52,12 @@
   .proemios-public .quote-proposal-card.is-selected { padding: 15px; }
   .proemios-public .quote-proposal-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Monthly affordability is the main visual anchor; the full gross amount remains legible. */
+.proemios-public .quote-monthly { gap: .45rem; padding: 1.15rem; }
+.proemios-public .quote-monthly-label { font-size: .83rem; font-weight: 690; }
+.proemios-public .quote-monthly-value strong { font-size: clamp(1.9rem, 3.8vw, 3.1rem); line-height: 1.15; }
+.proemios-public .quote-monthly-duration { font: 650 .85rem/1.35 var(--sans, system-ui, sans-serif); }
+.proemios-public .quote-secondary-total { font: 400 .86rem/1.5 var(--sans, system-ui, sans-serif); color: #526078; margin: 0; }
+.proemios-public .quote-secondary-total strong { color: #243654; font-weight: 650; }
+.proemios-public .quote-sidebar-monthly { font: 690 .86rem/1.4 var(--sans, system-ui, sans-serif); color: #20365b; text-align: right; }

@@ -28,17 +28,17 @@ export function Importi({ p, vat, extrasCents = 0, pendingExtras = false }: { p:
   const monthly = monthlyBudgetEstimate(tot.grossCents);
   return (
     <div className="quote-price-block" data-testid="importi">
-      <div className="quote-price-total">
-        <span className="quote-price-label">Totale {vat.vatMode === "exempt" ? "del progetto" : "IVA inclusa"}</span>
-        <strong className="quote-price-value">{euroCents(tot.grossCents)}</strong>
-      </div>
       {monthly !== null ? (
-        <div className="quote-monthly">
-          <div className="quote-monthly-label">Budget su {BUDGET_MONTHS} mesi</div>
-          <div className="quote-monthly-value"><strong>≈ {euroCents(monthly)}</strong><span> / mese</span></div>
-          <p>Simulazione del solo capitale, non un’offerta di credito. Rata effettiva, interessi, TAEG e disponibilità sono da verificare.</p>
-        </div>
-      ) : <p className="quote-payment-note">Chiedi al team le modalità di pagamento disponibili per questo importo.</p>}
+        <>
+          <div className="quote-monthly">
+            <div className="quote-monthly-label">Budget a partire da (stima)</div>
+            <div className="quote-monthly-value"><strong>{euroCents(monthly)}</strong><span> / mese</span></div>
+            <div className="quote-monthly-duration">Simulazione su {BUDGET_MONTHS} mesi</div>
+            <p>Rateizzazione fino a 24 mesi ove disponibile e previa approvazione. La cifra è il solo capitale diviso per 24, non una rata offerta: interessi, TAEG e condizioni effettive possono variare.</p>
+          </div>
+          <p className="quote-secondary-total">Totale {vat.vatMode === "exempt" ? "del progetto" : "IVA inclusa"}: <strong>{euroCents(tot.grossCents)}</strong></p>
+        </>
+      ) : <><div className="quote-price-total"><span className="quote-price-label">Totale {vat.vatMode === "exempt" ? "del progetto" : "IVA inclusa"}</span><strong className="quote-price-value">{euroCents(tot.grossCents)}</strong></div><p className="quote-payment-note">Chiedi al team le modalità di pagamento disponibili per questo importo.</p></>}
       {pendingExtras && <p className="quote-payment-note">La simulazione considera solo gli importi già quantificati; gli eventuali servizi su preventivo si aggiungono dopo la verifica.</p>}
       {vat.vatMode !== "exempt" && <details className="quote-tax-details"><summary>Dettaglio IVA</summary>
         <dl><div><dt>Imponibile</dt><dd>{euroCents(tot.netCents)}</dd></div><div><dt>{vatLabel(vat)}</dt><dd>{euroCents(tot.taxCents)}</dd></div></dl>
