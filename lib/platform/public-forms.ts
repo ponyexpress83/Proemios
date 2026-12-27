@@ -21,6 +21,7 @@ import { emitEvent } from "./crm-relations";
 import { user } from "@/db/auth-schema";
 import { preventivoSchema, contattoSchema, agenziaSchema, waitlistSchema } from "@/lib/validation";
 import { adsMeasurementMode, validAdsGrant, sendConfirmedConversion } from "./openai-ads";
+import { commercialFollowup } from "@/lib/quote-journey";
 import { computeQuote } from "@/lib/pricing";
 import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { json, readBody, checkMutationOrigin, hashToken, unavailable, PlatformError, afterResponse } from "./http";
@@ -35,7 +36,7 @@ import {
 } from "./config";
 import { getSetting, resolvePaymentPolicy, resolvePurchaseRule, resolveServiceCatalog } from "./crm";
 import { initialCommercialState, purchasePath } from "./commercial";
-import { buildRequestDetails, euroCents, quoteDetailsSchema, vatLabel, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, BUDGET_LABELS, TIMING_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
+import { buildRequestDetails, euroCents, withVat, quoteDetailsSchema, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, BUDGET_LABELS, TIMING_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
 import { recordFunnel } from "./funnel";
 import { assignInboundLead } from "./inbound-routing";
 import { routeLead } from "./crm-routing";
@@ -114,13 +115,15 @@ export async function publicQuote(request: Request) {
   if (!key || !z.string().uuid().safeParse(key).success)
     throw new PlatformError(400, "IDEMPOTENCY_REQUIRED", "Aggiorna la pagina e riprova.");
   const result = computeQuote(body.input),
-    selected = result.packages.find((p) => p.recommended)!;
+    selected = (body.preferredTier ? result.packages.find(p => p.tier === body.preferredTier) : undefined) ?? result.packages.find((p) => p.recommended)!;
+  if (body.preferredTier && selected.tier !== body.preferredTier) throw new PlatformError(422, "INVALID_PACKAGE", "Seleziona un pacchetto valido.");
   const tax = await resolvePaymentPolicy(),
     rule = commissionRuleSchema.safeParse(await getSetting("commission-rule")),
     purchase = await resolvePurchaseRule();
   // Servizi aggiuntivi e percorso: prezzi dal catalogo approvato, mai dal browser.
   const catalog = await resolveServiceCatalog();
   const details = buildRequestDetails({ details: quoteDetailsSchema.parse(body.dettagli ?? {}), catalog, wordCount: result.wordCount, baseCents: Math.round(selected.total * 100), complex: purchasePath(body.input) === "complex", vat: tax });
+  const followup = commercialFollowup(details);
   // Stima o proposta acquistabile: lo decide la regola, mai il browser. Con servizi
   // aggiuntivi o un colloquio previsto resta una stima: la proposta la prepara il team.
   // Una proposta automatica non può avere un altro pacchetto sopra soglia:
@@ -130,8 +133,9 @@ export async function publicQuote(request: Request) {
   // Con un solo servizio il motore ripete lo stesso pacchetto tre volte: nelle email basta una riga.
   const stime = [...new Map(result.packages.map((p) => [p.name, p])).values()];
   const extrasText = details.extrasSummary.lines.map((l) => `${l.name}: ${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}`);
-  const choicesText = [details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : "", details.budget ? `Budget indicato: ${BUDGET_LABELS[details.budget]}` : "", details.timing ? `Tempi: ${TIMING_LABELS[details.timing]}` : ""].filter(Boolean);
-  const totalsText = `${euroCents(details.totals.netCents)} + ${vatLabel(tax)} ${euroCents(details.totals.taxCents)} = ${euroCents(details.totals.grossCents)}`;
+  const choicesText = [details.introCallRequested ? "Richiede un breve colloquio conoscitivo" : "", details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : "", details.budget ? `Budget indicato: ${BUDGET_LABELS[details.budget]}` : "", details.timing ? `Tempi: ${TIMING_LABELS[details.timing]}` : ""].filter(Boolean);
+  const totalsText = `${euroCents(details.totals.grossCents)}${tax.vatMode === "exempt" ? "" : " IVA inclusa"}`;
+  const priceText = (p: typeof selected) => euroCents(withVat(Math.round(p.total * 100) + details.extrasSummary.pricedCents, tax).grossCents);
   const { adsMeasurement, ...quoteBody } = body;
   const grant = adsMeasurementMode() !== "off" && request.headers.get("dnt") !== "1" && request.headers.get("sec-gpc") !== "1" && validAdsGrant(adsMeasurement) ? adsMeasurement : null;
   const token = randomBytes(32).toString("base64url"),
@@ -171,9 +175,10 @@ export async function publicQuote(request: Request) {
         marketingConsentAt: contatto.consensoMarketing ? new Date() : null,
         contactPreferences: { email: true, phone: ricontatto && hasPhone, whatsapp: whatsappContact, sms: false, ...(canalePreferito ? { preferred: canalePreferito === "telefono" ? "phone" as const : canalePreferito } : {}) },
         sourceKind: sourceKindOf(attribution),
-        priority: body.input.urgency === "prioritaria" || details.commercialLane === "strategic" ? "high" : "normal",
+        priority: body.input.urgency === "prioritaria" ? "high" : followup.priority,
+        nextAction: followup.nextAction,
         requiredSkill: body.input.singleService ?? null,
-        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto, projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: details.totals.baseCents + details.totals.extrasCents }, await leadScoreRules(tx)),
+        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto || Boolean(details.introCallRequested), projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: details.totals.grossCents, declaredBudgetCents: followup.budgetCeilingCents }, await leadScoreRules(tx)),
       })
       .returning();
     await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: "preventivo", choices: formChoices({ marketingEmail: contatto.consensoMarketing, marketingWhatsapp, phone: hasPhone, callback: ricontatto, whatsappContact }) });
@@ -197,6 +202,7 @@ export async function publicQuote(request: Request) {
         quoteId: quote!.id,
         dealId: routed.dealId,
         pricingVersion,
+        preferredTier: selected.tier,
         taxPolicy: tax,
         commissionPolicy: rule.success ? rule.data : null,
         commercialState,
@@ -223,7 +229,7 @@ export async function publicQuote(request: Request) {
           .insert(affiliateConversions)
           .values({ affiliateId: referral.id, quoteId: quote!.id, ruleVersion: rule.data.version });
     }
-    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${stime.map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${extrasText.length ? `Servizi aggiuntivi: ${extrasText.join(", ")}. ` : ""}${choicesText.length ? `${choicesText.join(" · ")}. ` : ""}Percorso: ${JOURNEY_LABELS[details.journey].toLowerCase()}. ${details.commercialLane ? COMMERCIAL_LANE_LABELS[details.commercialLane] + ". " : ""} ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
+    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${stime.map((p) => `${p.name} ${priceText(p)}`).join(", ")}. ${extrasText.length ? `Servizi aggiuntivi: ${extrasText.join(", ")}. ` : ""}${choicesText.length ? `${choicesText.join(" · ")}. ` : ""}Scelto: ${selected.name}. ${followup.nextAction} Percorso: ${JOURNEY_LABELS[details.journey].toLowerCase()}. ${details.commercialLane ? COMMERCIAL_LANE_LABELS[details.commercialLane] + ". " : ""} ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
     await notifyOwner(tx, lead!.id, seller);
     const link = `${appOrigin()}/collega-preventivo?token=${token}`;
     await tx.insert(emailOutbox).values(await Promise.all([
@@ -233,7 +239,7 @@ export async function publicQuote(request: Request) {
         subject: "Il tuo preventivo · Proemios",
         html: impaginaEmail(
           stime.length === 1 ? "Il tuo preventivo" : "Tre percorsi per il tuo libro",
-          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p>${holidayAcknowledgement()}<p>Le stime sono ${stime.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
+          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p>${holidayAcknowledgement()}<p>Le stime sono ${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso scelto (${esc(selected.name)})${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Verifichiamo la fattibilità e ti inviamo la proposta per iscritto. Se desideri un breve colloquio, possiamo concordarlo." : "Verifichiamo progetto, budget e tempi per iscritto e concordiamo un colloquio commerciale se utile."}</p><p>Il confronto operativo con l’editor verrà organizzato dopo la conferma e il pagamento concordato.</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
         ),
       },
       {
@@ -242,11 +248,11 @@ export async function publicQuote(request: Request) {
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
-          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso consigliato: ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
+          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso scelto (${esc(selected.name)}): ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${esc(followup.nextAction)}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
         ),
       },
     ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
-    const saved = { quoteId: quote!.id, preventivo: result, dettagli: details, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
+    const saved = { quoteId: quote!.id, preventivo: result, dettagli: details, preferredTier: selected.tier, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
     await tx
       .insert(operationKeys)
       .values({

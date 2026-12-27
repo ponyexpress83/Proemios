@@ -12,7 +12,9 @@ export const PROJECT_MINIMUM = 149;
 
 /**
  * Fasce a parola. La fascia si sceglie in base al conteggio parole:
- * si applica la prima fascia il cui `maxWords` è >= al conteggio.
+ * si sceglie la prima fascia il cui `maxWords` è >= al conteggio.
+ * Il motore conserva un pavimento al confine precedente per evitare che
+ * aggiungere una parola renda un lavoro meno costoso.
  * L'ultima fascia ha maxWords = Infinity.
  */
 export type WordBand = { maxWords: number; ratePerWord: number };

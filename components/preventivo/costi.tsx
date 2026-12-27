@@ -24,14 +24,16 @@ export function vociPacchetto(p: Pacchetto): { key: string; label: string; amoun
  * checkout (stessa formula di `moneyBreakdown`), così la stima non mostra un
  * acconto senza IVA accanto a un totale con IVA.
  */
-export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
-  const tot = withVat(Math.round(p.total * 100), vat), acc = withVat(Math.round(p.deposit * 100), vat);
+export function Importi({ p, vat, extrasCents = 0, pendingExtras = false }: { p: Pacchetto; vat: VatPolicy; extrasCents?: number; pendingExtras?: boolean }) {
+  const tot = withVat(Math.round(p.total * 100) + extrasCents, vat), acc = withVat(Math.round(p.deposit * 100), vat);
   const iva = vat.vatMode === "exempt" ? "" : " IVA inclusa";
   const righe: [string, string, boolean?][] = [
     ...(vat.vatMode === "exempt" ? [] : ([["Imponibile", euroCents(tot.netCents)], [vatLabel(vat), euroCents(tot.taxCents)]] as [string, string][])),
     [`Totale${iva}`, euroCents(tot.grossCents), true],
-    [`Acconto alla conferma${iva}`, euroCents(acc.grossCents), true],
-    [`Saldo alla consegna${iva}`, euroCents(tot.grossCents - acc.grossCents)],
+    ...(!pendingExtras ? ([
+      [`Acconto alla conferma${iva}`, euroCents(acc.grossCents), true],
+      [`Saldo alla consegna${iva}`, euroCents(tot.grossCents - acc.grossCents)],
+    ] as [string, string, boolean?][]) : []),
   ];
   return (
     <dl className="mt-3 space-y-1 text-sm" data-testid="importi">
@@ -41,6 +43,7 @@ export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
           <dd className={(forte ? "text-inchiostro " : "text-stampa ") + "cifre whitespace-nowrap"}>{v}</dd>
         </div>
       ))}
+      {pendingExtras && <div className="text-stampa text-xs"><dt>Acconto e saldo</dt><dd>Da definire nella proposta definitiva con gli extra richiesti.</dd></div>}
     </dl>
   );
 }
@@ -63,7 +66,7 @@ export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails
         </tfoot>
       </table>
       {dettagli.extrasSummary.onRequest.length > 0 && <p className="glossa text-stampa mt-3">Non compresi nel totale, perché su preventivo: {dettagli.extrasSummary.onRequest.join(", ")}.</p>}
-      <p className="font-lettura text-inchiostro mt-3 text-sm" data-testid="percorso">{dettagli.journey === "direct" ? "Per un progetto come questo non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento con il team, prima della proposta definitiva."}</p>
+      <p className="font-lettura text-inchiostro mt-3 text-sm" data-testid="percorso">{dettagli.journey === "direct" ? "Verifichiamo la fattibilità e ti scriviamo con la proposta. Puoi chiedere un breve colloquio conoscitivo, senza obbligo di prenotazione." : "Il commerciale verifica progetto, budget e tempi prima della proposta; un colloquio mirato aiuta a definire il percorso."}</p>
     </div>
   );
 }

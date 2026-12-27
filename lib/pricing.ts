@@ -47,6 +47,8 @@ export type PricingInput = {
   requestedServices?: ServiceKey[];
   /** Acquisto di una sola lavorazione: non aggiunge pacchetti o altri servizi. */
   singleService?: ServiceKey;
+  /** Stesura da materiali senza pubblicazione/grafica: sempre una stima assistita. */
+  writingOnly?: boolean;
   urgency?: Urgency;
 };
 
@@ -124,12 +126,30 @@ export function volumeDiscountRate(wordCount: number): number {
   return 0;
 }
 
-export function editingCost(wordCount: number): number {
-  return round(wordCount * pickRate(EDITING_BANDS, wordCount));
+/** Mantiene le tariffe approvate; al cambio di fascia non abbassa il prezzo
+ * di un testo più lungo. Si tratta di un prezzo di listino, non di un costo a scaglioni marginali. */
+function continuousListCost(bands: WordBand[], wordCount: number): number {
+  const w = Math.max(0, Math.floor(wordCount));
+  return Math.max(round(w * pickRate(bands, w)), ...bands.filter(b => Number.isFinite(b.maxWords) && b.maxWords < w).map(b => round(b.maxWords * b.ratePerWord)));
 }
-
+/** Anche lo sconto alla soglia non può far diminuire il totale. Il beneficio
+ * riprende a crescere gradualmente oltre il pavimento. */
+function wordPrice(bands: WordBand[], wordCount: number) {
+  const w = Math.max(0, Math.floor(wordCount));
+  const list = continuousListCost(bands, w);
+  const after = (n: number) => { const cost = continuousListCost(bands, n); return cost - round(cost * volumeDiscountRate(n)); };
+  const previous = VOLUME_DISCOUNTS.map(v => v.minWords - 1).filter(n => n >= 0 && n < w);
+  const net = Math.max(after(w), ...previous.map(after));
+  return { list, discount: list - net, net };
+}
+export function editingCost(wordCount: number): number {
+  return continuousListCost(EDITING_BANDS, wordCount);
+}
 export function proofreadingCost(wordCount: number): number {
-  return round(wordCount * pickRate(PROOFREADING_BANDS, wordCount));
+  return continuousListCost(PROOFREADING_BANDS, wordCount);
+}
+function wordDiscount(key: ServiceKey, wordCount: number) {
+  return key === "editing" ? wordPrice(EDITING_BANDS, wordCount).discount : key === "proofreading" ? wordPrice(PROOFREADING_BANDS, wordCount).discount : 0;
 }
 
 export function layoutCost(wordCount: number): number {
@@ -303,15 +323,11 @@ function buildPackage(tier: PackageTier, comp: TierComposition, input: PricingIn
   ) as ServiceKey[];
 
   let volumeDiscount = 0;
-  const vdRate = volumeDiscountRate(wordCount);
-
   for (const key of orderedServiceKeys) {
     const amount = serviceCost(key, wordCount);
     lineItems.push({ key, label: LABELS[key]!, amount });
     includedKeys.add(key);
-    if (PER_WORD_KEYS.has(key) && vdRate > 0) {
-      volumeDiscount += amount * vdRate;
-    }
+    if (PER_WORD_KEYS.has(key)) volumeDiscount += wordDiscount(key, wordCount);
   }
 
   for (const extra of comp.signatureExtras) {
@@ -366,12 +382,15 @@ export function computeQuote(input: PricingInput): QuoteResult {
   const wordCount = Math.max(0, Math.floor(input.wordCount || 0));
   const withWords: PricingInput = { ...input, wordCount };
 
+  if (input.writingOnly && input.textState === "solo-materiali" && !input.singleService) {
+    const p = buildPackage("essenziale", { serviceKeys: [], ghostwriting: true, signatureExtras: [] }, withWords);
+    const writing = { ...p, name: "Stesura del libro", headline: "Solo scrittura da materiali o idea. Pubblicazione, grafica e promozione restano facoltative.", recommended: true };
+    return { wordCount, estimatedPages: estimatePages(wordCount), isGhostwriting: true, packages: [writing, writing, writing], disclaimer: DISCLAIMER };
+  }
   if (input.singleService) {
     const key = input.singleService;
     const amount = serviceCost(key, wordCount);
-    const volumeDiscount = PER_WORD_KEYS.has(key)
-      ? round(amount * volumeDiscountRate(wordCount))
-      : 0;
+    const volumeDiscount = wordDiscount(key, wordCount);
     const subtotal = amount - volumeDiscount;
     const rushSurcharge = input.urgency === "prioritaria" ? round(subtotal * RUSH_SURCHARGE) : 0;
     const totalBeforeMinimum = subtotal + rushSurcharge;
@@ -468,10 +487,10 @@ export function costBandForAnalysis(
     level === "nessun-intervento"
       ? 0
       : level === "correzione-bozze"
-      ? proofreadingCost(words)
+      ? wordPrice(PROOFREADING_BANDS, words).net
       : level === "editing-profondo"
-        ? editingCost(words)
-        : Math.round((proofreadingCost(words) + editingCost(words)) / 2);
+        ? wordPrice(EDITING_BANDS, words).net
+        : Math.round((wordPrice(PROOFREADING_BANDS, words).net + wordPrice(EDITING_BANDS, words).net) / 2);
 
   const production =
     layoutCost(words) + FLAT_SERVICES.epub + FLAT_SERVICES.cover + FLAT_SERVICES.kdpPublishing;

@@ -65,11 +65,12 @@ export const pricingInputSchema = z.object({
   materialAmount: materialAmountSchema.optional(),
   requestedServices: z.array(serviceKeySchema).default([]),
   singleService: serviceKeySchema.optional(),
+  writingOnly: z.boolean().optional(),
   urgency: z.enum(["standard", "prioritaria"]).default("standard"),
 }).refine(
   input => !input.singleService || input.requestedServices.every(key => key === input.singleService),
   { path: ["requestedServices"], message: "Per il servizio singolo puoi selezionare una sola lavorazione." },
-);
+).refine(input => !input.writingOnly || (input.textState === "solo-materiali" && !input.singleService && input.requestedServices.length === 0), { path: ["writingOnly"], message: "La sola stesura parte dai materiali e non comprende altri servizi." });
 export type PricingInputDto = z.infer<typeof pricingInputSchema>;
 
 export const contattoPreventivoSchema = z.object({
@@ -99,6 +100,7 @@ export const preventivoSchema = z.object({
   attribution: attributionSchema,
   // Optional advertising metadata is validated separately and must never block a quote.
   adsMeasurement: z.unknown().optional(),
+  preferredTier: z.enum(["essenziale", "consigliato", "signature"]).optional(),
   // Servizi aggiuntivi, genere, lavorazione: non entrano nel motore dei prezzi.
   dettagli: quoteDetailsSchema.optional(),
   // Honeypot: se compilato è un bot.

@@ -27,6 +27,7 @@ import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import { mappedOwnerId } from "./hubspot-owners";
+import { commercialFollowup } from "@/lib/quote-journey";
 import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { CONSENT_LABELS, consentState, promotionalAllowed, requestContactAllowed } from "./consent";
 import {
@@ -233,10 +234,10 @@ async function commercialProps(lead: typeof leads.$inferSelect) {
   const detail = lead.leadScoreDetail;
   const request = (quote?.requestDetails ?? null) as QuoteRequestDetails | null;
   // Il percorso deciso dal preventivo (senza videocall o con colloquio) indica il primo passo del venditore.
-  const step = request?.commercialLane === "strategic" ? "coinvolgere il responsabile commerciale per valutare la strategia e la call" : request?.journey === "consultation" ? "fissare il colloquio di approfondimento" : request?.journey === "direct" ? "verificare la fattibilità e inviare la proposta da confermare, senza videocall" : null;
+  const step = request ? commercialFollowup(request).nextAction : null;
   const next = step ? `${detail?.band === "high" ? "Oggi: " : ""}${step}`.replace(/^./, (c) => c.toUpperCase()) : detail?.band === "high" ? "Chiamare o scrivere oggi: il contatto è pronto a decidere" : detail?.band === "medium" ? "Scrivere entro la scadenza e proporre il passo successivo" : "Qualificare: capire progetto, tempi e budget";
   // Valore del preventivo: percorso consigliato più i servizi aggiuntivi a prezzo fisso, come mostrato al cliente.
-  const total = quote?.prezzoTotale != null ? (request ? (request.totals.baseCents + request.totals.extrasCents) / 100 : quote.prezzoTotale) : null;
+  const total = quote?.prezzoTotale != null ? (request ? request.totals.netCents / 100 : quote.prezzoTotale) : null;
   return {
     proemios_tipo_progetto: input.projectType,
     proemios_servizi_richiesti: input.singleService ?? (input.requestedServices?.length ? input.requestedServices.join(", ") : null),

@@ -41,7 +41,7 @@ export function mailConfigured(): boolean {
 export function explicitDemo(): boolean {
   return process.env.DEMO_MODE === "on" && process.env.VERCEL_ENV !== "production";
 }
-export const pricingVersion = "listino-2026-10-v1";
+export const pricingVersion = "listino-2026-12-v2-continuita";
 export const termsVersion = "2026-10-v1";
 export const commissionRuleSchema = z.object({
   version: z.string().min(1),
