@@ -1293,6 +1293,9 @@ describe("preventivo: servizi aggiuntivi, lavorazione e percorso", () => {
     expect(optionalRecord!.preferredTier).toBe("essenziale");
     expect(optionalLead!.nextAction).toContain("breve colloquio conoscitivo");
     expect((optionalLead!.contactPreferences as { phone?: boolean }).phone).toBe(false);
+    // A separate synthetic visitor in this isolated integration-test database.
+    // Reset only the local test rate-limit bucket; production limits stay intact.
+    await db.delete(platform.requestLimits);
     const selected = await data(await post({ input: { ...priceInput, singleService: undefined, requestedServices: [] }, preferredTier: "essenziale", contatto: { nome: "Selected Path", email: "selected-path@example.test", consensoMarketing: false } }), 201);
     expect(selected.preferredTier).toBe("essenziale");
     expect(selected.dettagli.totals.baseCents).toBe(selected.preventivo.packages[0].total * 100);
