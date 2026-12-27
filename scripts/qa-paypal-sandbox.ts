@@ -4,10 +4,10 @@
  * The buyer must approve in the separate PayPal Sandbox session.
  */
 import { randomUUID } from "node:crypto";
-import { approvalUrl, capturePayPalOrder, createPayPalOrder, fetchPayPalOrder, paypalSandboxReady, verifiedPayPalCapture } from "../lib/platform/paypal";
+import { approvalUrl, capturePayPalOrder, createPayPalOrder, fetchPayPalOrder, paypalSandboxOrdersReady, verifiedPayPalCapture } from "../lib/platform/paypal";
 
 async function main() {
-  if (process.env.VERCEL_ENV === "production" || process.env.PROEMIOS_PAYPAL_QA !== "1" || !paypalSandboxReady()) {
+  if (process.env.VERCEL_ENV === "production" || process.env.PROEMIOS_PAYPAL_QA !== "1" || !paypalSandboxOrdersReady()) {
     throw new Error("Sandbox QA disabled or missing Sandbox configuration");
   }
   const merchantId = process.env.PAYPAL_SANDBOX_MERCHANT_ID!;

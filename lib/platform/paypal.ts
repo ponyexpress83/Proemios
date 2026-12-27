@@ -26,12 +26,16 @@ export type PayPalOrder = z.infer<typeof orderSchema>;
 export type PayPalBinding = { orderId: string; amountCents: number; merchantId: string; paypalOrderId?: string };
 const tokenSchema = z.object({ access_token: z.string().min(1), expires_in: z.number().positive() });
 const eventSchema = z.object({ id, event_type: z.string(), resource: z.unknown() }).passthrough();
-export function paypalSandboxReady() {
+/** A smoke test of Orders v2 does not need a webhook; real checkout gates still do. */
+export function paypalSandboxOrdersReady() {
   return process.env.VERCEL_ENV !== "production" && process.env.PAYPAL_SANDBOX_CHECKOUT_ENABLED === "1" &&
-    Boolean(process.env.PAYPAL_SANDBOX_CLIENT_ID && process.env.PAYPAL_SANDBOX_CLIENT_SECRET && process.env.PAYPAL_SANDBOX_WEBHOOK_ID && process.env.PAYPAL_SANDBOX_MERCHANT_ID);
+    Boolean(process.env.PAYPAL_SANDBOX_CLIENT_ID && process.env.PAYPAL_SANDBOX_CLIENT_SECRET && process.env.PAYPAL_SANDBOX_MERCHANT_ID);
+}
+export function paypalSandboxReady() {
+  return paypalSandboxOrdersReady() && Boolean(process.env.PAYPAL_SANDBOX_WEBHOOK_ID);
 }
 function config() {
-  if (!paypalSandboxReady()) throw unavailable();
+  if (!paypalSandboxOrdersReady()) throw unavailable();
   return { clientId: process.env.PAYPAL_SANDBOX_CLIENT_ID!, secret: process.env.PAYPAL_SANDBOX_CLIENT_SECRET!, webhookId: process.env.PAYPAL_SANDBOX_WEBHOOK_ID!, merchantId: process.env.PAYPAL_SANDBOX_MERCHANT_ID! };
 }
 let cached: { clientId: string; secret: string; value: string; validUntil: number } | null = null;
@@ -117,6 +121,7 @@ export async function capturePayPalOrder(binding: PayPalBinding & { paypalOrderI
   return result;
 }
 export async function verifyPayPalWebhook(raw: string, headers: Headers) {
+  if (!paypalSandboxReady()) throw unavailable();
   const c = config();
   if (raw.length > 1_000_000) throw new PlatformError(413, "TOO_LARGE", "Richiesta troppo grande.");
   const required = ["auth-algo", "cert-url", "transmission-id", "transmission-sig", "transmission-time"] as const;

@@ -62,3 +62,6 @@ VERCEL_ENV not production. Do not commit credentials; never use live credentials
   repo; check preview logs and repeat with synthetic data. This task's local
   environment could not clone dependencies/whole repository.
 - No production migration, merge, or campaign/spend until critical cases pass.
+
+### Browser smoke test
+A standalone password-gated route `/api/qa/paypal` is enabled only on the exact HTTPS Vercel preview origin, `VERCEL_ENV=preview`, `PROEMIOS_PAYPAL_QA=1`, sandbox Orders credentials, and a dedicated random `PROEMIOS_PAYPAL_QA_TOKEN` of at least 32 characters. It creates a fixed EUR 1.00 simulated checkout; a signed, short-lived, HTTP-only cookie binds the return and capture to the local order. The server verifies merchant, amount, status and capture ID, then repeats the capture call to verify idempotency. No actual platform order, webhook, CRM, email, fulfillment or ledger is created. Remove the route and preview secrets once QA is complete. Webhook ID remains required for webhook verification or the full checkout readiness gate.
