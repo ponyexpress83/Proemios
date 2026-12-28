@@ -1,13 +1,13 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useCallback} from "react";
 import {platformApi} from "@/components/platform/workspace";
 
 type Status={material:{size:number;expiresAt:string;reviewedAt:string|null;wordCount:number|null;expired:boolean;reviewerId?:string|null}|null;uploadReady:boolean;canAssign:boolean;canReview:boolean;canDelete:boolean;editors:{id:string;name:string}[]};
 export function QuoteMaterials({quoteId,staff=false,onChange}:{quoteId:string;staff?:boolean;onChange?:()=>void}){
   const [data,setData]=useState<Status|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[rights,setRights]=useState(false),[file,setFile]=useState<File|null>(null),[reviewer,setReviewer]=useState(""),[words,setWords]=useState("");
   const endpoint=`quotes/${quoteId}/materials`;
-  async function refresh(){setData(await platformApi<Status>(endpoint));}
-  useEffect(()=>{void refresh().catch((e:Error)=>setError(e.message));},[quoteId]);
+  const refresh=useCallback(async()=>{setData(await platformApi<Status>(endpoint));},[endpoint]);
+  useEffect(()=>{void refresh().catch((e:Error)=>setError(e.message));},[refresh]);
   async function run(action:()=>Promise<unknown>){setBusy(true);setError("");try{await action();await refresh();onChange?.();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   return <section className="workspace-card">
     <h2>{staff?"Valutazione editoriale riservata":"Condividi il manoscritto in area riservata"}</h2>
