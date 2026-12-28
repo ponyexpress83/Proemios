@@ -1436,3 +1436,40 @@ describe("author PayPal sandbox checkout (synthetic provider)",()=>{
   }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
  });
 });
+
+
+describe("full-payment invoice reconciliation (mocked fiscal provider)",()=>{
+ it("describes a full payment correctly and reuses the known fiscal document after a send error",async()=>{
+  const {computeQuote}=await import("@/lib/pricing");
+  const {issueQueuedInvoices}=await import("@/lib/platform/invoices");
+  const {defaultPaymentPolicy}=await import("@/lib/platform/config");
+  const buyer=await createActor("fullInvoiceBuyer","author");
+  const input={...priceInput,singleService:"cover" as const,requestedServices:[],wordCount:1000};
+  const packages=computeQuote(input as Parameters<typeof computeQuote>[0]).packages;
+  const [lead]=await db.insert(schema.leads).values({nome:"Synthetic full invoice",email:buyer.email,fonte:"preventivo",consensoPrivacy:true}).returning();
+  const [quote]=await db.insert(schema.quotes).values({leadId:lead!.id,input,pacchettiGenerati:packages,prezzoTotale:packages[0].total,acconto:packages[0].deposit,stato:"won"}).returning();
+  await db.insert(platform.quoteRecords).values({quoteId:quote!.id,pricingVersion:"synthetic",taxPolicy:defaultPaymentPolicy});
+  await data(await call("fullInvoiceBuyer","me/billing","PUT",{kind:"private",name:"Synthetic Buyer",taxCode:"RSSMRA80A01H501U",street:"Via Prova 9",postcode:"00100",city:"Roma",province:"RM",country:"IT"}));
+  const [order]=await db.insert(platform.paymentOrders).values({quoteId:quote!.id,authorId:buyer.id,tier:packages[0].tier,kind:"full",amountCents:122000,status:"paid",paymentProvider:"paypal_live",paymentMethod:"paypal"}).returning();
+  const [invoice]=await db.insert(platform.invoices).values({orderId:order!.id,quoteId:quote!.id,authorId:buyer.id,kind:"full",grossCents:122000,netCents:100000,taxCents:22000,paymentMethod:"paypal",availableAt:new Date(0)}).returning();
+  vi.stubEnv("FIC_ACCESS_TOKEN","synthetic-only");vi.stubEnv("FIC_COMPANY_ID","4242");vi.stubEnv("FIC_SEND_TO_SDI","1");
+  let creations=0,sends=0,invoiceBody:Record<string,unknown>|null=null;
+  vi.stubGlobal("fetch",vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   const endpoint=String(url);
+   if(endpoint.endsWith("/issued_documents")&&init?.method==="POST"){creations++;invoiceBody=JSON.parse(String(init.body)).data;return Response.json({data:{id:789,number:42,numeration:"/T",date:"2026-12-28"}});}
+   if(endpoint.endsWith("/issued_documents/789/e_invoice/send")){sends++;return sends===1?new Response("synthetic delivery error",{status:503}):Response.json({data:{}});}
+   throw new Error("Unexpected request in invoice fixture");
+  }));
+  try{
+   expect(await issueQueuedInvoices(1)).toMatchObject({failed:1});
+   const [retry]=await db.select().from(platform.invoices).where(eq(platform.invoices.id,invoice!.id));
+   expect(retry).toMatchObject({status:"retry",ficDocumentId:789,number:"42/T"});
+   expect(invoiceBody).toMatchObject({subject:expect.stringMatching(/^Pagamento integrale/),items_list:[expect.objectContaining({name:expect.stringMatching(/^Pagamento integrale/),gross_price:1220})]});
+   await db.update(platform.invoices).set({availableAt:new Date(0)}).where(eq(platform.invoices.id,invoice!.id));
+   expect(await issueQueuedInvoices(1)).toMatchObject({issued:1});
+   const [done]=await db.select().from(platform.invoices).where(eq(platform.invoices.id,invoice!.id));
+   expect(done).toMatchObject({status:"sent",ficDocumentId:789,number:"42/T"});
+   expect(creations).toBe(1);expect(sends).toBe(2);
+  }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
+ });
+});
