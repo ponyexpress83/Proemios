@@ -492,7 +492,7 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
                 <details className="quote-count mt-6">
                   <summary>Conta le parole dal testo o dal file</summary>
                   <div className="mt-4 space-y-4">
-                    <Campo id="pv-incolla" label="Incolla il testo" hint="Resta nel tuo browser: serve solo a contare.">{(p) => <AreaTesto {...p} tono="carta" rows={4} value={pasted} onChange={(e) => { setPasted(e.target.value); const length = measureText(e.target.value); if (length.words > 0) { agg("parole", length.words); setLenText(null); setMeasured(length); setCountNote(`${describeLength(length)} nel testo incollato.`); } }} />}</Campo>
+                    <Campo id="pv-incolla" label="Incolla il testo" hint="Per il conteggio locale, evita testi contenenti informazioni riservate.">{(p) => <AreaTesto {...p} tono="carta" rows={4} spellCheck={false} autoCorrect="off" autoComplete="off" value={pasted} onChange={(e) => { setPasted(e.target.value); const length = measureText(e.target.value); if (length.words > 0) { agg("parole", length.words); setLenText(null); setMeasured(length); setCountNote(`${describeLength(length)} nel testo incollato.`); } }} />}</Campo>
                     <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo; nessun upload. I PDF non si leggono qui: scrivi il numero.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={countFile} />}</Campo>
                     {countNote && <p className="glossa text-stampa" role="status">{countNote}</p>}
                   </div>

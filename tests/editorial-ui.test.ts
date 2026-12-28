@@ -8,8 +8,8 @@ import { AuthorWorkspace } from "@/components/author/workspace";
 import { DemoLogin } from "@/components/author/demo-login";
 import { DEMO_SESSION_KEY } from "@/lib/author-demo";
 import { BookPath } from "@/components/editorial/book-path";
-import { reportDemo } from "@/lib/demo";
-import { calcolaMetriche } from "@/lib/metrics";
+import { reportNumbers } from "@/components/analisi/report-email";
+import { localStats } from "@/lib/local-stats";
 
 vi.mock("next/dynamic", async () => {
   const assistantModule = await import("@/components/editorial/quote-assistant");
@@ -118,6 +118,17 @@ describe("interazioni della homepage", () => {
     );
   });
 });
+describe("statistiche senza divulgazione", () => {
+  it("per email condivide soltanto numeri e non le parole ricorrenti", () => {
+    const result=localStats("NomeSegreto ripetuto NomeSegreto compare in questo esempio. ".repeat(10));
+    expect(result.ok).toBe(true);
+    if(!result.ok) return;
+    expect(result.stats.ripetute.some(x=>x.parola.toLowerCase()==="nomesegreto")).toBe(true);
+    const numbers=reportNumbers(result.stats);
+    expect(Object.values(numbers).every(x=>typeof x==="number")).toBe(true);
+    expect(JSON.stringify(numbers)).not.toContain("omese");
+  });
+});
 describe("preventivatore in tre momenti", () => {
   const precompilato = {
     tipo: "romanzo" as const,
@@ -163,14 +174,15 @@ describe("preventivatore in tre momenti", () => {
     expect(screen.getByRole("heading", { name: "La tua proposta" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copertina, Editing.*modifica/ })).toBeTruthy();
   });
-  it("conta le parole dal testo incollato senza inviarlo e offre la valutazione facoltativa", () => {
+  it("conta le parole dal testo incollato senza upload e separa la lettura automatica", () => {
     const network = vi.fn();
     vi.stubGlobal("fetch", network);
     render(createElement(Configuratore, { precompilato: { tipo: "romanzo", statoTesto: "finito-da-revisionare" }, demoMode: true, analysisReady: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "Una frase di prova con sette parole qui." } });
     expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("8");
-    expect(screen.getByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeNull();
+    expect(screen.getByText(/lettura automatica è separata e resta nell’area autore/)).toBeTruthy();
     expect(network.mock.calls.filter((c) => !String(c[0]).includes("/api/eventi"))).toHaveLength(0);
     expect(screen.queryByLabelText(/^Nome/)).toBeNull();
     // La stessa lunghezza si può indicare in cartelle da 1.800 battute: il prezzo resta calcolato sulle parole.
@@ -180,29 +192,28 @@ describe("preventivatore in tre momenti", () => {
     next();
     expect(screen.getByRole("heading", { name: "Di quali servizi hai bisogno?" })).toBeTruthy();
   });
-  it("ritorna dal report mantenendo servizi, lunghezza e contesto", async () => {
-    const report = reportDemo(calcolaMetriche("La barca tornò al molo. Il vento era caduto. ".repeat(25)));
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ report, demo: true }) }));
-    render(createElement(Configuratore, { precompilato: { ...precompilato, parole: undefined }, demoMode: true, analysisReady: true }));
+  it("conserva servizi e lunghezza senza salvare il testo o inviarlo al server", () => {
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    const props = { precompilato: { ...precompilato, parole: undefined }, demoMode: true, analysisReady: true };
+    const screen1=render(createElement(Configuratore, props));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Aggiungi la valutazione facoltativa" }));
-    fireEvent.change(screen.getByLabelText("File del manoscritto"), { target: { files: [new File(["test sintetico"], "test.txt")] } });
-    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Autore test" } });
-    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "qa@example.test" } });
-    fireEvent.click(document.getElementById("an-privacy")!);
-    fireEvent.click(screen.getByRole("button", { name: "Analizza il manoscritto" }));
-    await screen.findByRole("button", { name: "Torna al tuo preventivo →" });
-    fireEvent.click(screen.getByRole("button", { name: "Torna al tuo preventivo →" }));
+    fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "ESTRATTO PRIVATO SINTETICO PER IL COLLAUDO" } });
+    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("6");
+    fireEvent.change(screen.getByLabelText(/^Oppure indica il numero preciso/), { target: { value:"50000" } });
+    next();
     expect(screen.getByRole("heading", { name: "Hai una scadenza?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copertina.*modifica/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "← Indietro" }));
-    expect(screen.getByRole("heading", { name: "Di quali servizi hai bisogno?" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Copertina/ }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "← Indietro" }));
-    expect(screen.getByRole("button", { name: "Torna al tuo preventivo →" })).toBeTruthy();
-    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("50000");
-    fireEvent.click(screen.getByRole("button", { name: /Romanzo.*modifica/ }));
-    expect((screen.getByLabelText(/Descrivi il tuo progetto/) as HTMLTextAreaElement).value).toBe("Storia di lavoro");
+    for(let n=0;n<sessionStorage.length;n++) expect(sessionStorage.getItem(sessionStorage.key(n)!)).not.toContain("ESTRATTO PRIVATO SINTETICO");
+    expect(network.mock.calls.filter(c=>!String(c[0]).includes("/api/eventi"))).toHaveLength(0);
+    screen1.unmount();
+    render(createElement(Configuratore, props));
+    expect(screen.getByRole("heading", { name: "Hai una scadenza?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /50.000 parole.*modifica/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Copertina.*modifica/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /50.000 parole.*modifica/ }));
+    expect((screen.getByLabelText("Incolla il testo") as HTMLTextAreaElement).value).toBe("");
+
   });
 });
 

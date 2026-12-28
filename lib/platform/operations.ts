@@ -208,6 +208,19 @@ export async function maintenance() {
     deleted++;
   }
   await getDb().update(analysisJobs).set({ status: "failed", errorCode: "INTERRUPTED_REVIEW_REQUIRED", lockedUntil: null }).where(and(eq(analysisJobs.status, "running"), lt(analysisJobs.lockedUntil, new Date())));
+  // Ritenta le pulizie delle sorgenti concluse. Un errore consente una nuova
+  // elaborazione per al massimo 24 ore; oltre tale periodo resta solo il report.
+  const sourceCleanup = await getDb().select({ id: analysisJobs.id }).from(analysisJobs).where(sql`${analysisJobs.sourceKey} is not null and (${analysisJobs.status} = 'completed' or (${analysisJobs.status} = 'failed' and ${analysisJobs.updatedAt} < now() - interval '24 hours'))`).limit(20);
+  for (const candidate of sourceCleanup) {
+    try {
+      await getDb().transaction(async tx => {
+        const [job]=await tx.select().from(analysisJobs).where(eq(analysisJobs.id,candidate.id)).for("update");
+        if (!job?.sourceKey || (job.status !== "completed" && !(job.status === "failed" && job.updatedAt.getTime() < Date.now()-86400_000))) return;
+        await deletePrivate(job.sourceKey);
+        await tx.update(analysisJobs).set({sourceKey:null, updatedAt:new Date()}).where(eq(analysisJobs.id,job.id));
+      });
+    } catch { console.warn("analysis.source.cleanup_pending"); }
+  }
   const pending = await getDb().select({ id: analysisJobs.id }).from(analysisJobs).where(eq(analysisJobs.status, "queued")).limit(1);
   if (pending[0]) await runAnalysisJob(pending[0].id);
   await getDb().update(staffInvitations).set({ status: "expired" }).where(and(eq(staffInvitations.status, "pending"), lt(staffInvitations.expiresAt, new Date())));
@@ -242,7 +255,7 @@ export async function analysisRetry(request: Request, actor: Actor, id: string) 
   await getDb().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(617821321)`);
     const [job] = await tx.select().from(analysisJobs).where(eq(analysisJobs.id, id)).for("update");
-    if (!job || job.status !== "failed" || !job.sourceKey || job.expiresAt.getTime() <= Date.now() || job.attempts >= 3) throw new PlatformError(409, "NOT_RETRYABLE", "La richiesta non può essere riprovata. Verifica errore, scadenza e tentativi.");
+    if (!job || job.status !== "failed" || !job.sourceKey || job.expiresAt.getTime() <= Date.now() || job.attempts >= 3 || job.updatedAt.getTime() < Date.now()-86400_000) throw new PlatformError(409, "NOT_RETRYABLE", "La richiesta non può essere riprovata. Verifica errore, scadenza e tentativi.");
     await tx.update(analysisJobs).set({ status: "queued", errorCode: null, lockedUntil: null, updatedAt: new Date() }).where(eq(analysisJobs.id, id));
   });
   await audit(actor, "analysis.retry-requested", "analysis", id);

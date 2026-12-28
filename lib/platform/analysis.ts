@@ -81,7 +81,7 @@ export async function submitAnalysis(request: Request) {
       const active = await tx.select({ id: analysisJobs.id }).from(analysisJobs).where(inArray(analysisJobs.status, ["queued", "running"]));
       if (active.length) throw new PlatformError(429, "ANALYSIS_BUSY", "Un'analisi è già in corso. Riprova tra qualche minuto.");
       if (today.length >= positiveSetting("ANALYSIS_MAX_JOBS_PER_DAY") || today.filter(j => j.userId === actor.id).length >= positiveSetting("ANALYSIS_PER_USER_DAILY_LIMIT")) throw new PlatformError(429, "ANALYSIS_LIMIT", "È stato raggiunto il limite delle analisi disponibili oggi.");
-      const [saved] = await tx.insert(analysisJobs).values({ id: randomUUID(), userId: actor.id, operationKey, requestHash, filename: uploaded.name, sourceKey, metrics, expiresAt: new Date(Date.now() + positiveSetting("MANUSCRIPT_RETENTION_DAYS") * 86400_000) }).returning();
+      const [saved] = await tx.insert(analysisJobs).values({ id: randomUUID(), userId: actor.id, operationKey, requestHash, filename: `estratto.${extension}`, sourceKey, metrics, expiresAt: new Date(Date.now() + positiveSetting("MANUSCRIPT_RETENTION_DAYS") * 86400_000) }).returning();
       await tx.insert(auditEvents).values({ actorId: actor.id, action: "analysis.disclosure.accepted", resourceType: "analysis", resourceId: saved!.id, detail: { version: ANALYSIS_DISCLOSURE_VERSION, rightsDeclared: true, automaticAnalysisRequested: true } });
       return { ...saved!, duplicate: false };
     });
