@@ -74,7 +74,7 @@ function Hero() {
             </Link>
             <Link href="/preventivo" className="hp-btn ar-btn--chiaro ar-cta ar-cta--seconda">Scopri il percorso giusto per il tuo progetto</Link>
           </div>
-          <p className="ar-hero__nota">Analisi gratuita dell’estratto nel browser · Stima senza registrazione</p>
+          <p className="ar-hero__nota">Stima senza registrazione · Analisi del testo nell’area autore riservata</p>
           <ul className="ar-hero__facts">
             {HERO.facts.map((f) => <li key={f}>{f}</li>)}
           </ul>
@@ -165,20 +165,20 @@ function Kalamos() {
       <div className="hp-wrap ar-calamo__grid">
         <div className="ar-calamo__copy">
           <h2 id="hp-calamo-title" className="ar-title">Il tuo manoscritto è pronto per il prossimo passo?</h2>
-          <p><strong className="ar-calamo__nome">Kalamos</strong> è la nostra analisi gratuita: incolla un capitolo o carica un file e in pochi secondi vedi le misure che un editor guarda per prime. Senza registrazione.</p>
+          <p><strong className="ar-calamo__nome">Kalamos</strong> è il nostro percorso di valutazione del testo. Ottieni subito una stima senza condividere il manoscritto; per un’analisi approfondita accedi all’area autore riservata.</p>
           <ol className="ar-passi">
-            <li><strong>Incolli il testo.</strong> Resta nel tuo browser: non viene inviato né salvato.</li>
-            <li><strong>Leggi le misure.</strong> Subito, con una spiegazione per ogni numero.</li>
-            <li><strong>Decidi tu il seguito.</strong> Report via email, parere di un editor o preventivo.</li>
+            <li><strong>Calcoli la stima.</strong> Indichi lunghezza e servizi, senza caricare il manoscritto.</li>
+            <li><strong>Accedi all’area autore.</strong> Ritrovi le scelte e condividi il materiale solo nello spazio privato.</li>
+            <li><strong>Decidi tu il seguito.</strong> Puoi richiedere la valutazione e il preventivo definitivo.</li>
           </ol>
           <Link href="/analisi-manoscritto" className="hp-btn hp-btn--primary">Analizza gratuitamente il manoscritto</Link>
-          <p className="ar-calamo__fine">Sono misure, non una valutazione editoriale né una verifica sull’uso di intelligenza artificiale.</p>
+          <p className="ar-calamo__fine">L’analisi assistita dall’AI è facoltativa. Le misure dimostrative non costituiscono una valutazione editoriale né un rilevatore di AI.</p>
         </div>
         {rows.length > 0 && (
           <figure className="ar-strumento">
             <div className="ar-strumento__barra" aria-hidden="true">
               <span>Kalamos</span>
-              <span>analisi nel browser</span>
+              <span>esempio dimostrativo</span>
             </div>
             <div className="ar-strumento__corpo">
               <blockquote className="ar-strumento__testo">{DEMO_TEXT}</blockquote>
@@ -191,7 +191,7 @@ function Kalamos() {
                 ))}
               </dl>
             </div>
-            <figcaption>Le misure del paragrafo dimostrativo, calcolate da Kalamos con lo stesso motore dello strumento.</figcaption>
+            <figcaption>Esempio delle misure che possono accompagnare la valutazione del testo. Il manoscritto dell’autore non si carica qui.</figcaption>
           </figure>
         )}
       </div>
