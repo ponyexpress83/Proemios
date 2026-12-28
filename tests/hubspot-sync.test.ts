@@ -125,6 +125,36 @@ beforeEach(async () => { await db.delete(platform.platformSettings).where(eq(pla
 const emit = (type: string, key: string, payload: Record<string, unknown>, at: Date) => db.insert(crm.crmEvents).values({ type, eventKey: `${type}:${key}`, entityId: key, payload, createdAt: at });
 
 describe("HubSpot: from platform events to the sales CRM", () => {
+  it("uses at most ten compact custom properties and preserves attribution and operational context", async () => {
+    const t0 = new Date("2026-11-12T09:00:00Z");
+    await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);
+    const hs = fakeHubSpot();
+    vi.stubEnv("HUBSPOT_SCHEMA_MODE", "compact");
+    try {
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+      const names = [...hs.s.props.contacts!, ...hs.s.props.deals!].filter(n => n.startsWith("proemios_"));
+      expect(names).toHaveLength(10);
+      expect(hs.s.contacts.get("marta.rossi@example.test")!.properties).toMatchObject({ proemios_utm_source: "google", proemios_utm_campaign: "lancio-dicembre" });
+      const deal = [...hs.s.deals.values()][0]!;
+      expect(deal.properties).toMatchObject({ proemios_deal_id: dealId, proemios_priorita: "Priorità media" });
+      expect(hs.s.tasks.get(deal.tasks[0]!)!.hs_task_body).toContain("Campagna: lancio-dicembre");
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 0 });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("stops compact sync when an essential consent field cannot be created", async () => {
+    const t0 = new Date("2026-11-12T09:00:00Z");
+    await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);
+    const hs = fakeHubSpot();
+    hs.s.deniedProperty = "proemios_non_contattare";
+    vi.stubEnv("HUBSPOT_SCHEMA_MODE", "compact");
+    try {
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 0, failed: 0, waiting: 1 });
+      expect(hs.s.contacts.size).toBe(0);
+      expect(hs.s.props.contacts!.has("proemios_utm_campaign")).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("creates contact, deal and first-contact task; closes it as won on the deposit with lines and a production task; never duplicates", async () => {
     const t0 = new Date("2026-11-12T09:00:00Z");
     await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);

@@ -314,7 +314,23 @@ async function leadCreated(ctx: Ctx, leadId: string, crmDealId: string | null, s
   const props = await commercialProps(lead);
   await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), null);
   const owner = await salesOwner(ctx, crmDealId);
-  const brief = [props.amount ? `Preventivo: € ${Number(props.amount).toLocaleString("it-IT")} (IVA esclusa)` : "", props.proemios_percorso ? `Percorso: ${props.proemios_percorso}` : "", props.proemios_servizi_aggiuntivi && props.proemios_servizi_aggiuntivi !== "nessuno" ? `Servizi aggiuntivi: ${props.proemios_servizi_aggiuntivi}` : "", props.proemios_lavorazione ? `Lavorazione: ${props.proemios_lavorazione}` : ""].filter(Boolean).join(". ");
+  const attribution = (lead.attribution ?? {}) as LeadAttribution;
+  const permissions = await consentProps(lead);
+  const brief = [
+    props.amount ? `Preventivo: € ${Number(props.amount).toLocaleString("it-IT")} (IVA esclusa)` : "",
+    props.proemios_percorso ? `Percorso: ${props.proemios_percorso}` : "",
+    props.proemios_servizi_aggiuntivi && props.proemios_servizi_aggiuntivi !== "nessuno" ? `Servizi aggiuntivi: ${props.proemios_servizi_aggiuntivi}` : "",
+    props.proemios_lavorazione ? `Lavorazione: ${props.proemios_lavorazione}` : "",
+    props.proemios_servizi_richiesti ? `Servizi: ${props.proemios_servizi_richiesti}` : "",
+    props.proemios_lunghezza ? `Lunghezza: ${props.proemios_lunghezza}` : "",
+    props.proemios_priorita ? `Priorità: ${props.proemios_priorita}` : "",
+    props.proemios_prossima_azione ? `Passo suggerito: ${props.proemios_prossima_azione}` : "",
+    attribution.utmSource ? `Fonte: ${attribution.utmSource}` : "",
+    attribution.utmMedium ? `Mezzo: ${attribution.utmMedium}` : "",
+    attribution.utmCampaign ? `Campagna: ${attribution.utmCampaign}` : "",
+    attribution.landingPath ? `Pagina: ${attribution.landingPath}` : "",
+    `Permessi alla richiesta: ${permissions.proemios_stato_consensi}; non contattare: ${permissions.proemios_non_contattare}; telefono: ${permissions.proemios_ricontatto_telefono}. Verificare sempre i permessi aggiornati in Proemios prima di contattare; nessuna promozione automatica`,
+  ].filter(Boolean).join(". ");
   await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. ${brief ? `${brief}. ` : ""}La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
 }
 
