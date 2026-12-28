@@ -38,7 +38,8 @@ function getState(request: Request, secret: string): State | null {
     return state.expires > Date.now() ? state : null;
   } catch { return null; }
 }
-const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; form-action 'self' https://www.sandbox.paypal.com; base-uri 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'" };
+// same-origin omits referrers to PayPal while preserving the browser Origin on same-origin POSTs.
+const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "same-origin", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; form-action 'self' https://www.sandbox.paypal.com; base-uri 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'" };
 function page(message: string, form = "", status = 200) {
   return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proemios | PayPal Sandbox QA</title><style>body{font:16px/1.5 system-ui;color:#17233c;background:#f7f8fa;margin:2rem auto;max-width:38rem;padding:1rem}main{background:white;border:1px solid #dfe3ea;border-radius:12px;padding:2rem}input,button{font:inherit;padding:.6rem;max-width:100%;margin:.5rem 0}button{background:#18345d;color:white;border:0;border-radius:6px;cursor:pointer}label{display:block}</style><main><h1>Collaudo PayPal Sandbox</h1><p>Ambiente isolato: €1 simulato. Nessun incasso reale, nessun ordine nel sito.</p><p>${message}</p>${form}</main></html>`, { status, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
 }
