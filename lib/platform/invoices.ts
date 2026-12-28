@@ -93,8 +93,12 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   const tierName = pkg?.name ?? order.tier;
   const reference = `proposta ${short(order.quoteId)} del ${dateIt(quote.createdAt.toISOString())}`;
   const method = await paidWith(order, row.paymentMethod);
+  const kindLabel = row.kind === "full" ? "Pagamento integrale" : row.kind === "deposit" ? "Acconto" : "Saldo";
   let name: string, description: string;
-  if (row.kind === "deposit") {
+  if (row.kind === "full") {
+    name = `Pagamento integrale · ${tierName}`;
+    description = `Corrispettivo integrale del percorso editoriale "${tierName}" (${reference}).`;
+  } else if (row.kind === "deposit") {
     name = `Acconto · ${tierName}`;
     description = `Acconto sul percorso editoriale "${tierName}" (${reference}). Saldo alla consegna.`;
   } else {
@@ -105,15 +109,17 @@ async function issueOne(row: typeof invoices.$inferSelect) {
     name = `Saldo · ${tierName}`;
     description = `Saldo del percorso editoriale "${tierName}" (${reference})${deposit?.number ? `, al netto dell'acconto di € ${euros(deposit.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })} fatturato con fattura n. ${deposit.number}${deposit.issuedOn ? ` del ${dateIt(deposit.issuedOn)}` : ""}` : ""}.`;
   }
-  const document = await ficCreateInvoice({
+  // Se una fattura è già stata creata, un errore successivo (ad esempio SdI)
+  // non deve produrre un secondo documento fiscale per lo stesso incasso.
+  const document: { id: number; number?: number | string | null; numeration?: string; date?: string | null } = row.ficDocumentId ? { id: row.ficDocumentId, number: row.number, date: row.issuedOn } : await ficCreateInvoice({
     entity: entityFor(profile, person.email),
     date: today(),
-    subject: `${row.kind === "deposit" ? "Acconto" : "Saldo"} percorso editoriale · ${reference}`,
+    subject: `${kindLabel} percorso editoriale · ${reference}`,
     item: { name, description, grossEuros: euros(row.grossCents), vatId: Number(vatId) },
     payment: { grossEuros: euros(row.grossCents), paidOn: today(), accountId: process.env.FIC_PAYMENT_ACCOUNT_ID ? Number(process.env.FIC_PAYMENT_ACCOUNT_ID) : undefined },
     eiPaymentMethod: SDI_METHOD[method] ?? "MP08",
   });
-  const number = document.number !== undefined && document.number !== null ? `${document.number}${document.numeration ?? ""}` : null;
+  const number = row.ficDocumentId ? row.number : document.number !== undefined && document.number !== null ? `${document.number}${document.numeration ?? ""}` : null;
   await getDb()
     .update(invoices)
     .set({ ficDocumentId: document.id, number, issuedOn: document.date ?? today(), paymentMethod: method, status: "created", error: null, updatedAt: new Date() })
@@ -128,18 +134,18 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   await getDb().insert(notifications).values({
     userId: row.authorId,
     title: `${label} è disponibile`,
-    body: `${row.kind === "deposit" ? "Acconto" : "Saldo"} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })}: la fattura è nella sezione Pagamenti.`,
+    body: `${kindLabel} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })}: la fattura è nella sezione Pagamenti.`,
     href: `/area-autore?preventivo=${row.quoteId}&vista=pagamenti`,
   });
   await enqueueMail(`invoice:${row.id}`, {
     to: person.email,
     subject: `${label} · Proemios`,
-    html: impaginaEmail(label, `<p>Ciao ${esc(person.name)}, la fattura per ${row.kind === "deposit" ? "l'acconto" : "il saldo"} del tuo percorso editoriale è pronta${status === "sent" ? " ed è stata trasmessa al Sistema di Interscambio" : ""}.</p><p><a href="${esc(appOrigin())}/area-autore?preventivo=${esc(row.quoteId)}&vista=pagamenti">Scaricala dalla tua area</a>.</p>`),
+    html: impaginaEmail(label, `<p>Ciao ${esc(person.name)}, la fattura per ${row.kind === "full" ? "il pagamento integrale" : row.kind === "deposit" ? "l'acconto" : "il saldo"} del tuo percorso editoriale è pronta${status === "sent" ? " ed è stata trasmessa al Sistema di Interscambio" : ""}.</p><p><a href="${esc(appOrigin())}/area-autore?preventivo=${esc(row.quoteId)}&vista=pagamenti">Scaricala dalla tua area</a>.</p>`),
   });
   await enqueueMail(`invoice:${row.id}:team`, {
     to: destinatarioInterno(),
     subject: `${label} emessa${status === "sent" ? " e inviata allo SdI" : " (da inviare allo SdI)"} · Proemios`,
-    html: impaginaEmail(label, `<p>${esc(person.name)} · ${row.kind === "deposit" ? "acconto" : "saldo"} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })} · ${esc(reference)}.</p><p>Documento Fatture in Cloud ${document.id}${status === "sent" ? "" : ": non ancora trasmesso allo SdI, invialo da Fatture in Cloud o attiva FIC_SEND_TO_SDI"}.</p>`),
+    html: impaginaEmail(label, `<p>${esc(person.name)} · ${kindLabel.toLowerCase()} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })} · ${esc(reference)}.</p><p>Documento Fatture in Cloud ${document.id}${status === "sent" ? "" : ": non ancora trasmesso allo SdI, invialo da Fatture in Cloud o attiva FIC_SEND_TO_SDI"}.</p>`),
   });
   return status;
 }
