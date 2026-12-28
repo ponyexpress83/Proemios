@@ -201,7 +201,7 @@ export async function maintenance() {
   await getDb()
     .delete(requestLimits)
     .where(lt(requestLimits.windowStart, Date.now() - 7 * 86400_000));
-  const expiredJobs = await getDb().select().from(analysisJobs).where(lt(analysisJobs.expiresAt, new Date())).limit(20);
+  const expiredJobs = await getDb().select().from(analysisJobs).where(and(lt(analysisJobs.expiresAt, new Date()), sql`${analysisJobs.status} <> 'deleted'`, sql`${analysisJobs.status} <> 'running'`)).orderBy(analysisJobs.expiresAt).limit(20);
   for (const job of expiredJobs) {
     if (job.sourceKey) await deletePrivate(job.sourceKey);
     await getDb().update(analysisJobs).set({ status: "deleted", sourceKey: null, report: null, metrics: {}, filename: "contenuto rimosso", updatedAt: new Date() }).where(eq(analysisJobs.id, job.id));

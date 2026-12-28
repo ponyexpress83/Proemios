@@ -7,13 +7,11 @@ import type { QuotePrefill } from "@/lib/quote-brief";
 import { Eyebrow } from "./elements";
 import Link from "./link";
 import { Configuratore } from "@/components/preventivo/configuratore";
-import { FlussoAnalisi } from "@/components/analisi/flusso";
 import { StatisticheLocali } from "@/components/analisi/statistiche-locali";
 import { ModuloContatto } from "@/components/moduli/modulo-contatto";
 import { ModuloAgenzia } from "@/components/moduli/modulo-agenzia";
-import { publicEnv, env } from "@/lib/env";
+import { publicEnv } from "@/lib/env";
 import type { ServiceCatalog, VatPolicy } from "@/lib/service-catalog";
-import { analysisConfigured } from "@/lib/platform/analysis";
 import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
 import { BRAND } from "@/config/brand";
@@ -39,13 +37,11 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
           <Configuratore
             precompilato={precompilato}
             demoMode={demoAttiva()}
-            analysisReady={demoAttiva() || analysisConfigured()}
             accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
             purchaseReady={demoAttiva() || (checkoutAvailable() && featureEnabled("contracts"))}
             leadCaptureReady={demoAttiva() || publicFormReady()}
             calendarUrl={publicEnv.NEXT_PUBLIC_CALENDAR_URL ?? null}
             whatsappUrl={whatsapp ? whatsappHref(whatsapp, "/preventivo") : null}
-            retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}
           />
@@ -55,7 +51,7 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
     </section>
   );
 }
-export function AnalysisPage({ retention }: { retention: number }) {
+export function AnalysisPage() {
   return (
     <section className="operative">
       <div className="container">
@@ -73,16 +69,13 @@ export function AnalysisPage({ retention }: { retention: number }) {
           </p>
         </div>
         <div className="operative-surface">
-          <StatisticheLocali reportReady={demoAttiva() || publicFormReady()} />
+          <StatisticheLocali reportReady={demoAttiva() || publicFormReady()} allowFile={false} />
           <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
-          {(demoAttiva() || analysisConfigured()) && (
-            <>
-              <h2 className="font-display text-inchiostro mt-12 mb-2 text-2xl font-medium">Una prima lettura automatica</h2>
-              <p className="prosa text-stampa mb-6 text-sm">Facoltativa e distinta dalle statistiche qui sopra: il testo viene inviato al servizio di analisi secondo l&rsquo;informativa, e richiede nome ed email.</p>
-              <FormDemoNotice analysis />
-              <FlussoAnalisi giorniConservazione={retention} demoMode={demoAttiva()} />
-            </>
-          )}
+          <section className="rounded-scheda border-filetto bg-carta-alta border mt-8 p-6 sm:p-8">
+            <h2 className="font-display text-inchiostro text-2xl font-medium">Vuoi una lettura editoriale assistita dall’AI?</h2>
+            <p className="prosa text-stampa mt-3 text-sm">L’analisi approfondita è facoltativa e riservata all’area autore. Non inviare il manoscritto per email, WhatsApp o nei moduli pubblici. Prima di condividere un estratto, potrai leggere le condizioni, le informazioni sul fornitore e i tempi di conservazione.</p>
+            <div className="mt-5 flex flex-wrap gap-3"><Link className="button" href="/area-autore/analisi">Accedi all’area autore →</Link><Link className="button secondary" href="/preventivo">Calcola il preventivo senza caricare il testo</Link></div>
+          </section>
         </div>
       </div>
     </section>

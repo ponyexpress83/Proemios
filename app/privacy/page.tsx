@@ -166,21 +166,10 @@ export default function PrivacyPage() {
           contenuto: (
             <>
               <p>
-                Il report di analisi è prodotto in due passaggi. Le metriche quantitative (conteggio
-                delle parole, lunghezza media dei periodi, indice di leggibilità) sono calcolate sui
-                nostri sistemi. Il giudizio editoriale è generato da un sistema automatico di
-                elaborazione del linguaggio, al quale trasmettiamo un <strong>estratto</strong> del
-                testo, pari indicativamente alle prime 8.000 parole.
+                Le statistiche pubbliche sono calcolate nel browser e non inviano il testo al server; se chiedi il report via email trasmettiamo soltanto i valori numerici e i dati di contatto. L’analisi editoriale automatica è riservata all’account verificato e facoltativa. Il cliente condivide esclusivamente un <strong>estratto</strong> di massimo 8.000 parole, non l’opera integrale. L’estratto viene elaborato per misurare le caratteristiche del testo e produrre il giudizio automatico.
               </p>
               <p className="mt-3">
-                Il testo integrale viene elaborato per estrarne metriche e un estratto; non viene
-                archiviato nel database applicativo. In produzione conserviamo contatti, nome file,
-                conteggio parole e report. L’estratto viene trasmesso ad Anthropic per il giudizio
-                automatico. In demo il giudizio è simulato e alcuni dati restano temporaneamente
-                nella memoria del server. Il codice assegna ai record una scadenza di {giorni}{" "}
-                giorni: questo campo non attesta una procedura di cancellazione automatica. Puoi
-                richiedere la cancellazione scrivendo al recapito privacy indicato in questa
-                informativa.
+                Durante l’elaborazione l’estratto è conservato in un archivio privato e trasmesso ad Anthropic per preparare il report. Proemios tenta di rimuovere la copia sorgente dopo il completamento; il report e le metriche restano associati all’account fino alla scadenza tecnica di {giorni} giorni. L’utente può rimuovere la copia su Proemios dalla propria area; eventuali copie presso fornitori, backup e cancellazioni effettive seguono le condizioni applicabili e le procedure del titolare. Puoi richiedere informazioni o cancellazione scrivendo al recapito privacy indicato in questa informativa. Non inserire dati personali di terzi o contenuti riservati non necessari. La condivisione non trasferisce la titolarità dell’opera a Proemios.
               </p>
               <p className="mt-3">
                 Il report non costituisce un processo decisionale automatizzato produttivo di

@@ -405,7 +405,7 @@ describe("public requests, invitation lifecycle and operating failures", () => {
     const { storePrivate,readPrivate } = await import("@/lib/platform/storage");
     const sourceKey = await storePrivate("analysis",new TextEncoder().encode("Synthetic private excerpt"),"text/plain");
     const [job] = await db.insert(platform.analysisJobs).values({ userId:actors.authorA!.id,operationKey:randomUUID(),requestHash:"synthetic",filename:"fixture.txt",sourceKey,metrics:{parole:100},status:"completed",report:{sintesi:"Synthetic test report"},expiresAt:new Date(Date.now()-1000) }).returning();
-    expect((await analysisStatus(new Request(`${origin}/api/analisi?jobId=${job!.id}`,{headers:{cookie:actors.editorA!.cookie}})).catch(e=>({status:e.status}))).status).toBe(404);
+    expect((await analysisStatus(new Request(`${origin}/api/analisi?jobId=${job!.id}`,{headers:{cookie:actors.editorA!.cookie}})).catch(e=>({status:e.status}))).status).toBe(403);
     const { maintenance } = await import("@/lib/platform/operations"); await maintenance();
     const [deleted] = await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.id,job!.id));
     expect(deleted!.status).toBe("deleted"); expect(deleted!.report).toBeNull(); expect(deleted!.sourceKey).toBeNull();
@@ -459,9 +459,10 @@ describe("durable analysis jobs with an isolated provider boundary", () => {
     const before=keys.map(k=>process.env[k]);
     Object.assign(process.env,{ANALYSIS_ENABLED:"1",ANALYSIS_POLICY_APPROVED:"1",ANALYSIS_MAX_JOBS_PER_DAY:"20",ANALYSIS_PER_USER_DAILY_LIMIT:"5",MANUSCRIPT_RETENTION_DAYS:"2"});
     try {
-      const { submitAnalysis,runAnalysisJob,analysisStatus }=await import("@/lib/platform/analysis");
+      const { submitAnalysis,runAnalysisJob,analysisStatus,deleteAnalysis }=await import("@/lib/platform/analysis");
+      const { ANALYSIS_DISCLOSURE_VERSION }=await import("@/lib/analysis-disclosure");
       const operationKey=randomUUID();
-      const upload=()=>{const form=new FormData();form.set("file",new File(["Synthetic words for testing. ".repeat(100)],"job-fixture.txt"));form.set("nome","Synthetic author");form.set("email",actors.authorA!.email);form.set("consensoPrivacy","true");return new Request(`${origin}/api/analisi`,{method:"POST",headers:{origin,cookie:actors.authorA!.cookie,"idempotency-key":operationKey},body:form});};
+      const upload=()=>{const form=new FormData();form.set("file",new File(["Synthetic words for testing. ".repeat(100)],"job-fixture.txt"));form.set("nome","Synthetic author");form.set("email",actors.authorA!.email);form.set("consensoPrivacy","true");form.set("analysisRights","true");form.set("analysisDisclosureVersion",ANALYSIS_DISCLOSURE_VERSION);return new Request(`${origin}/api/analisi`,{method:"POST",headers:{origin,cookie:actors.authorA!.cookie,"idempotency-key":operationKey},body:form});};
       const job=await data(await submitAnalysis(upload()),202);
       expect((await data(await submitAnalysis(upload()),202)).jobId).toBe(job.jobId);
       await Promise.all([runAnalysisJob(job.jobId),runAnalysisJob(job.jobId)]);
@@ -474,7 +475,14 @@ describe("durable analysis jobs with an isolated provider boundary", () => {
       await runAnalysisJob(job.jobId);await runAnalysisJob(job.jobId);
       const completed=await data(await status());expect(completed.status).toBe("completed");expect(completed.report.sintesi).toContain("Synthetic provider result");
       expect(provider).toHaveBeenCalledTimes(2);
-      expect((await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.operationKey,operationKey)))).toHaveLength(1);
+      const stored=await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.operationKey,operationKey));
+      expect(stored).toHaveLength(1);expect(stored[0]!.sourceKey).toBeNull();
+      const otherAuthor=await createActor("analysisOtherAuthor","author");
+      await expect(analysisStatus(new Request(`${origin}/api/analisi?jobId=${job.jobId}`,{headers:{cookie:otherAuthor.cookie}}))).rejects.toMatchObject({status:404});
+      await expect(deleteAnalysis(new Request(`${origin}/api/analisi?jobId=${job.jobId}`,{method:"DELETE",headers:{cookie:otherAuthor.cookie}}))).rejects.toMatchObject({status:404});
+      expect(await data(await deleteAnalysis(new Request(`${origin}/api/analisi?jobId=${job.jobId}`,{method:"DELETE",headers:{cookie:actors.authorA!.cookie}})))).toMatchObject({deleted:true});
+      await expect(status()).rejects.toMatchObject({status:404});
+      const [removed]=await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.id,job.jobId));expect(removed).toMatchObject({status:"deleted",sourceKey:null,report:null,metrics:{}});
     } finally {
       configured.mockRestore();provider.mockRestore();keys.forEach((k,i)=>{if(before[i]===undefined)delete process.env[k];else process.env[k]=before[i];});
     }

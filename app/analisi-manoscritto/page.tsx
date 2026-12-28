@@ -1,15 +1,17 @@
 import { AnalysisPage } from "@/components/editorial/operational-pages";
 import type { Metadata } from "next";
-import { env } from "@/lib/env";
+import { redirect } from "next/navigation";
 import { metadatiPagina } from "@/lib/seo";
 
 export const metadata: Metadata = metadatiPagina({
   titolo: "Analisi gratuita del manoscritto",
   descrizione:
-    "Carica il tuo testo e ricevi una prima diagnosi editoriale: leggibilità misurata, ritmo, ripetizioni, coerenza dei tempi verbali, lettore-tipo e fascia di costo.",
+    "Calcola nel browser le statistiche di un estratto senza inviare il testo; l’analisi assistita dall’AI è riservata all’area autore." ,
   path: "/analisi-manoscritto",
 });
 
-export default function AnalisiPage() {
-  return <AnalysisPage retention={env.MANUSCRIPT_RETENTION_DAYS} />;
+export default async function AnalisiPage({ searchParams }: { searchParams: Promise<{ jobId?: string }> }) {
+  const { jobId } = await searchParams;
+  if (jobId && /^[a-f0-9-]{36}$/i.test(jobId)) redirect(`/area-autore/analisi?jobId=${encodeURIComponent(jobId)}`);
+  return <AnalysisPage />;
 }

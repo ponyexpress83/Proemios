@@ -15,10 +15,7 @@ import { monthlyBudgetEstimate } from "@/lib/installment-estimate";
 import { VoiceBrief } from "./voice-brief";
 import { TIPI_PROGETTO, STATI_TESTO, QUANTITA_MATERIALE, PRESET_PAROLE, SERVIZI, TEMPI } from "./opzioni";
 import { computeQuote, type ProjectType, type TextState, type ServiceKey, type QuoteResult, type PackageTier } from "@/lib/pricing";
-import { FlussoAnalisi } from "@/components/analisi/flusso";
-import { Report } from "@/components/analisi/report";
-import type { ReportCompleto } from "@/lib/ai";
-import { hasManuscript, applyAnalysisWords, type QuotePrefill } from "@/lib/quote-brief";
+import { hasManuscript, type QuotePrefill } from "@/lib/quote-brief";
 import { purchasePath } from "@/lib/platform/commercial";
 import { suggestedExtras } from "@/lib/quote-journey";
 import { wordsFromFile } from "@/lib/word-count";
@@ -93,10 +90,7 @@ function track(name: string, quoteId?: string) {
  * modificabili e non si chiedono due volte. Importi e acquistabilità li
  * decide sempre il server.
  */
-export function Configuratore({ precompilato, demoMode = false, analysisReady = false, accountsReady = true, purchaseReady = true, leadCaptureReady = true, calendarUrl = null, whatsappUrl = null, retention = 30, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; accountsReady?: boolean; purchaseReady?: boolean; leadCaptureReady?: boolean; calendarUrl?: string | null; whatsappUrl?: string | null; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
-  const [analysisOpen, setAnalysisOpen] = useState(false);
-  const [analysisReport, setAnalysisReport] = useState<ReportCompleto | null>(null);
-  const [analysisBusy, setAnalysisBusy] = useState(false);
+export function Configuratore({ precompilato, demoMode = false, accountsReady = true, purchaseReady = true, leadCaptureReady = true, calendarUrl = null, whatsappUrl = null, catalog = defaultServiceCatalog, vat = DEFAULT_VAT }: { demoMode?: boolean; analysisReady?: boolean; accountsReady?: boolean; purchaseReady?: boolean; leadCaptureReady?: boolean; calendarUrl?: string | null; whatsappUrl?: string | null; retention?: number; precompilato?: QuotePrefill; catalog?: ServiceCatalog; vat?: VatPolicy }) {
   const [answered, setAnswered] = useState<Set<Question>>(() => {
     const set = new Set<Question>();
     if (precompilato?.tipo) set.add("tipo");
@@ -134,7 +128,7 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
     introCallRequested: false,
     tempi: precompilato?.tempi ?? "standard",
     unita: "parole",
-    extras: [],
+    extras: (precompilato?.extras ?? []).filter(key=>catalog.items.some(i=>i.active && i.key===key)),
     genere: "",
     lavorazione: "no_preference",
     livelloEditing: "",
@@ -499,26 +493,12 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
                   <summary>Conta le parole dal testo o dal file</summary>
                   <div className="mt-4 space-y-4">
                     <Campo id="pv-incolla" label="Incolla il testo" hint="Resta nel tuo browser: serve solo a contare.">{(p) => <AreaTesto {...p} tono="carta" rows={4} value={pasted} onChange={(e) => { setPasted(e.target.value); const length = measureText(e.target.value); if (length.words > 0) { agg("parole", length.words); setLenText(null); setMeasured(length); setCountNote(`${describeLength(length)} nel testo incollato.`); } }} />}</Campo>
-                    <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="I PDF non si leggono qui: incolla il testo o scrivi il numero.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={countFile} />}</Campo>
+                    <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo; nessun upload. I PDF non si leggono qui: scrivi il numero.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={countFile} />}</Campo>
                     {countNote && <p className="glossa text-stampa" role="status">{countNote}</p>}
                   </div>
                 </details>
               )}
-              {manuscript && analysisReady && (
-                <div className="optional-analysis-step mt-8">
-                  <p>Vuoi una prima valutazione del manoscritto? È facoltativa e distinta dal conteggio: metriche del testo e una prima indicazione automatica degli interventi. Richiede nome, email e presa visione della privacy.</p>
-                  {!analysisOpen && !analysisReport && <Bottone variante="secondario" className="mt-3" onClick={() => setAnalysisOpen(true)}>Aggiungi la valutazione facoltativa</Bottone>}
-                  {analysisReport ? (
-                    <>
-                      <div className="analysis-count-choice">
-                        <button className="button secondary" onClick={() => { setS((prev) => applyAnalysisWords(prev, analysisReport.metriche.parole)); setLenText(null); }}>Usa il conteggio del report</button>
-                        <span>{numero(analysisReport.metriche.parole)} parole: applica solo se il file è completo.</span>
-                      </div>
-                      <Report report={analysisReport} demo={demoMode} onContinue={() => answer("dimensione")} />
-                    </>
-                  ) : analysisOpen && <FlussoAnalisi giorniConservazione={retention} demoMode={demoMode} onComplete={setAnalysisReport} onBusyChange={setAnalysisBusy} onContinue={() => answer("dimensione")} />}
-                </div>
-              )}
+              {manuscript && <p className="glossa text-stampa mt-4">Per il preventivo basta il numero di parole: non serve inviare il manoscritto. L’eventuale lettura automatica è separata e resta nell’area autore.</p>}
               {soloMateriali && (
                 <div className="mt-8">
                   <p className="font-display text-inchiostro text-lg">Quanto materiale hai già?</p>
@@ -590,8 +570,8 @@ export function Configuratore({ precompilato, demoMode = false, analysisReady = 
           )}
         </div>
         <div className="border-filetto mt-10 flex items-center justify-between border-t pt-6">
-          <Bottone variante="secondario" misura="grande" onClick={back} disabled={(stepIndex === 0 && !editing) || invio || analysisBusy}>← {UI.indietro}</Bottone>
-          <Bottone variante="primario" misura="grande" onClick={() => answer(current)} disabled={!valid(current) || analysisBusy}>{editing && firstMissing === null ? "Salva la modifica →" : `${UI.avanti} →`}</Bottone>
+          <Bottone variante="secondario" misura="grande" onClick={back} disabled={(stepIndex === 0 && !editing) || invio}>← {UI.indietro}</Bottone>
+          <Bottone variante="primario" misura="grande" onClick={() => answer(current)} disabled={!valid(current)}>{editing && firstMissing === null ? "Salva la modifica →" : `${UI.avanti} →`}</Bottone>
         </div>
         {current === "tipo" && (
           <div className="mt-10"><VoiceBrief
