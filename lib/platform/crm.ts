@@ -734,6 +734,7 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
         "La proposta è cambiata. Aggiorna prima di accettare.",
       );
     if (record.expiresAt && record.expiresAt.getTime() <= Date.now()) throw new PlatformError(409, "QUOTE_EXPIRED", "La proposta è scaduta. Chiedi al team una nuova versione.");
+    if (!record.acceptedAt && record.commercialState !== "offer") throw new PlatformError(409,"NOT_PURCHASABLE","La valutazione deve essere confermata prima del pagamento.");
     if (record.acceptedAt && record.selectedTier !== body.tier)
       throw new PlatformError(
         409,
