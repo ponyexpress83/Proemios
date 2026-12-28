@@ -41,3 +41,7 @@ describe("PayPal sandbox", () => {
     expect(await verifyPayPalWebhook(raw, headers)).toMatchObject({ id: "EVENT-1" });
   });
 });
+
+
+it("creates a single full payment schedule and keeps previous schedules unchanged",async()=>{const {installmentSchedule}=await import("@/lib/platform/schedule");expect(installmentSchedule(200000,80000,null,"paypal_full")).toEqual([{kind:"full",sequence:1,amountCents:200000,label:"Pagamento integrale"}]);expect(installmentSchedule(200000,80000,null).map(s=>s.amountCents)).toEqual([80000,120000]);});
+it("keeps the previous terms version and makes PayPal test terms a separately versioned draft",async()=>{const {contractTerms,PAYPAL_TERMS_VERSION}=await import("@/config/contract-terms");expect(contractTerms().version).not.toBe(PAYPAL_TERMS_VERSION);const t=contractTerms(PAYPAL_TERMS_VERSION);expect(t.status).toBe("draft");expect(t.sections.find(s=>s.title==="Prezzi e pagamento")?.paragraphs.join(" ")).toContain("PayPal");});

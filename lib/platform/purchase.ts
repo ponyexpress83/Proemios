@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { quoteRecords } from "@/db/platform-schema";
 import { eq } from "drizzle-orm";
-import { acceptQuote, acceptBodySchema, quoteAccess } from "./crm";
+import { acceptQuote, acceptBodySchema, quoteAccess, ensureQuotePolicy } from "./crm";
 import { acceptanceEvidence } from "./contracts";
 import { createCheckout, checkoutAvailable } from "./payments";
 import { billingProfileSchema, saveBillingProfile, getBillingProfile } from "./billing";
@@ -19,7 +19,7 @@ export async function quoteConfirm(request: Request, actor: Actor, id: string) {
   if (request.method !== "POST") throw notFound();
   const body = await readBody(
     request,
-    acceptBodySchema.extend({ kind: z.enum(["deposit", "balance"]).default("deposit"), billing: billingProfileSchema.optional() }),
+    acceptBodySchema.extend({ kind: z.enum(["deposit", "balance","full"]).optional(), billing: billingProfileSchema.optional() }),
   );
   if (body.billing) await saveBillingProfile(actor, body.billing);
   else if (!(await getBillingProfile(actor.id)))
@@ -30,9 +30,10 @@ export async function quoteConfirm(request: Request, actor: Actor, id: string) {
   if (!access.record.acceptedAt) await acceptQuote(actor, id, acceptance, acceptanceEvidence(request));
   else if (access.record.selectedTier !== acceptance.tier)
     throw new PlatformError(409, "ALREADY_ACCEPTED", "La proposta è già stata accettata con un altro pacchetto.");
-  if (!checkoutAvailable())
+  const policy=await ensureQuotePolicy(access.record);
+  if (!checkoutAvailable(policy.checkoutMode))
     return json({ accepted: true, url: null, checkoutAvailable: false, message: "Proposta accettata. Il pagamento online non è ancora attivo: il team ti indica come procedere." });
-  const { url } = await createCheckout(actor, { quoteId: id, kind });
+  const { url } = await createCheckout(actor, { quoteId: id, kind:kind??(policy.checkoutMode==="paypal_full"?"full":"deposit") });
   return json({ accepted: true, url, checkoutAvailable: true });
 }
 /** Scelta del pacchetto da parte dell'autore collegato, prima di confermare. */

@@ -16,9 +16,10 @@ import { termsVersion } from "@/lib/platform/config";
  */
 export type TermsSection = { title: string; paragraphs: string[] };
 export const CONTRACT_TERMS_STATUS: "approved" | "draft" = "approved";
-export function contractTerms(): { version: string; updated: string; status: typeof CONTRACT_TERMS_STATUS; sections: TermsSection[] } {
+export const PAYPAL_TERMS_VERSION = "2026-12-paypal-sandbox-v1";
+export function contractTerms(version?:string): { version: string; updated: string; status: "approved" | "draft"; sections: TermsSection[] } {
   const acconto = Math.round(DEPOSIT_RATE * 100), saldo = 100 - acconto;
-  return {
+  const legacy: {version:string;updated:string;status:"approved"|"draft";sections:TermsSection[]} = {
     version: termsVersion,
     updated: AGGIORNAMENTO_DOCUMENTI,
     status: CONTRACT_TERMS_STATUS,
@@ -85,6 +86,8 @@ export function contractTerms(): { version: string; updated: string; status: typ
       ] },
     ],
   };
+  if(version !== PAYPAL_TERMS_VERSION) return legacy;
+  return {...legacy,version:PAYPAL_TERMS_VERSION,updated:"28 dicembre 2026",status:"draft",sections:legacy.sections.map(s=>s.title==="Prezzi, acconto e pagamenti"?{title:"Prezzi e pagamento",paragraphs:[s.paragraphs[0]!, "Il corrispettivo integrale della proposta definitiva è dovuto tramite PayPal. L’eventuale pagamento dilazionato è offerto dal provider ai clienti e agli importi idonei, secondo disponibilità, valutazione e condizioni mostrate prima dell’autorizzazione. Non è un piano di rate concesso da Proemios.", "Il pagamento è effettuato sul sito del provider. Non riceviamo i dati della carta."]}:{...s,paragraphs:s.paragraphs.map(p=>p.replace("prima di versare un acconto","prima di pagare").replace("al saldo integrale del corrispettivo","al pagamento integrale del corrispettivo").replace("dal versamento dell’acconto","dalla conferma del pagamento integrale").replace("dal versamento dell\u0027acconto","dalla conferma del pagamento integrale"))})};
 }
 /**
  * Testi della scheda d'ordine che richiedono una scelta esplicita del cliente.

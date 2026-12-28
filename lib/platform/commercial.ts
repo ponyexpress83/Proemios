@@ -95,7 +95,7 @@ export function journeyStage(
   const paid = (kind: string) => orders.some((o) => o.kind === kind && o.status === "paid");
   const pending = orders.some((o) => o.status === "pending" && o.kind);
   if (record.acceptedAt || record.commercialState === "accepted") {
-    if (paid("balance")) return "paid";
+    if (paid("full") || paid("balance")) return "paid";
     if (paid("deposit")) return pending ? "processing" : "deposit_paid";
     return pending ? "processing" : "accepted";
   }
@@ -112,7 +112,7 @@ export const JOURNEY_LABELS: Record<JourneyStage, { label: string; hint: string 
   offer: { label: "Proposta acquistabile", hint: "Prezzo e condizioni definitivi: puoi confermare e pagare l'acconto." },
   expired: { label: "Proposta scaduta", hint: "La validità è terminata: chiedi al team una nuova versione." },
   accepted: { label: "Accettata, in attesa di pagamento", hint: "Le condizioni sono bloccate. Il passo successivo è l'acconto." },
-  processing: { label: "Pagamento in elaborazione", hint: "Stripe sta confermando il pagamento. Non serve ripetere l'operazione." },
+  processing: { label: "Pagamento in elaborazione", hint: "Il servizio di pagamento sta confermando l’incasso. Non serve ripetere l'operazione." },
   deposit_paid: { label: "Acconto confermato", hint: "Il lavoro può partire. Il saldo si paga alla consegna." },
   paid: { label: "Pagamento completato", hint: "Acconto e saldo confermati." },
 };

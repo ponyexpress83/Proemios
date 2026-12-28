@@ -62,6 +62,7 @@ export const paymentPolicySchema = z
     vatMode: z.enum(["included", "excluded", "exempt"]),
     vatRateBps: z.number().int().min(0).max(3000),
     termsVersion: z.string().min(1),
+    checkoutMode: z.literal("paypal_full").optional(),
     approvedAt: z.string().datetime(),
     approvedBy: z.string().min(1),
   })

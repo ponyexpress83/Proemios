@@ -38,7 +38,8 @@ export async function quotePdf(actor: Actor, id: string) {
     line(`Totale ${euro(money?.grossCents ?? Math.round(p.total * 100))}`);
     if (money) line(`Imponibile ${euro(money.netCents)} · IVA ${euro(money.taxCents)}`);
     const deposit = policy.success ? moneyBreakdown(p.deposit, policy.data).grossCents : Math.round(p.deposit * 100);
-    line(`Acconto ${euro(deposit)} · Saldo ${euro((money?.grossCents ?? p.total * 100) - deposit)}`);
+    if(policy.success && policy.data.checkoutMode==="paypal_full") line(`Pagamento integrale tramite PayPal: ${euro(money?.grossCents ?? p.total*100)}`);
+    else line(`Acconto ${euro(deposit)} · Saldo ${euro((money?.grossCents ?? p.total * 100) - deposit)}`);
     for (const item of p.lineItems) line(`- ${item.label}`);
   }
   y -= 15;

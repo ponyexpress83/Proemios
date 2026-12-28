@@ -1,6 +1,8 @@
 import { linkLeadsToAuthor } from "./lead-linking";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { PAYPAL_TERMS_VERSION } from "@/config/contract-terms";
+import { paypalSandboxOrdersReady } from "./paypal";
 import { randomBytes } from "node:crypto";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
@@ -102,7 +104,9 @@ async function notifyApprovers(approvalId: string, body: string) {
 /** La policy approvata dall'owner, oppure quella predefinita. */
 export async function resolvePaymentPolicy(): Promise<PaymentPolicy> {
   const saved = paymentPolicySchema.safeParse(await getSetting("payment-policy"));
-  return saved.success ? saved.data : defaultPaymentPolicy;
+  const base = saved.success ? saved.data : defaultPaymentPolicy;
+  if(paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED==="1") return {...base,checkoutMode:"paypal_full",version:base.version+"-paypal-sandbox-v1",termsVersion:PAYPAL_TERMS_VERSION};
+  return base.checkoutMode ? defaultPaymentPolicy : base;
 }
 /** Il catalogo dei servizi aggiuntivi approvato, oppure la proposta iniziale (tutti «su preventivo»). */
 export async function resolveServiceCatalog(db: Db = getDb()): Promise<ServiceCatalog> {
@@ -124,7 +128,7 @@ export async function ensureQuotePolicy(
 ): Promise<PaymentPolicy> {
   const saved = paymentPolicySchema.safeParse(record.taxPolicy);
   if (saved.success) return saved.data;
-  const policy = await resolvePaymentPolicy();
+  const policy = record.acceptedAt ? defaultPaymentPolicy : await resolvePaymentPolicy();
   await getDb()
     .update(quoteRecords)
     .set({ taxPolicy: policy })
@@ -628,7 +632,7 @@ export async function quoteDetail(request: Request, actor: Actor, id: string) {
   return json({
     quote: access.quote,
     contract: contract ? { id: contract.id, version: contract.version, termsVersion: contract.termsVersion, acceptedAt: contract.acceptedAt, acceptances: contract.acceptances, consumer: contract.consumer, withdrawalDeadline: contract.withdrawalDeadline, withdrawalRequestedAt: contract.withdrawalRequestedAt, stableCopy: Boolean(contract.storageKey), pdfUrl: `/api/platform/contracts/${contract.id}/pdf` } : null,
-    terms: { version: termsSnapshot().version, updated: termsSnapshot().updated, status: termsSnapshot().status },
+    terms: { version: termsSnapshot(policy.data.termsVersion).version, updated: termsSnapshot(policy.data.termsVersion).updated, status: termsSnapshot(policy.data.termsVersion).status },
     attachment: access.record.attachmentName && access.record.attachmentHash ? { name: access.record.attachmentName, hash: access.record.attachmentHash, uploadedAt: access.record.attachmentUploadedAt } : null,
     history: await getDb().select({ version: quoteVersions.version, createdAt: quoteVersions.createdAt }).from(quoteVersions).where(eq(quoteVersions.quoteId, id)).orderBy(desc(quoteVersions.version)).limit(100),
     record: {
@@ -661,6 +665,7 @@ export async function quoteDetail(request: Request, actor: Actor, id: string) {
           vatMode: policy.data.vatMode,
           vatRateBps: policy.data.vatRateBps,
           termsVersion: policy.data.termsVersion,
+          checkoutMode: policy.data.checkoutMode,
         }
       : null,
   });

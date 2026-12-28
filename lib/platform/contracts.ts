@@ -72,7 +72,7 @@ export function buildOrderSheet(input: {
   email: string;
 }): OrderSheet {
   const money = moneyBreakdown(input.pkg.total, input.policy), deposit = moneyBreakdown(input.pkg.deposit, input.policy).grossCents;
-  const schedule = installmentSchedule(money.grossCents, deposit, input.plan);
+  const schedule = installmentSchedule(money.grossCents, deposit, input.plan,input.policy.checkoutMode);
   const service = input.quoteInput.singleService ? serviceNames[input.quoteInput.singleService] ?? input.quoteInput.singleService : "Percorso editoriale";
   const extraRound = input.pkg.lineItems.some((li) => li.key === "extraRevisionRound");
   return {
@@ -91,10 +91,10 @@ export function buildOrderSheet(input: {
     excludes: [...input.pkg.excludes, ...(input.workTerms?.exclusions ?? [])],
     revisions: input.workTerms?.revisions ?? `I giri di revisione indicati nelle voci della fornitura${extraRound ? ", con un giro aggiuntivo" : ""}. Ogni consegna passa dall'approvazione del cliente nell'area riservata; senza riscontro entro 15 giorni la consegna si intende approvata.`,
     deliveries: input.workTerms?.deliveries ?? "File di consegna caricati nell'area riservata, con versioni e approvazioni tracciate. File sorgente consegnati al termine della lavorazione.",
-    deadlines: input.workTerms?.timing ?? `Tempi ${input.quoteInput.urgency === "prioritaria" ? "prioritari, con maggiorazione inclusa" : "standard"}: decorrono dalla conferma dell'acconto e dalla ricezione di tutti i materiali. Ritardi nei materiali o nei riscontri spostano di pari durata i termini successivi.`,
-    startConditions: ORDER_SHEET_TEXTS.startConditions,
+    deadlines: input.workTerms?.timing ?? `Tempi ${input.quoteInput.urgency === "prioritaria" ? "prioritari, con maggiorazione inclusa" : "standard"}: decorrono dalla conferma ${input.policy.checkoutMode === "paypal_full" ? "del pagamento integrale" : "dell\u0027acconto"} e dalla ricezione di tutti i materiali. Ritardi nei materiali o nei riscontri spostano di pari durata i termini successivi.`,
+    startConditions: input.policy.checkoutMode === "paypal_full" ? "La lavorazione parte dopo la conferma del pagamento integrale da parte del provider e la ricezione dei materiali necessari, nel rispetto delle condizioni di recesso." : ORDER_SHEET_TEXTS.startConditions,
     aiMode: { key: input.processing ?? "no_preference", label: AI_MODE_TEXT[input.processing ?? "no_preference"] },
-    amounts: { vatMode: input.policy.vatMode, vatRateBps: input.policy.vatRateBps, netCents: money.netCents, taxCents: money.taxCents, grossCents: money.grossCents, depositCents: deposit, balanceCents: money.grossCents - deposit },
+    amounts: { vatMode: input.policy.vatMode, vatRateBps: input.policy.vatRateBps, netCents: money.netCents, taxCents: money.taxCents, grossCents: money.grossCents, depositCents: input.policy.checkoutMode ? 0 : deposit, balanceCents: input.policy.checkoutMode ? 0 : money.grossCents - deposit },
     installments: schedule.map((s) => ({ kind: s.kind, sequence: s.sequence, amountCents: s.amountCents, label: s.label })),
     customer: input.customer ? { name: input.customer.name, kind: input.customer.kind, taxCode: input.customer.taxCode, vatNumber: input.customer.vatNumber, address: `${input.customer.street}, ${input.customer.postcode} ${input.customer.city}${input.customer.province ? ` (${input.customer.province})` : ""}, ${input.customer.country}`, email: input.email } : null,
     supplier: { name: TITOLARE.ragioneSociale, legalForm: TITOLARE.formaGiuridica, address: TITOLARE.sedeLegale, vat: TITOLARE.partitaIva, email: BRAND.email.general },
@@ -112,7 +112,7 @@ const WITHDRAWAL_FORM = [
 ];
 export async function renderContractPdf(sheet: OrderSheet, meta: { acceptedAt: Date; acceptedBy: string; acceptances: ContractAcceptances; consumer: boolean; ip: string | null; termsHash: string; sheetHash: string }) {
   const pdf = await SimplePdf.create();
-  const terms = termsSnapshot();
+  const terms = termsSnapshot(sheet.termsVersion);
   pdf.line("PROEMIOS · Contratto di fornitura di servizi editoriali", { heading: true });
   pdf.line(`Scheda d'ordine · riferimento ${sheet.reference} · versione proposta ${sheet.quoteVersion} · listino ${sheet.pricingVersion}`);
   pdf.line(`Condizioni generali versione ${terms.version} (aggiornate il ${terms.updated}) · condizioni economiche ${sheet.policyVersion}`);
@@ -172,7 +172,7 @@ export async function renderContractPdf(sheet: OrderSheet, meta: { acceptedAt: D
 export async function createContract(tx: Tx, input: {
   quoteId: string; version: number; tier: string; actor: Actor; sheet: OrderSheet; acceptances: ContractAcceptances; consumer: boolean; evidence: { ip: string | null; userAgent: string | null };
 }) {
-  const terms = termsSnapshot(), acceptedAt = new Date();
+  const terms = termsSnapshot(input.sheet.termsVersion), acceptedAt = new Date();
   const sheetHash = sha256(canonical(input.sheet));
   const bytes = await renderContractPdf(input.sheet, { acceptedAt, acceptedBy: input.actor.email, acceptances: input.acceptances, consumer: input.consumer, ip: input.evidence.ip, termsHash: terms.hash, sheetHash });
   const storageKey = storageConfigured() ? await storePrivate(`contracts-${input.quoteId}`, bytes, "application/pdf") : null;
@@ -183,7 +183,7 @@ export async function createContract(tx: Tx, input: {
     acceptedIp: input.evidence.ip, acceptedUserAgent: input.evidence.userAgent, consumer: input.consumer,
     withdrawalDeadline: input.consumer ? new Date(acceptedAt.getTime() + 14 * 86400_000) : null,
   }).returning();
-  await recordPurchase(tx, input.actor.id, contract!.id, input.sheet.lines.map((l) => l.key));
+  await recordPurchase(tx, input.actor.id, contract!.id, input.sheet.lines.map((l) => l.key),input.sheet.termsVersion);
   const link = `${appOrigin()}/api/platform/contracts/${contract!.id}/pdf`;
   await tx.insert(emailOutbox).values({
     eventKey: `contract:${contract!.id}:author`,

@@ -364,6 +364,9 @@ export const paymentOrders = pgTable("platform_payment_orders", {
   currency: text("currency").notNull().default("eur"),
   status: text("status").notNull().default("pending"),
   stripeSessionId: text("stripe_session_id").unique(),
+  paypalOrderId: text("paypal_order_id").unique(),
+  paypalCaptureId: text("paypal_capture_id").unique(),
+  paymentProvider: text("payment_provider").notNull().default("stripe"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   /** Numero della rata dello stesso tipo (1 per acconto e saldo unico). */
   sequence: integer("sequence").notNull().default(1),
@@ -615,7 +618,7 @@ export type OrderSheet = {
   /** Modalità di lavorazione concordata (con o senza AI generativa): vincola il motore editoriale. Assente nei contratti precedenti. */
   aiMode?: { key: "no_preference" | "human_only" | "ai_assisted"; label: string };
   amounts: { vatMode: string; vatRateBps: number; netCents: number; taxCents: number; grossCents: number; depositCents: number; balanceCents: number };
-  installments: Array<{ kind: "deposit" | "balance"; sequence: number; amountCents: number; label: string }>;
+  installments: Array<{ kind: "deposit" | "balance" | "full"; sequence: number; amountCents: number; label: string }>;
   customer: { name: string; kind: string; taxCode: string | null; vatNumber: string | null; address: string; email: string } | null;
   supplier: { name: string; legalForm: string; address: string; vat: string; email: string };
   earlyStartText: string;

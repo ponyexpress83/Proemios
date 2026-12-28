@@ -1,3 +1,4 @@
+import { approvalUrl, createPayPalOrder, fetchPayPalOrder, capturePayPalOrder, verifyPayPalOrder, verifiedPayPalCapture, verifyPayPalWebhook, paypalSandboxOrdersReady } from "./paypal";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import type Stripe from "stripe";
@@ -68,11 +69,12 @@ async function stripeCustomerFor(actor: Actor, profile: BillingProfile): Promise
 export const checkoutBodySchema = z
   .object({
     quoteId: z.string().uuid(),
-    kind: z.enum(["deposit", "balance"]).default("deposit"),
+    kind: z.enum(["deposit", "balance","full"]).default("deposit"),
   })
   .strict();
-export function checkoutAvailable(): boolean {
+export function checkoutAvailable(mode?: "paypal_full"): boolean {
   if (!featureEnabled("checkout")) return false;
+  if(mode === "paypal_full") return paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED==="1";
   if (!stripeConfigurato() || !process.env.STRIPE_WEBHOOK_SECRET) return false;
   if (process.env.VERCEL_ENV === "production" && !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")) return false;
   return true;
@@ -88,7 +90,6 @@ export async function checkout(request: Request, actor: Actor) {
  * producono la stessa sessione grazie alla chiave di idempotenza.
  */
 export async function createCheckout(actor: Actor, body: z.infer<typeof checkoutBodySchema>): Promise<{ url: string }> {
-  if (!checkoutAvailable()) throw unavailable();
   await limitRequest("checkout", actor.id, 10, 3600);
   const access = await quoteAccess(actor, body.quoteId, "quote.accept");
   if (access.record.acceptedBy !== actor.id || !access.record.acceptedAt)
@@ -98,13 +99,16 @@ export async function createCheckout(actor: Actor, body: z.infer<typeof checkout
   // Senza dati di fatturazione non c'è fattura: si chiedono prima dell'incasso.
   const profile = await requireBillingProfile(actor.id);
   const policy = { success: true as const, data: await ensureQuotePolicy(access.record) };
+  if (!checkoutAvailable(policy.data.checkoutMode)) throw unavailable();
+  if(policy.data.checkoutMode==="paypal_full") return createAuthorPayPalCheckout(actor,body,access,policy.data);
+  if(body.kind==="full") throw new PlatformError(409,"POLICY_REVIEW_REQUIRED","Il pagamento integrale non è previsto da questo contratto.");
   const selected = (access.quote.pacchettiGenerati as QuotePackage[]).find(
     (p) => p.tier === access.record.selectedTier,
   );
   if (!selected) throw notFound();
   const total = moneyBreakdown(selected.total, policy.data).grossCents,
     deposit = moneyBreakdown(selected.deposit, policy.data).grossCents;
-  const schedule = installmentSchedule(total, deposit, access.record.paymentPlan ?? null);
+  const schedule = installmentSchedule(total, deposit, access.record.paymentPlan ?? null,policy.data.checkoutMode);
   const order = await getDb().transaction(async (tx) => {
     await tx
       .select()
@@ -231,6 +235,10 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
       ? session.payment_intent
       : session.payment_intent?.id;
   if (!intent) throw new Error("Missing intent");
+  return recordVerifiedPayment(tx,order,intent,session.payment_method_types??[],"stripe");
+}
+async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSelect, intent:string, methods:string[], provider:"stripe"|"paypal_sandbox") {
+  if(order.status==="paid")return;
   const inserted = await tx
     .insert(ledgerEntries)
     .values({
@@ -245,7 +253,7 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
   if (!inserted.length) return;
   await tx
     .update(paymentOrders)
-    .set({ status: "paid", stripePaymentIntentId: intent, paymentMethod: session.payment_method_types?.length === 1 ? session.payment_method_types[0] : null, updatedAt: new Date() })
+    .set({ status: "paid", ...(provider==="stripe"?{stripePaymentIntentId:intent}:{paypalCaptureId:intent.replace(/^paypal:/,"")}), paymentMethod: methods.length===1 ? methods[0] : null, updatedAt: new Date() })
     .where(eq(paymentOrders.id, order.id));
   const [record] = await tx
     .select()
@@ -258,7 +266,7 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
   const allOrders = await tx.select().from(paymentOrders).where(eq(paymentOrders.quoteId, order.quoteId));
   const paidItem = (kind: string, sequence: number) => allOrders.some((o) => o.kind === kind && o.sequence === sequence && o.status === "paid");
   const selectedPkg = quote ? (quote.pacchettiGenerati as QuotePackage[]).find((p) => p.tier === order.tier) : undefined;
-  const schedule = selectedPkg && tax.success ? installmentSchedule(moneyBreakdown(selectedPkg.total, tax.data).grossCents, moneyBreakdown(selectedPkg.deposit, tax.data).grossCents, record?.paymentPlan ?? null) : [];
+  const schedule = selectedPkg && tax.success ? installmentSchedule(moneyBreakdown(selectedPkg.total, tax.data).grossCents, moneyBreakdown(selectedPkg.deposit, tax.data).grossCents, record?.paymentPlan ?? null,tax.data.checkoutMode) : [];
   const allPaid = schedule.length > 0 && schedule.every((s) => paidItem(s.kind, s.sequence));
   await tx
     .update(quotes)
@@ -269,7 +277,7 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
     await tx.update(crmDeals).set({ closedAt: new Date(), lastActivityAt: new Date(), updatedAt: new Date() }).where(and(eq(crmDeals.id, record.dealId), sql`${crmDeals.closedAt} is null`));
     await emitEvent(tx, "payment.confirmed", intent, order.quoteId, { quoteId: order.quoteId, dealId: record.dealId, kind: order.kind, sequence: order.sequence, amountCents: order.amountCents, currency: order.currency });
   }
-  const projectCreated = quote ? await ensureProject(tx, { quoteId: order.quoteId, authorId: order.authorId, input: quote.input as { projectType: string; singleService?: string }, referentId: record?.acceptedSellerId ?? null, depositPaid: paidItem("deposit", 1), allPaid }) : null;
+  const projectCreated = quote ? await ensureProject(tx, { quoteId: order.quoteId, authorId: order.authorId, input: quote.input as { projectType: string; singleService?: string }, referentId: record?.acceptedSellerId ?? null, depositPaid: paidItem("deposit", 1) || paidItem("full",1), allPaid }) : null;
   if (rule.success && tax.success && quote) {
     const net =
       tax.data.vatMode === "exempt"
@@ -305,7 +313,7 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
           .onConflictDoNothing();
   }
   const importo = `€ ${(order.amountCents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2 })}`;
-  const cosa = order.kind === "deposit" ? "Acconto" : "Saldo";
+  const cosa = order.kind === "full" ? "Pagamento integrale" : order.kind === "deposit" ? "Acconto" : "Saldo";
   await tx
     .insert(notifications)
     .values({
@@ -355,7 +363,7 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
       })
       .onConflictDoNothing();
   // La fattura nasce qui in coda e viene emessa subito dopo la risposta a Stripe.
-  await queueInvoice(tx, { ...order, status: "paid", stripePaymentIntentId: intent }, session, tax.success ? tax.data : null);
+  await queueInvoice(tx, { ...order, status: "paid", stripePaymentIntentId: provider==="stripe"?intent:null }, {payment_method_types:methods}, tax.success ? tax.data : null);
   await recordFunnel(tx, "payment_confirmed", order.quoteId, { kind: order.kind, amountCents: order.amountCents });
 }
 /**
@@ -628,7 +636,7 @@ export async function quotePayments(request: Request, actor: Actor, id: string) 
   const issued = await getDb().select().from(invoices).where(eq(invoices.quoteId, id)).orderBy(desc(invoices.createdAt));
   const [project] = await getDb().select({ id: projects.id, stage: projects.stage, startedAt: projects.startedAt, startCondition: projects.startCondition }).from(projects).where(eq(projects.quoteId, id)).limit(1);
   const [contract] = await getDb().select({ id: contracts.id, withdrawalRequestedAt: contracts.withdrawalRequestedAt }).from(contracts).where(eq(contracts.quoteId, id)).orderBy(desc(contracts.version)).limit(1);
-  const schedule = total !== null && deposit !== null ? installmentSchedule(total, deposit, access.record.paymentPlan ?? null) : [];
+  const schedule = total !== null && deposit !== null ? installmentSchedule(total, deposit, access.record.paymentPlan ?? null,policy.checkoutMode) : [];
   const balancePaid = schedule.length > 0 && schedule.filter((s) => s.kind === "balance").every((s) => orders.some((o) => o.kind === "balance" && o.sequence === s.sequence && o.status === "paid"));
   return json({
     project: project ?? null,
@@ -640,15 +648,16 @@ export async function quotePayments(request: Request, actor: Actor, id: string) 
     }),
     accepted: Boolean(access.record.acceptedAt),
     journey: journeyStage(access.record, orders),
-    checkoutAvailable: checkoutAvailable(),
+    checkoutAvailable: checkoutAvailable(policy.checkoutMode),
+    paymentMode: policy.checkoutMode??"legacy",
     contractsAvailable: featureEnabled("contracts"),
     vatMode: policy.vatMode,
     vatRateBps: policy.vatRateBps,
-    methods: configuredPaymentMethods(),
+    methods: policy.checkoutMode==="paypal_full"?["paypal"]:configuredPaymentMethods(),
     billingReady: Boolean(await getBillingProfile(access.record.acceptedBy ?? actor.id)),
     invoices: issued.map((r) => invoiceView(r, can(actor.grants, "finance.read"))),
-    deposit: { grossCents: deposit, paid: paid("deposit") },
-    balance: { grossCents: total !== null && deposit !== null ? total - deposit : null, paid: balancePaid || (schedule.length === 0 && paid("balance")) },
+    deposit: { grossCents: policy.checkoutMode?null:deposit, paid: paid("deposit")||paid("full") },
+    balance: { grossCents: policy.checkoutMode?null:total !== null && deposit !== null ? total - deposit : null, paid: policy.checkoutMode?paid("full"):balancePaid || (schedule.length === 0 && paid("balance")) },
     orders: orders.map((o) => ({ id: o.id, kind: o.kind, sequence: o.sequence, plan: o.plan, amountCents: o.amountCents, status: o.status, createdAt: o.createdAt })),
   });
 }
@@ -740,4 +749,76 @@ export async function financeExport(actor: Actor) {
       },
     },
   );
+}
+
+/** Checkout PayPal integrale, esclusivamente su anteprima con database di prova e abilitazione esplicita. */
+async function createAuthorPayPalCheckout(actor:Actor, body:z.infer<typeof checkoutBodySchema>, access:Awaited<ReturnType<typeof quoteAccess>>, policy:z.infer<typeof paymentPolicySchema>) {
+  if(!checkoutAvailable("paypal_full") || process.env.VERCEL_ENV==="production")throw unavailable();
+  if(body.kind!=="full" || access.record.paymentPlan)throw new PlatformError(409,"POLICY_REVIEW_REQUIRED","La proposta richiede un pagamento integrale.");
+  const merchantId=process.env.PAYPAL_SANDBOX_MERCHANT_ID!;
+  const selected=(access.quote.pacchettiGenerati as QuotePackage[]).find(p=>p.tier===access.record.selectedTier);
+  if(!selected)throw notFound();
+  const amount=moneyBreakdown(selected.total,policy).grossCents;
+  const order=await getDb().transaction(async tx=>{
+    const [fresh]=await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId,body.quoteId)).for("update");
+    const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,body.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
+    if(!fresh?.acceptedAt||fresh.acceptedBy!==actor.id||!contract||contract.withdrawalRequestedAt||contract.orderSheet.amounts.grossCents!==amount||contract.orderSheet.termsVersion!==policy.termsVersion||contract.authorId!==actor.id)throw new PlatformError(409,"POLICY_REVIEW_REQUIRED","Il contratto non corrisponde al pagamento.");
+    const existing=await tx.select().from(paymentOrders).where(eq(paymentOrders.quoteId,body.quoteId));
+    if(existing.some(o=>o.paymentProvider!=="paypal_sandbox"||o.kind!=="full"||o.amountCents!==amount||o.status!=="pending"))throw new PlatformError(409,"FINANCE_REVIEW","Verifica lo stato del pagamento con il team.");
+    if(existing.length>1)throw new PlatformError(409,"FINANCE_REVIEW","Verifica lo stato del pagamento con il team.");
+    if(existing[0])return existing[0];
+    const [created]=await tx.insert(paymentOrders).values({quoteId:body.quoteId,authorId:actor.id,tier:selected.tier,kind:"full",amountCents:amount,paymentProvider:"paypal_sandbox"}).returning();
+    return created!;
+  });
+  const base=`${appOrigin()}/area-autore/conferma/${order.quoteId}`;
+  if(!order.paypalOrderId && Date.now()-order.createdAt.getTime()>5*3600_000)throw new PlatformError(409,"FINANCE_REVIEW","Sessione da verificare prima di riprovare.");
+  const binding={orderId:order.id,amountCents:order.amountCents,merchantId};
+  const remote=order.paypalOrderId ? await fetchPayPalOrder(order.paypalOrderId) : await createPayPalOrder(binding,`${base}?pagamento=paypal&ordine=${order.id}`,`${base}?pagamento=annullato`);
+  verifyPayPalOrder(remote,{...binding,paypalOrderId:order.paypalOrderId??undefined});
+  if(!order.paypalOrderId) await getDb().update(paymentOrders).set({paypalOrderId:remote.id,updatedAt:new Date()}).where(and(eq(paymentOrders.id,order.id),sql`${paymentOrders.paypalOrderId} is null`));
+  if(["APPROVED","COMPLETED"].includes(remote.status))return {url:`${base}?pagamento=paypal&ordine=${order.id}&token=${remote.id}`};
+  return {url:approvalUrl(remote)};
+}
+export async function authorPayPalCapture(request:Request, actor:Actor, orderId:string){
+  if(request.method!=="POST")throw notFound();
+  if(!checkoutAvailable("paypal_full") || process.env.VERCEL_ENV==="production")throw unavailable();
+  await limitRequest("paypal-capture",actor.id,10,3600);
+  const body=await readBody(request,z.object({token:z.string().regex(/^[A-Z0-9-]{1,64}$/i)}).strict());
+  const db=getDb();
+  const [initial]=await db.select().from(paymentOrders).where(eq(paymentOrders.id,orderId));
+  if(!initial || initial.authorId!==actor.id || initial.paymentProvider!=="paypal_sandbox" || initial.paypalOrderId!==body.token)throw notFound();
+  // Il contratto è bloccato durante la chiamata al provider per non accettare un pagamento dopo un recesso.
+  await db.transaction(async tx=>{
+    const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,initial.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
+    const [order]=await tx.select().from(paymentOrders).where(eq(paymentOrders.id,orderId)).for("update");
+    if(!order||order.authorId!==actor.id||order.paypalOrderId!==body.token||order.paymentProvider!=="paypal_sandbox")throw notFound();
+    if(order.status==="paid")return;
+    if(order.status!=="pending"||!contract||contract.authorId!==actor.id||contract.withdrawalRequestedAt||contract.orderSheet.amounts.grossCents!==order.amountCents)throw new PlatformError(409,"FINANCE_REVIEW","Il pagamento richiede una verifica.");
+    const binding={orderId:order.id,amountCents:order.amountCents,merchantId:process.env.PAYPAL_SANDBOX_MERCHANT_ID!,paypalOrderId:body.token};
+    const remote=await capturePayPalOrder(binding);
+    const proof=verifiedPayPalCapture(remote,binding);
+    await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],"paypal_sandbox");
+  });
+  return json({ok:true,sandbox:true});
+}
+
+/** Eventi Sandbox firmati: il dato finanziario proviene da Orders v2, non dal payload. */
+export async function authorPayPalWebhook(request:Request) {
+  if(!checkoutAvailable("paypal_full") || process.env.VERCEL_ENV==="production")throw unavailable();
+  const event=await verifyPayPalWebhook(await request.text(),request.headers);
+  if(event.event_type!=="PAYMENT.CAPTURE.COMPLETED")return json({ok:true});
+  const resource=z.object({id:z.string(),supplementary_data:z.object({related_ids:z.object({order_id:z.string()})})}).parse(event.resource);
+  const [initial]=await getDb().select().from(paymentOrders).where(eq(paymentOrders.paypalOrderId,resource.supplementary_data.related_ids.order_id));
+  if(!initial||initial.paymentProvider!=="paypal_sandbox")return json({ok:true});
+  const binding={orderId:initial.id,amountCents:initial.amountCents,merchantId:process.env.PAYPAL_SANDBOX_MERCHANT_ID!,paypalOrderId:initial.paypalOrderId!};
+  const proof=verifiedPayPalCapture(await fetchPayPalOrder(binding.paypalOrderId),binding,resource.id);
+  await getDb().transaction(async tx=>{
+    const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,initial.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
+    const [order]=await tx.select().from(paymentOrders).where(eq(paymentOrders.id,initial.id)).for("update");
+    if(!order||order.paymentProvider!=="paypal_sandbox"||order.paypalOrderId!==proof.orderId||order.amountCents!==proof.amountCents)throw notFound();
+    if(order.status==="paid")return;
+    if(!contract||contract.withdrawalRequestedAt||order.status!=="pending")throw new PlatformError(409,"FINANCE_REVIEW","Pagamento da riconciliare.");
+    await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],"paypal_sandbox");
+  });
+  return json({ok:true});
 }

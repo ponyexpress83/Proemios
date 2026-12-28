@@ -18,5 +18,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/area-autore" as Route);
-  return <PurchaseConfirm quoteId={id} user={{ id: actor.id, name: actor.name, email: actor.email }} initialTier={sp.pacchetto} payment={sp.pagamento} />;
+  return <PurchaseConfirm quoteId={id} user={{ id: actor.id, name: actor.name, email: actor.email }} initialTier={sp.pacchetto} payment={sp.pagamento} paypalOrder={sp.ordine} paypalToken={sp.token} />;
 }

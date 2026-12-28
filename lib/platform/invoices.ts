@@ -1,5 +1,4 @@
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { quotes } from "@/db/schema";
 import { invoices, paymentOrders, billingProfiles, notifications, quoteRecords } from "@/db/platform-schema";
@@ -29,7 +28,7 @@ const SDI_METHOD: Record<string, string> = { card: "MP08", sepa_debit: "MP19", c
  * transazione del webhook: nessuna chiamata esterna, solo la riga che il
  * cron (o la risposta stessa, subito dopo) trasformerà in fattura.
  */
-export async function queueInvoice(tx: Tx, order: Order, session: Stripe.Checkout.Session, policy: PaymentPolicy | null) {
+export async function queueInvoice(tx: Tx, order: Order, session: {payment_method_types?:string[]}, policy: PaymentPolicy | null) {
   const gross = order.amountCents;
   const net = !policy || policy.vatMode === "exempt" ? gross : Math.round((gross * 10000) / (10000 + policy.vatRateBps));
   await tx
@@ -43,6 +42,7 @@ export async function queueInvoice(tx: Tx, order: Order, session: Stripe.Checkou
       netCents: net,
       taxCents: gross - net,
       paymentMethod: session.payment_method_types?.[0] ?? null,
+      ...(order.paymentProvider==="paypal_sandbox"?{status:"sandbox"}:{}),
     })
     .onConflictDoNothing();
 }

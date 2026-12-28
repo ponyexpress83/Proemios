@@ -1,3 +1,4 @@
+import {authorPayPalCapture} from "@/lib/platform/payments";
 import { quoteMaterial } from "@/lib/platform/quote-materials";
 import { z } from "zod";
 import { projectBrief } from "@/lib/platform/briefs";
@@ -169,6 +170,7 @@ const handler = route(async (request) => {
       break;
     case "checkout":
       if (!id && request.method === "POST") return checkout(request, actor);
+      if(id && action==="capture")return authorPayPalCapture(request,actor,id);
       break;
     case "overview":
       if (!id) return overviewCollection(request, actor);

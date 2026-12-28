@@ -1348,3 +1348,37 @@ describe("follow-up commerciale a giorni lavorativi", () => {
     }
   });
 });
+
+describe("pre-contract manuscript vault",()=>{
+ it("isolates the full document, requires review before an offer, and deletes the private copy",async()=>{
+  const {computeQuote}=await import("@/lib/pricing");
+  const input={...priceInput, singleService:"proofreading" as const,requestedServices:[],wordCount:1000};
+  const packages=computeQuote(input as Parameters<typeof computeQuote>[0]).packages;
+  const [lead]=await db.insert(schema.leads).values({nome:"Synthetic manuscript owner",email:actors.authorA!.email,fonte:"preventivo",consensoPrivacy:true}).returning();
+  const [quote]=await db.insert(schema.quotes).values({leadId:lead!.id,input,pacchettiGenerati:packages,prezzoTotale:packages[0].total,acconto:packages[0].deposit,stato:"draft"}).returning();
+  const id=quote!.id;
+  await db.insert(platform.quoteRecords).values({quoteId:id,pricingVersion:"synthetic",commercialState:"estimate"});
+  await db.insert(platform.leadOwnership).values({leadId:lead!.id,authorId:actors.authorA!.id,assignedTo:actors.sellerA!.id});
+  const route=`quotes/${id}/materials`;
+  const prior=process.env.QUOTE_MATERIALS_ENABLED;
+  process.env.QUOTE_MATERIALS_ENABLED="1";
+  try{
+   const upload=async(actor:string)=>{const body=new FormData();body.append("rights","true");body.append("file",new File(["SYNTHETIC PRIVATE DOCUMENT"],"synthetic.txt",{type:"text/plain"}));return handler(new Request(`${origin}/api/platform/${route}`,{method:"POST",headers:{origin,cookie:actors[actor]!.cookie},body}));};
+   expect((await upload("authorB")).status).toBe(404);
+   await data(await upload("authorA"),201);
+   for(const forbiddenActor of ["authorB","sellerA","finance","editorB"])expect((await call(forbiddenActor,route)).status).toBe(404);
+   const meta=await data(await call("authorA",route));
+   expect(meta.material.size).toBeGreaterThan(0);
+   expect(meta.material.storageKey).toBeUndefined();
+   expect((await call("owner",`quotes/${id}/offer`,"POST",{})).status).toBe(409);
+   await data(await call("owner",route,"PATCH",{action:"assign",reviewerId:actors.editorA!.id}));
+   expect(await (await call("editorA",route+"?download=1")).text()).toBe("SYNTHETIC PRIVATE DOCUMENT");
+   await data(await call("editorA",route,"PATCH",{action:"review",wordCount:1000}));
+   const [stored]=await db.select().from(platform.quoteMaterials).where(eq(platform.quoteMaterials.quoteId,id));
+   expect(stored?.wordCount).toBe(1000);
+   await data(await call("authorA",route,"DELETE"));
+   expect((await call("editorA",route+"?download=1")).status).toBe(404);
+   expect(await db.select().from(platform.quoteMaterials).where(eq(platform.quoteMaterials.quoteId,id))).toHaveLength(0);
+  }finally{if(prior===undefined)delete process.env.QUOTE_MATERIALS_ENABLED;else process.env.QUOTE_MATERIALS_ENABLED=prior;}
+ });
+});
