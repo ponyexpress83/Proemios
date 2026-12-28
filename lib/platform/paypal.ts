@@ -93,7 +93,7 @@ async function token(mode: PayPalEnvironment) {
   if (!response.ok) throw unavailable();
   const data = tokenSchema.parse(await response.json());
   cached[mode] = { clientId: c.clientId, secret: c.secret, value: data.access_token, validUntil: Date.now() + Math.max(0, data.expires_in - 60) * 1000 };
-  return cached.value;
+  return data.access_token;
 }
 async function paypal(mode: PayPalEnvironment, path: string, method: "GET" | "POST", body?: string, requestId?: string) {
   const response = await fetch(`${API[mode]}${path}`, {
