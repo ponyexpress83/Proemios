@@ -275,7 +275,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
   // La trattativa è vinta con l'incasso verificato: esce dal carico del venditore.
   if (record?.dealId) {
     await tx.update(crmDeals).set({ closedAt: new Date(), lastActivityAt: new Date(), updatedAt: new Date() }).where(and(eq(crmDeals.id, record.dealId), sql`${crmDeals.closedAt} is null`));
-    await emitEvent(tx, "payment.confirmed", intent, order.quoteId, { quoteId: order.quoteId, dealId: record.dealId, kind: order.kind, sequence: order.sequence, amountCents: order.amountCents, currency: order.currency });
+    await emitEvent(tx, "payment.confirmed", intent, order.quoteId, { quoteId: order.quoteId, dealId: record.dealId, kind: order.kind, sequence: order.sequence, amountCents: order.amountCents, currency: order.currency, provider });
   }
   const projectCreated = quote ? await ensureProject(tx, { quoteId: order.quoteId, authorId: order.authorId, input: quote.input as { projectType: string; singleService?: string }, referentId: record?.acceptedSellerId ?? null, depositPaid: paidItem("deposit", 1) || paidItem("full",1), allPaid }) : null;
   if (rule.success && tax.success && quote) {
