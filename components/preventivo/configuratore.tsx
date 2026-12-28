@@ -6,7 +6,7 @@ import { trackEvent, type ConversionEvent } from "@/lib/analytics";
 import { contattoPreventivoSchema } from "@/lib/validation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bottone } from "@/components/ui/bottone";
-import { Campo, InputFile, Input, AreaTesto } from "@/components/ui/campi";
+import { Campo, Input, AreaTesto } from "@/components/ui/campi";
 import { Filetto, cx } from "@/components/ui/primitivi";
 import { RisultatoPreventivo } from "./risultato";
 import { ScelteContatto, sceltaIniziale, scelteDaInviare, type SceltaContatto } from "@/components/moduli/scelte-contatto";
@@ -18,8 +18,7 @@ import { computeQuote, type ProjectType, type TextState, type ServiceKey, type Q
 import { hasManuscript, type QuotePrefill } from "@/lib/quote-brief";
 import { purchasePath } from "@/lib/platform/commercial";
 import { suggestedExtras } from "@/lib/quote-journey";
-import { wordsFromFile } from "@/lib/word-count";
-import { describeLength, estimateFromWords, measureText, type TextLength } from "@/lib/length";
+import { describeLength, estimateFromWords } from "@/lib/length";
 import type { MaterialAmount } from "@/config/pricing";
 import { UI } from "@/config/copy";
 import { numero } from "@/lib/format";
@@ -109,10 +108,6 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
   const [errore, setErrore] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [trap, setTrap] = useState("");
-  const [pasted, setPasted] = useState("");
-  const [countNote, setCountNote] = useState("");
-  // Misura esatta dell'ultimo testo contato: vale finché il numero di parole resta quello.
-  const [measured, setMeasured] = useState<TextLength | null>(null);
   const [risultato, setRisultato] = useState<{ esito: QuoteResult; quoteId: string; demo: boolean; commercialState: "estimate" | "offer"; expiresAt: string | null; dettagli: QuoteRequestDetails | null; preferredTier?: PackageTier } | null>(null);
   // Ciò che l'utente ha scritto nell'unità scelta; null = si ricava dalle parole.
   const [lenText, setLenText] = useState<string | null>(null);
@@ -278,19 +273,6 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
     q,
     label: q === "tipo" ? TIPI_PROGETTO.find((o) => o.valore === s.tipo)?.label : q === "testo" ? STATI_TESTO.find((o) => o.valore === s.statoTesto)?.label : q === "dimensione" ? `${numero(s.parole)} parole` : q === "servizi" ? (soloMateriali && s.writingOnly ? "Solo stesura" : s.servizi.length ? `${s.soloServizio ? "Solo " : ""}${s.servizi.map((k) => SERVIZI.find((o) => o.valore === k)?.label).filter(Boolean).join(", ")}` : "Servizi dal percorso") : q === "tempi" ? TEMPI.find((o) => o.valore === s.tempi)?.label : [s.extras.length ? `${s.extras.length} ${s.extras.length === 1 ? "servizio aggiuntivo" : "servizi aggiuntivi"}` : "Nessun servizio aggiuntivo", s.lavorazione === "human_only" ? "senza AI" : s.lavorazione === "ai_assisted" ? "assistita dall'AI" : ""].filter(Boolean).join(" · "),
   }));
-  async function countFile(file: File | undefined) {
-    if (!file) return;
-    setCountNote("");
-    try {
-      const result = await wordsFromFile(file);
-      agg("parole", result.words);
-      setLenText(null);
-      setMeasured(result.length);
-      setCountNote(`${describeLength(result.length)}, contate nel browser (${result.method.toUpperCase()}). Il file non è stato inviato.`);
-    } catch (e) {
-      setCountNote(e instanceof Error ? e.message : "Conteggio non riuscito: indica il numero a mano.");
-    }
-  }
   async function calcola() {
     if (!pricingInput || !leadCaptureReady) return;
     const validation = contattoPreventivoSchema.safeParse(s);
@@ -475,7 +457,7 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
           {current === "dimensione" && (
             <div>
               <p className="font-display text-inchiostro text-xl">{soloMateriali ? "Quanto lungo pensi debba essere il libro finito?" : "Quanto è lungo il testo?"}</p>
-              <p className="glossa text-stampa mt-2">{soloMateriali ? "Una stima basta: la definiamo insieme guardando il materiale." : "Indicalo in parole, cartelle, battute o pagine, oppure lascia contare al browser: il testo non viene inviato a nessuno."}</p>
+              <p className="glossa text-stampa mt-2">{soloMateriali ? "Una stima basta: la definiamo insieme guardando il materiale." : "Indica una stima in parole, cartelle, battute o pagine. Non serve condividere il testo."}</p>
               <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Unità di misura">
                 {(Object.keys(LENGTH_UNITS) as LengthUnit[]).map((u) => <button key={u} type="button" aria-pressed={s.unita === u} onClick={() => { agg("unita", u); setLenText(null); }} className={cx("garbo rounded-campo border px-4 py-2 text-sm", s.unita === u ? "border-ottone bg-ottone/15 text-inchiostro" : "border-filetto text-stampa hover:border-ottone")}>{LENGTH_UNITS[u]}</button>)}
               </div>
@@ -486,19 +468,9 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
                 <Campo id="parole" label={`Oppure indica il numero preciso (${LENGTH_UNITS[s.unita].split(" (")[0]!.split(",")[0]!.toLowerCase()})`}>{(p) => <Input {...p} tono="carta" type="text" inputMode="decimal" value={lenText ?? (s.parole ? String(wordsTo(s.parole, s.unita)).replace(".", ",") : "")} onChange={(e) => { const raw = e.target.value.replace(/[^0-9.,]/g, ""); setLenText(raw); const n = parseLength(raw); agg("parole", wordsFrom(n, s.unita)); }} className="cifre text-lg" />}</Campo>
               </div>
               {s.parole > 0 && !soloMateriali && (
-                <p className="glossa text-stampa mt-4" data-testid="lunghezza">{describeLength(measured && measured.words === s.parole ? measured : estimateFromWords(s.parole))}. Una cartella editoriale è di 1.800 battute, spazi inclusi: non è una pagina di Word.</p>
+                <p className="glossa text-stampa mt-4" data-testid="lunghezza">{describeLength(estimateFromWords(s.parole))}. Una cartella editoriale è di 1.800 battute, spazi inclusi: non è una pagina di Word.</p>
               )}
-              {manuscript && (
-                <details className="quote-count mt-6">
-                  <summary>Conta le parole dal testo o dal file</summary>
-                  <div className="mt-4 space-y-4">
-                    <Campo id="pv-incolla" label="Incolla il testo" hint="Per il conteggio locale, evita testi contenenti informazioni riservate.">{(p) => <AreaTesto {...p} tono="carta" rows={4} spellCheck={false} autoCorrect="off" autoComplete="off" value={pasted} onChange={(e) => { setPasted(e.target.value); const length = measureText(e.target.value); if (length.words > 0) { agg("parole", length.words); setLenText(null); setMeasured(length); setCountNote(`${describeLength(length)} nel testo incollato.`); } }} />}</Campo>
-                    <Campo id="pv-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo; nessun upload. I PDF non si leggono qui: scrivi il numero.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={countFile} />}</Campo>
-                    {countNote && <p className="glossa text-stampa" role="status">{countNote}</p>}
-                  </div>
-                </details>
-              )}
-              {manuscript && <p className="glossa text-stampa mt-4">Per il preventivo basta il numero di parole: non serve inviare il manoscritto. L’eventuale lettura automatica è separata e resta nell’area autore.</p>}
+              {manuscript && <p className="glossa text-stampa mt-4">Per la stima basta il numero di parole. Condividi il manoscritto soltanto nell’area autore, se necessario per il preventivo definitivo.</p>}
               {soloMateriali && (
                 <div className="mt-8">
                   <p className="font-display text-inchiostro text-lg">Quanto materiale hai già?</p>

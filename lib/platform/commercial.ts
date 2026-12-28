@@ -60,7 +60,7 @@ export const defaultPurchaseRule: PurchaseRule = {
 export type PurchasePath = "standard" | "evaluation" | "complex";
 export function purchasePath(input: Pick<PricingInput, "projectType" | "textState" | "singleService">): PurchasePath {
   if (input.textState === "solo-materiali" || input.textState === "bozza-incompleta" || input.projectType === "memoir") return "complex";
-  if (input.singleService) return "standard";
+  if (input.singleService) return ["editing", "proofreading", "layout"].includes(input.singleService) ? "evaluation" : "standard";
   return "evaluation";
 }
 /** Ghostwriting, memoir e bozze: non esiste un prezzo definitivo senza leggere i materiali. */
@@ -73,7 +73,7 @@ export function startCondition(input: { singleService?: string }, rule: Purchase
   return (service && rule.startAfter[service]) || "deposit";
 }
 export function initialCommercialState(input: PricingInput, rule: PurchaseRule): "estimate" | "offer" {
-  if (requiresTeamReview(input)) return "estimate";
+  if (purchasePath(input) !== "standard") return "estimate";
   if (input.singleService) return rule.autoOfferSingleServices.includes(input.singleService) ? "offer" : "estimate";
   return rule.autoOfferFullPath ? "offer" : "estimate";
 }

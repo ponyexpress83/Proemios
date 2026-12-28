@@ -9,6 +9,7 @@ import {
   leadOwnership,
   leadNotes,
   quoteRecords,
+  quoteMaterials,
   quoteClaims,
   platformSettings,
   quoteVersions,
@@ -849,6 +850,10 @@ export async function quoteOffer(request: Request, actor: Actor, id: string) {
   const expiresAt = body.expiresAt ? new Date(body.expiresAt) : new Date(Date.now() + (body.validityDays ?? rule.validityDays) * 86400_000);
   const [ownership] = await getDb().select().from(leadOwnership).where(eq(leadOwnership.leadId, access.quote.leadId));
   await getDb().transaction(async (tx) => {
+    const [fresh] = await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId,id)).for("update");
+    if (!fresh || fresh.acceptedAt || fresh.version !== access.record.version) throw new PlatformError(409,"STALE_QUOTE","Aggiorna la proposta prima di inviarla.");
+    const [material] = await tx.select().from(quoteMaterials).where(eq(quoteMaterials.quoteId,id));
+    if (material && (!material.reviewedAt || material.expiresAt <= new Date() || material.wordCount !== (access.quote.input as {wordCount?:number}).wordCount)) throw new PlatformError(409,"MATERIAL_REVIEW_REQUIRED","Il documento riservato deve essere valutato e il preventivo aggiornato alle quantità verificate.");
     await tx.update(quoteRecords).set({ commercialState: "offer", offeredAt: new Date(), offeredBy: actor.id, salesAssisted: true, expiresAt }).where(eq(quoteRecords.quoteId, id));
     if (ownership?.authorId) {
       await tx.insert(notifications).values({ userId: ownership.authorId, title: "La tua proposta definitiva è pronta", body: `Prezzo e condizioni sono confermati${body.message ? `: ${body.message}` : "."} Puoi confermare dalla tua area.`, href: `/area-autore/conferma/${id}` });
@@ -878,6 +883,8 @@ export async function quoteReminders(request: Request, actor: Actor, id: string)
 export async function quoteSend(request: Request, actor: Actor, id: string) {
   if (request.method !== "POST") throw notFound();
   const access = await quoteAccess(actor, id, "quote.send");
+  const [material] = await getDb().select().from(quoteMaterials).where(eq(quoteMaterials.quoteId,id));
+  if (material && !access.record.acceptedAt && access.record.commercialState !== "offer") throw new PlatformError(409,"MATERIAL_REVIEW_REQUIRED","Prima della condivisione definitiva, conferma la valutazione riservata e la proposta.");
   if (!mailConfigured())
     throw new PlatformError(
       503,
@@ -909,10 +916,12 @@ export async function quoteSend(request: Request, actor: Actor, id: string) {
     .where(eq(quotes.id, id));
   // Inviare una proposta è un atto commerciale: diventa acquistabile e l'intervento resta tracciato.
   if (!access.record.acceptedAt)
-    await getDb()
-      .update(quoteRecords)
-      .set({ salesAssisted: true, commercialState: "offer", offeredAt: access.record.offeredAt ?? new Date(), offeredBy: access.record.offeredBy ?? actor.id })
-      .where(eq(quoteRecords.quoteId, id));
+    await getDb().transaction(async tx => {
+      const [fresh] = await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId,id)).for("update");
+      const [material] = await tx.select().from(quoteMaterials).where(eq(quoteMaterials.quoteId,id));
+      if (!fresh || fresh.acceptedAt || (material && fresh.commercialState !== "offer")) return;
+      await tx.update(quoteRecords).set({salesAssisted:true,commercialState:"offer",offeredAt:fresh.offeredAt??new Date(),offeredBy:fresh.offeredBy??actor.id}).where(eq(quoteRecords.quoteId,id));
+    });
   await markFirstResponse(getDb(), access.quote.leadId, actor.id);
   await audit(actor, "quote.sent", "quote", id);
   return json({ ok: true, emailStatus: "queued" });

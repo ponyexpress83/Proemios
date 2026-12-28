@@ -762,3 +762,17 @@ export const projectBriefs = pgTable(
   },
   (t) => [uniqueIndex("project_brief_version_idx").on(t.projectId, t.version)],
 );
+
+/** Copia precontrattuale separata dal CRM e dai file di produzione. Non esporre storageKey. */
+export const quoteMaterials = pgTable("platform_quote_materials", {
+  quoteId: uuid("quote_id").primaryKey().references(() => quoteRecords.quoteId, { onDelete: "restrict" }),
+  authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  storageKey: text("storage_key").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  reviewerId: text("reviewer_id").references(() => user.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  wordCount: integer("word_count"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: created(),
+});

@@ -7,7 +7,6 @@ import type { QuotePrefill } from "@/lib/quote-brief";
 import { Eyebrow } from "./elements";
 import Link from "./link";
 import { Configuratore } from "@/components/preventivo/configuratore";
-import { StatisticheLocali } from "@/components/analisi/statistiche-locali";
 import { ModuloContatto } from "@/components/moduli/modulo-contatto";
 import { ModuloAgenzia } from "@/components/moduli/modulo-agenzia";
 import { publicEnv } from "@/lib/env";
@@ -63,13 +62,11 @@ export function AnalysisPage() {
             Un nuovo <em>sguardo.</em>
           </h1>
           <p>
-            Incolla un estratto e guarda subito leggibilità, ritmo e ripetizioni: le statistiche si
-            calcolano nel tuo browser, senza inviare il testo. Sono un punto di partenza: la
-            valutazione professionale resta un lavoro editoriale.
+            Scopri subito una stima del costo dei servizi editoriali senza condividere il tuo testo. Se vuoi procedere, accedi all’area autore per la valutazione riservata del manoscritto.
           </p>
         </div>
         <div className="operative-surface">
-          <StatisticheLocali reportReady={demoAttiva() || publicFormReady()} allowFile={false} />
+          <section className="rounded-scheda border-filetto bg-carta-alta border p-6 sm:p-8"><h2 className="font-display text-inchiostro text-2xl">Prima la stima, poi il tuo manoscritto</h2><p className="prosa text-stampa mt-3">Indica il tipo di libro, la lunghezza approssimativa e i servizi desiderati. Non incollare né caricare il manoscritto in questa pagina.</p><div className="mt-5 flex flex-wrap gap-3"><Link className="button" href="/preventivo">Calcola il preventivo gratuito →</Link><Link className="button secondary" href="/area-autore">Ho già un preventivo</Link></div></section>
           <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
           <section className="rounded-scheda border-filetto bg-carta-alta border mt-8 p-6 sm:p-8">
             <h2 className="font-display text-inchiostro text-2xl font-medium">Vuoi una lettura editoriale assistita dall’AI?</h2>

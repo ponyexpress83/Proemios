@@ -1,3 +1,4 @@
+import { cleanupQuoteMaterials } from "./quote-materials";
 import { eq, and, desc, lt, sql } from "drizzle-orm";
 import { runRetention } from "./retention";
 import { z } from "zod";
@@ -152,6 +153,7 @@ export async function maintenance() {
   const assignment = await runAssignmentJobs().catch((error) => ({ escalated: 0, routed: 0, released: 0, error: error instanceof Error ? error.message : "errore" }));
   const summaries = await runMorningSummaries().catch(() => ({ sent: 0 }));
   const webhooks = await deliverWebhooks(20).catch((error) => ({ delivered: 0, failed: 0, error: error instanceof Error ? error.message : "errore" }));
+  const quoteMaterialRetention = await cleanupQuoteMaterials().catch(() => ({pending:-1,deleted:0}));
   const retention = await runRetention().catch((error) => ({ skipped: "errore", error: error instanceof Error ? error.message : "errore" }));
   const mail = await flushMail(20);
   const quarantined = await getDb()
@@ -225,7 +227,7 @@ export async function maintenance() {
   if (pending[0]) await runAnalysisJob(pending[0].id);
   await getDb().update(staffInvitations).set({ status: "expired" }).where(and(eq(staffInvitations.status, "pending"), lt(staffInvitations.expiresAt, new Date())));
   await getDb().delete(quoteClaims).where(lt(quoteClaims.expiresAt, new Date()));
-  return { ...mail, scanned, deleted, invoices: invoicing, reminders, recovery, assignment, summaries, webhooks, retention };
+  return { ...mail, scanned, deleted, invoices: invoicing, reminders, recovery, assignment, summaries, webhooks, retention, quoteMaterialRetention };
 }
 export async function mailRetry(request: Request, actor: Actor, id: string) {
   if (request.method !== "POST") throw notFound();

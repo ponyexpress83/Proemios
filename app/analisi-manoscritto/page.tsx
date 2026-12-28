@@ -6,7 +6,7 @@ import { metadatiPagina } from "@/lib/seo";
 export const metadata: Metadata = metadatiPagina({
   titolo: "Analisi gratuita del manoscritto",
   descrizione:
-    "Calcola nel browser le statistiche di un estratto senza inviare il testo; l’analisi assistita dall’AI è riservata all’area autore." ,
+    "Ottieni la stima dei servizi senza condividere il testo; richiedi una valutazione riservata nell’area autore." ,
   path: "/analisi-manoscritto",
 });
 

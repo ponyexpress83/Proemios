@@ -85,8 +85,7 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Analisi del manoscritto</strong>: nome, indirizzo email, nome del file
-                  caricato, conteggio delle parole, metriche calcolate e report generato. Il testo
-                  integrale del manoscritto non viene archiviato (vedi punto 5).
+                  caricato, conteggio delle parole, metriche calcolate e report generato. L’analisi automatica usa un estratto; l’eventuale copia completa condivisa in area riservata per la valutazione umana è trattata separatamente (vedi punto 5).
                 </li>
                 <li>
                   <strong>Modulo di contatto</strong>: nome, email, telefono (facoltativo) e
@@ -166,7 +165,7 @@ export default function PrivacyPage() {
           contenuto: (
             <>
               <p>
-                Le statistiche pubbliche sono calcolate nel browser e non inviano il testo al server; se chiedi il report via email trasmettiamo soltanto i valori numerici e i dati di contatto. L’analisi editoriale automatica è riservata all’account verificato e facoltativa. Il cliente condivide esclusivamente un <strong>estratto</strong> di massimo 8.000 parole, non l’opera integrale. L’estratto viene elaborato per misurare le caratteristiche del testo e produrre il giudizio automatico.
+                Il preventivo pubblico usa solo dati descrittivi del progetto e quantità dichiarate; non richiede il testo dell’opera. Non inserire brani del manoscritto nelle note o nelle richieste pubbliche. Se disponibile, nell’area autore puoi condividere volontariamente una copia completa per la valutazione precontrattuale richiesta. Il file è conservato in uno spazio privato, accessibile all’autore, al titolare autorizzato e all’editor incaricato, e non transita nel CRM o nei sistemi di analisi AI. Il file è sottoposto a verifiche di sicurezza; il documento può essere rimosso dall’autore ed è reso inaccessibile dopo 30 giorni, con cancellazione programmata. La copia di valutazione non sostituisce l’eventuale successiva consegna di materiali per la lavorazione. L’analisi editoriale automatica è riservata all’account verificato e facoltativa. Il cliente condivide esclusivamente un <strong>estratto</strong> di massimo 8.000 parole, non l’opera integrale. L’estratto viene elaborato per misurare le caratteristiche del testo e produrre il giudizio automatico.
               </p>
               <p className="mt-3">
                 Durante l’elaborazione l’estratto è conservato in un archivio privato e trasmesso ad Anthropic per preparare il report. Proemios programma la rimozione della copia sorgente dopo il completamento; in caso di errore, la copia può essere mantenuta per consentire un nuovo tentativo entro 24 ore, poi viene programmata la rimozione; il report e le metriche restano associati all’account fino alla scadenza tecnica di {giorni} giorni. L’utente può rimuovere la copia su Proemios dalla propria area; eventuali copie presso fornitori, backup e cancellazioni effettive seguono le condizioni applicabili e le procedure del titolare. Puoi richiedere informazioni o cancellazione scrivendo al recapito privacy indicato in questa informativa. Non inserire dati personali di terzi o contenuti riservati non necessari. La condivisione non trasferisce la titolarità dell’opera a Proemios.

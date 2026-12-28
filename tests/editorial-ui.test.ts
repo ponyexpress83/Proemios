@@ -174,15 +174,17 @@ describe("preventivatore in tre momenti", () => {
     expect(screen.getByRole("heading", { name: "La tua proposta" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copertina, Editing.*modifica/ })).toBeTruthy();
   });
-  it("conta le parole dal testo incollato senza upload e separa la lettura automatica", () => {
+  it("accetta solo le quantità senza testo né upload pubblici", () => {
     const network = vi.fn();
     vi.stubGlobal("fetch", network);
     render(createElement(Configuratore, { precompilato: { tipo: "romanzo", statoTesto: "finito-da-revisionare" }, demoMode: true, analysisReady: true }));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "Una frase di prova con sette parole qui." } });
-    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("8");
+    expect(screen.queryByLabelText("Incolla il testo")).toBeNull();
+    expect(document.querySelector("input[type=file]")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Oppure indica il numero preciso/), { target: { value: "50000" } });
+    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("50000");
     expect(screen.queryByRole("button", { name: "Aggiungi la valutazione facoltativa" })).toBeNull();
-    expect(screen.getByText(/lettura automatica è separata e resta nell’area autore/)).toBeTruthy();
+    expect(screen.getByText(/soltanto nell’area autore/)).toBeTruthy();
     expect(network.mock.calls.filter((c) => !String(c[0]).includes("/api/eventi"))).toHaveLength(0);
     expect(screen.queryByLabelText(/^Nome/)).toBeNull();
     // La stessa lunghezza si può indicare in cartelle da 1.800 battute: il prezzo resta calcolato sulle parole.
@@ -198,8 +200,7 @@ describe("preventivatore in tre momenti", () => {
     const props = { precompilato: { ...precompilato, parole: undefined }, demoMode: true, analysisReady: true };
     const screen1=render(createElement(Configuratore, props));
     expect(screen.getByRole("heading", { name: "Quanto sarà lungo il libro?" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Incolla il testo"), { target: { value: "ESTRATTO PRIVATO SINTETICO PER IL COLLAUDO" } });
-    expect((screen.getByLabelText(/^Oppure indica il numero preciso/) as HTMLInputElement).value).toBe("6");
+    expect(screen.queryByLabelText("Incolla il testo")).toBeNull();
     fireEvent.change(screen.getByLabelText(/^Oppure indica il numero preciso/), { target: { value:"50000" } });
     next();
     expect(screen.getByRole("heading", { name: "Hai una scadenza?" })).toBeTruthy();
@@ -212,7 +213,7 @@ describe("preventivatore in tre momenti", () => {
     expect(screen.getByRole("button", { name: /50.000 parole.*modifica/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copertina.*modifica/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /50.000 parole.*modifica/ }));
-    expect((screen.getByLabelText("Incolla il testo") as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByLabelText("Incolla il testo")).toBeNull();
 
   });
 });

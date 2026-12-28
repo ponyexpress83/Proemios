@@ -6,6 +6,7 @@ import type { Route } from "next";
 import { ArrowRight, Check, Clock3, CreditCard, FileText, ShieldCheck, UserRound } from "lucide-react";
 import { platformApi } from "@/components/platform/workspace";
 import { JOURNEY_LABELS, type JourneyStage, type PurchasePath } from "@/lib/platform/commercial";
+import { QuoteMaterials } from "./quote-materials";
 import { BillingFields, billingPayload, billingSummary, emptyBilling, type Billing } from "./billing";
 type Money = { grossCents: number; netCents: number; taxCents: number };
 type Package = { tier: string; name: string; headline: string; recommended: boolean; total: number; deposit: number; includes: string[]; excludes: string[]; lineItems: { key: string; label: string; amount: number }[]; rushSurcharge: number; volumeDiscount: number; minimumApplied: boolean; money: Money; depositMoney: Money };
@@ -112,6 +113,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
       {error && <p role="alert" className="platform-error">{error}</p>}
       {notice && <p role="status" className="platform-notice">{notice}</p>}
 
+      {["estimate","review"].includes(stage) && detail.purchasePath !== "standard" && <QuoteMaterials quoteId={quoteId} onChange={()=>setReload(x=>x+1)} />}
       {(stage === "estimate" || stage === "expired") && (
         <article className="workspace-card">
           <span className="eyebrow">{stage === "expired" ? "PROPOSTA SCADUTA" : "STIMA INDICATIVA"}</span>
@@ -119,8 +121,8 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
           <p>{stage === "expired" ? "La validità è terminata. Chiedi al team una nuova versione: non perdi nulla di quanto inserito." : detail.purchasePath === "complex" ? "Per questo tipo di progetto il team legge i materiali e costruisce con te una proposta per fasi. Il prezzo qui sotto è un ordine di grandezza dal listino." : "Il prezzo qui sotto è calcolato dal listino sui dati inseriti. Dopo la verifica del testo diventa definitivo e potrai confermarlo: se il lavoro è meno di quanto stimato, scende."}</p>
           <div className="author-real-grid">{distinct.map((p) => <PackageCard key={p.tier} p={p} chosen={p.tier === tier} estimate vat={vat} onChoose={() => choose(p.tier)} />)}</div>
           <form className="author-upload" onSubmit={(e) => { e.preventDefault(); run(async () => { await platformApi(`quotes/${quoteId}/review`, "POST", note.trim() ? { note: note.trim() } : {}); setNotice("Richiesta inviata: il team ti risponde con la proposta definitiva. Non devi fare altro."); setReload((x) => x + 1); }); }}>
-            <label>Qualcosa che il team deve sapere (facoltativo)<textarea rows={3} maxLength={3000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Scadenze, dubbi, cosa ti preme di più…" /></label>
-            <div className="author-approval"><button className="author-cta" disabled={busy}>{stage === "expired" ? "Chiedi una nuova versione" : "Richiedi la proposta definitiva"} <ArrowRight size={16} /></button><Link className="author-text-link" href="/contatti?motivo=editor">Preferisco parlarne con un editor →</Link></div>
+            <label>Note su obiettivi e scadenze (facoltative, non inserire brani)<textarea rows={3} maxLength={3000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Scadenze, dubbi, cosa ti preme di più…" /></label>
+            <div className="author-approval"><button className="author-cta" disabled={busy}>{stage === "expired" ? "Chiedi una nuova versione" : "Richiedi la proposta definitiva senza documento"} <ArrowRight size={16} /></button><Link className="author-text-link" href="/contatti?motivo=editor">Preferisco parlarne con un editor →</Link></div>
           </form>
         </article>
       )}
@@ -129,7 +131,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment }: { quote
         <article className="workspace-card">
           <span className="eyebrow">IN VALUTAZIONE</span>
           <h2>Il team sta esaminando il progetto.</h2>
-          <p>Richiesta inviata{detail.record.reviewRequestedAt ? ` il ${date(detail.record.reviewRequestedAt)}` : ""}. {detail.referente ? `${detail.referente.name} verifica testo, quantità e servizi` : "Il team verifica testo, quantità e servizi"} e ti manda la proposta definitiva via email e qui. Fino ad allora non devi fare nulla.</p>
+          <p>Richiesta inviata{detail.record.reviewRequestedAt ? ` il ${date(detail.record.reviewRequestedAt)}` : ""}. {detail.referente ? `${detail.referente.name} verifica testo, quantità e servizi` : "Il team verifica testo, quantità e servizi"} e ti manda la proposta definitiva via email e qui. Puoi integrare il documento riservato se richiesto.</p>
           <div className="author-real-grid">{distinct.map((p) => <PackageCard key={p.tier} p={p} chosen={p.tier === tier} estimate vat={vat} />)}</div>
           <Link className="author-text-link" href="/area-autore">Torna alla tua area →</Link>
         </article>

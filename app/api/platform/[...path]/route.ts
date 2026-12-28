@@ -1,3 +1,4 @@
+import { quoteMaterial } from "@/lib/platform/quote-materials";
 import { z } from "zod";
 import { projectBrief } from "@/lib/platform/briefs";
 import { flushMailAfterResponse } from "@/lib/platform/mail";
@@ -144,6 +145,7 @@ const handler = route(async (request) => {
       if (!id) return quoteCollection(request, actor);
       if (!action) return quoteDetail(request, actor, id);
       if (action === "accept") return quoteAccept(request, actor, id);
+      if (action === "materials") return quoteMaterial(request, actor, id);
       if (action === "send") return quoteSend(request, actor, id);
       if (action === "pdf" && request.method === "GET") return quotePdf(actor, id);
       if (action === "payments") return quotePayments(request, actor, id);
