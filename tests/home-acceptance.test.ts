@@ -73,7 +73,9 @@ describe("redesign della homepage", () => {
     // Da dicembre 2026 Kalamos viene dopo il preventivo e prima del metodo.
     const section = home.slice(home.indexOf('id="analisi-gratuita"'), home.indexOf("ar-method"));
     expect(section).toMatch(/href="\/analisi-manoscritto"/);
-    expect(section).toContain("non viene inviato né salvato");
+    expect(section).toContain("Il manoscritto dell’autore non si carica qui.");
+    expect(section).toContain("condividi il materiale solo nello spazio privato");
+    expect(section).not.toContain("non viene inviato né salvato");
   });
   it("H · c'è un percorso per richiedere una consulenza, senza prezzi inventati", () => {
     expect(home).toContain('id="consulenze"');
