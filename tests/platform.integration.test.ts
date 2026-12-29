@@ -1434,6 +1434,11 @@ describe("author PayPal sandbox checkout (synthetic provider)",()=>{
    expect(await db.select().from(platform.ledgerEntries).where(eq(platform.ledgerEntries.orderId,order!.id))).toHaveLength(1);
    const createdProjects=await db.select().from(platform.projects).where(eq(platform.projects.quoteId,id));
    expect(createdProjects).toHaveLength(1);
+   const {buildHandoff}=await import("@/lib/platform/crm-handoff");
+   const handoff=await buildHandoff(db as unknown as Parameters<typeof buildHandoff>[0],createdProjects[0]!.id);
+   expect(handoff?.conditions.depositVerified).toBe(true);
+   expect(handoff?.ready).toBe(true);
+   expect(handoff?.inconsistencies.some(x=>x.code==="no_verified_payment")).toBe(false);
    const orderMail=await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,`order-created:${createdProjects[0]!.id}:author`));
    expect(orderMail).toHaveLength(1);
    expect(orderMail[0]).toMatchObject({recipient:buyer.email,subject:"Ordine di prova creato · Proemios"});

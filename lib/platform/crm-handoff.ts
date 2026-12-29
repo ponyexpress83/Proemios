@@ -56,7 +56,8 @@ export async function buildHandoff(db: Reader, projectId: string) {
   const changes = leadIds.length ? await db.select().from(leadActivities).where(and(inArray(leadActivities.leadId, leadIds), eq(leadActivities.kind, "change_request"))) : [];
   const rules = await opsRules(db);
   const sheet = contract?.orderSheet;
-  const depositPaid = orders.some((o) => o.kind === "deposit" && PAID_STATUSES.includes(o.status));
+  // Il nuovo pagamento integrale PayPal soddisfa il requisito d’incasso come l’acconto legacy.
+  const depositPaid = orders.some((o) => (o.kind === "deposit" || o.kind === "full") && PAID_STATUSES.includes(o.status));
   const conditions = { contractAccepted: Boolean(contract), orderConfirmed: Boolean(record?.acceptedAt), depositVerified: depositPaid, billingProfile: !rules.requireBillingProfile || Boolean(billing) };
   const missing: string[] = [];
   if (!manuscripts.some((m) => m.status === "ready")) missing.push("materials");
