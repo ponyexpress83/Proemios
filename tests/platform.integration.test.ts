@@ -1441,7 +1441,7 @@ describe("author PayPal sandbox checkout (synthetic provider)",()=>{
    expect(handoff?.inconsistencies.some(x=>x.code==="no_verified_payment")).toBe(false);
    const orderMail=await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,`order-created:${createdProjects[0]!.id}:author`));
    expect(orderMail).toHaveLength(1);
-   expect(orderMail[0]).toMatchObject({recipient:buyer.email,subject:"Ordine di prova creato · Proemios"});
+   expect(orderMail[0]).toMatchObject({recipient:buyer.email.toLowerCase(),subject:"Ordine di prova creato · Proemios"});
    expect(await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,"receipt:paypal:SYNTHETIC-CAPTURE"))).toHaveLength(1);
   }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
  });
