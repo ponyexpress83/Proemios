@@ -1432,7 +1432,12 @@ describe("author PayPal sandbox checkout (synthetic provider)",()=>{
    expect(final.journey).toBe("paid");
    expect(final.invoices.map((i:{status:string})=>i.status)).toEqual(["sandbox"]);
    expect(await db.select().from(platform.ledgerEntries).where(eq(platform.ledgerEntries.orderId,order!.id))).toHaveLength(1);
-   expect(await db.select().from(platform.projects).where(eq(platform.projects.quoteId,id))).toHaveLength(1);
+   const createdProjects=await db.select().from(platform.projects).where(eq(platform.projects.quoteId,id));
+   expect(createdProjects).toHaveLength(1);
+   const orderMail=await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,`order-created:${createdProjects[0]!.id}:author`));
+   expect(orderMail).toHaveLength(1);
+   expect(orderMail[0]).toMatchObject({recipient:buyer.email,subject:"Ordine di prova creato · Proemios"});
+   expect(await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,"receipt:paypal:SYNTHETIC-CAPTURE"))).toHaveLength(1);
   }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
  });
 });

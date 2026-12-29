@@ -362,7 +362,18 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
         )),
       })
       .onConflictDoNothing();
-  // La fattura nasce qui in coda e viene emessa subito dopo la risposta a Stripe.
+  // Un secondo avviso, legato al progetto (non alla singola rata/cattura).
+  // Viene accodato nella stessa transazione e non si duplica al retry del webhook.
+  if (author && projectCreated) {
+    await tx.insert(emailOutbox).values({
+      eventKey: `order-created:${projectCreated.id}:author`,
+      recipient: author.email,
+      subject: provider === "paypal_sandbox" ? "Ordine di prova creato · Proemios" : "Il tuo ordine è stato creato · Proemios",
+      html: await protectMailHtml(impaginaEmail("Il tuo ordine è stato creato",
+        `<p>${provider === "paypal_sandbox" ? "Questo è un ordine di prova: nessun incasso reale né fattura fiscale." : "Il pagamento è stato confermato e il tuo ordine è disponibile nell’area riservata."}</p><p><a href="${esc(appOrigin())}/area-autore?progetto=${esc(projectCreated.id)}">Apri la scheda dell’ordine</a></p><p>Da lì puoi caricare i materiali, scrivere al team, seguire le lavorazioni e approvare le versioni. Non inviare il manoscritto in risposta a questa email.</p>`)),
+    }).onConflictDoNothing();
+  }
+  // La fattura nasce qui in coda; i pagamenti sandbox non generano documenti fiscali.
   await queueInvoice(tx, { ...order, status: "paid", stripePaymentIntentId: provider==="stripe"?intent:null }, {payment_method_types:methods}, tax.success ? tax.data : null);
   await recordFunnel(tx, "payment_confirmed", order.quoteId, { kind: order.kind, amountCents: order.amountCents });
 }

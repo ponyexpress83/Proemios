@@ -19,7 +19,7 @@ type FileEntry = { id: string; name: string; version: number; status: string; ki
 type Approval = { fileId: string; decision: string };
 type Detail = { project: Project; referent?: { id: string; name: string } | null; files: FileEntry[]; tasks: { id: string; title: string; done: boolean }[]; approvals: Approval[]; members: { id: string; name: string }[]; uploads?: boolean };
 type Invoice = { id: string; quoteId?: string; kind: string; grossCents: number; number: string | null; issuedOn: string | null; status: string };
-type Payments = { accepted: boolean; journey: JourneyStage; checkoutAvailable: boolean; vatMode: string; vatRateBps: number; methods: string[]; billingReady: boolean; invoices: Invoice[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; amountCents: number; status: string; createdAt: string }[] };
+type Payments = { paymentMode?: string; schedule?: { kind: string; amountCents: number; status: string }[]; accepted: boolean; journey: JourneyStage; checkoutAvailable: boolean; vatMode: string; vatRateBps: number; methods: string[]; billingReady: boolean; invoices: Invoice[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; amountCents: number; status: string; createdAt: string }[] };
 type Notification = { id: string; title: string; body: string; href: string | null; read: boolean; createdAt: string };
 const format = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(v);
 const cents = (v: number) => format(v / 100);
@@ -51,8 +51,8 @@ function nextActions(quotes: Quote[], projects: Project[], open: (v: View, id?: 
     if (q.journey === "estimate") actions.push({ key: `q-${q.id}`, title: "Valuta la proposta", detail: `${title}: stima pronta. Chiedi la proposta definitiva quando vuoi.`, href: `/area-autore/conferma/${q.id}`, icon: FileText, tone: "primary" });
     else if (q.journey === "offer") actions.push({ key: `q-${q.id}`, title: "Conferma la proposta", detail: `${title}: prezzo e condizioni definitivi${q.expiresAt ? `, valida fino al ${date(q.expiresAt)}` : ""}.`, href: `/area-autore/conferma/${q.id}`, icon: CheckCircle2, tone: "primary" });
     else if (q.journey === "expired") actions.push({ key: `q-${q.id}`, title: "Chiedi una nuova versione", detail: `${title}: la proposta è scaduta.`, href: `/area-autore/conferma/${q.id}`, icon: Clock3, tone: "primary" });
-    else if (q.journey === "accepted") actions.push({ key: `q-${q.id}`, title: "Completa il pagamento", detail: `${title}: proposta accettata, manca l’acconto per far partire il lavoro.`, href: `/area-autore/conferma/${q.id}`, icon: CreditCard, tone: "primary" });
-    else if (q.journey === "processing") actions.push({ key: `q-${q.id}`, title: "Pagamento in elaborazione", detail: `${title}: aspettiamo la conferma di Stripe. Non serve ripetere.`, href: `/area-autore/conferma/${q.id}`, icon: Clock3, tone: "info" });
+    else if (q.journey === "accepted") actions.push({ key: `q-${q.id}`, title: "Completa il pagamento", detail: `${title}: proposta accettata, manca il pagamento previsto dal contratto.`, href: `/area-autore/conferma/${q.id}`, icon: CreditCard, tone: "primary" });
+    else if (q.journey === "processing") actions.push({ key: `q-${q.id}`, title: "Pagamento in elaborazione", detail: `${title}: aspettiamo la conferma del fornitore di pagamento. Non serve ripetere.`, href: `/area-autore/conferma/${q.id}`, icon: Clock3, tone: "info" });
   }
   for (const p of projects) {
     if (p.unreadMessages > 0) actions.push({ key: `m-${p.id}`, title: "Leggi il messaggio del referente", detail: `${p.title}: ${p.unreadMessages} ${p.unreadMessages === 1 ? "messaggio nuovo" : "messaggi nuovi"}.`, onClick: () => open("messages", p.id), icon: MessageSquare, tone: "primary" });
@@ -158,30 +158,35 @@ export function RealAuthorWorkspace({ user }: Props) {
 function InvoiceArchive({ quotes, reload }: { quotes: Quote[]; reload: number }) {
   const [rows,setRows]=useState<Invoice[]|null>(null),[error,setError]=useState("");
   useEffect(()=>{let active=true;setError("");platformApi<{invoices:Invoice[]}>("invoices").then(data=>{if(active)setRows(data.invoices);}).catch(()=>{if(active)setError("Non riusciamo a caricare lo storico delle fatture.");});return()=>{active=false;};},[reload]);
-  const status:Record<string,string>={queued:"In emissione",processing:"In emissione",retry:"In emissione",failed:"In verifica dal team",created:"Emessa",sent:"Emessa"};
-  return <section className="author-invoices" aria-label="Archivio fatture"><h3>Archivio fatture</h3>{error?<p role="alert">{error}</p>:rows===null?<p role="status">Caricamento fatture…</p>:rows.length===0?<p>Non ci sono ancora fatture associate al tuo account.</p>:rows.map(f=>{ const q=quotes.find(x=>x.id===f.quoteId);return <div className="author-action-line" key={f.id}><FileText size={18}/><span><strong>{f.number?`Fattura n. ${f.number}`:"Fattura in preparazione"}</strong><small>{q?serviceSummary(q)+" · ":""}{cents(f.grossCents)}{f.issuedOn?` · ${date(f.issuedOn)}`:""} · {status[f.status]??"In verifica"}</small></span>{f.number&&<a href={`/api/platform/invoices/${f.id}/pdf`}>Scarica PDF</a>}</div>;})}</section>;
+  const status:Record<string,string>={sandbox:"Test · non fiscale",queued:"In emissione",processing:"In emissione",retry:"In emissione",failed:"In verifica dal team",created:"Emessa",sent:"Emessa"};
+  return <section className="author-invoices" aria-label="Archivio fatture"><h3>Archivio fatture</h3>{error?<p role="alert">{error}</p>:rows===null?<p role="status">Caricamento fatture…</p>:rows.length===0?<p>Non ci sono ancora fatture associate al tuo account.</p>:rows.map(f=>{ const q=quotes.find(x=>x.id===f.quoteId);return <div className="author-action-line" key={f.id}><FileText size={18}/><span><strong>{f.status==="sandbox"?"Documento di prova (non fiscale)":f.number?`Fattura n. ${f.number}`:"Fattura in preparazione"}</strong><small>{q?serviceSummary(q)+" · ":""}{cents(f.grossCents)}{f.issuedOn?` · ${date(f.issuedOn)}`:""} · {status[f.status]??"In verifica"}</small></span>{f.number&&<a href={`/api/platform/invoices/${f.id}/pdf`}>Scarica PDF</a>}</div>;})}</section>;
 }
 function QuotePayments({ quote, title, highlighted, busy, action, reload }: { quote: Quote; title: string; highlighted: boolean; busy: boolean; action: (fn: () => Promise<unknown>) => Promise<void>; reload: number }) {
   const [payments, setPayments] = useState<Payments | null>(null), [error, setError] = useState("");
   useEffect(() => { let live = true; platformApi<Payments>(`quotes/${quote.id}/payments`).then(v => { if (live) setPayments(v); }).catch(e => live && setError(e.message)); return () => { live = false; }; }, [quote.id, reload]);
-  const checkout = (kind: "deposit" | "balance") => action(async () => { const r = await platformApi<{ url: string }>("checkout", "POST", { quoteId: quote.id, kind }); if (r.url) window.location.assign(r.url); });
-  const invoiceLabel: Record<string, string> = { queued: "in emissione", processing: "in emissione", retry: "in emissione", failed: "in verifica dal team", created: "emessa", sent: "emessa" };
+  const checkout = (kind: "deposit" | "balance" | "full") => action(async () => { const r = await platformApi<{ url: string }>("checkout", "POST", { quoteId: quote.id, kind }); if (r.url) window.location.assign(r.url); });
+  const invoiceLabel: Record<string, string> = { sandbox: "test · non fiscale", queued: "in emissione", processing: "in emissione", retry: "in emissione", failed: "in verifica dal team", created: "emessa", sent: "emessa" };
   if (error) return <p className="platform-error" role="alert">{error}</p>;
   if (!payments) return <p>Caricamento di {title}…</p>;
   const pendingOrder = (kind: string) => payments.orders.find(o => o.kind === kind && o.status === "pending");
   const vat = vatNote(payments);
-  const row = (kind: "deposit" | "balance", label: string, part: { grossCents: number | null; paid: boolean }, enabled: boolean) => <div className="author-action-line author-payment-row" key={kind}>
+  const row = (kind: "deposit" | "balance" | "full", label: string, part: { grossCents: number | null; paid: boolean }, enabled: boolean) => <div className="author-action-line author-payment-row" key={kind}>
     <CreditCard size={20} />
     <span><strong>{label}</strong><small>{part.grossCents !== null ? `${cents(part.grossCents)} ${payments.vatMode === "excluded" ? "IVA inclusa" : vat}` : "Importo da definire"}{part.paid ? " · pagato" : pendingOrder(kind) ? " · pagamento avviato, in attesa di conferma" : ""}</small></span>
     {part.paid ? <span className="status-pill peach">Pagato</span> : enabled ? <button disabled={busy || !payments.billingReady || !payments.checkoutAvailable} title={payments.billingReady ? "" : "Completa prima i dati di fatturazione"} className="author-cta" onClick={() => checkout(kind)}>{pendingOrder(kind) ? "Riprendi il pagamento →" : `Paga ${label.toLowerCase()} →`}</button> : <small>Dopo l’acconto</small>}
   </div>;
   return <section className={`author-payments${highlighted ? " highlighted" : ""}`} aria-label={`Pagamenti: ${title}`}>
     <h3>{title}{quote.acceptedAt ? ` · accettata il ${date(quote.acceptedAt)}` : ""}</h3>
-    {row("deposit", "L’acconto", payments.deposit, !payments.deposit.paid)}
-    {row("balance", "Il saldo", payments.balance, payments.deposit.paid && !payments.balance.paid)}
+    {payments.paymentMode === "paypal_full" ? row("full", "Pagamento integrale", {
+      grossCents: payments.schedule?.find(s => s.kind === "full")?.amountCents ?? null,
+      paid: payments.schedule?.some(s => s.kind === "full" && s.status === "paid") ?? false,
+    }, true) : <>
+      {row("deposit", "L’acconto", payments.deposit, !payments.deposit.paid)}
+      {row("balance", "Il saldo", payments.balance, payments.deposit.paid && !payments.balance.paid)}
+    </>}
     {payments.deposit.paid && payments.balance.paid && <p>Tutto pagato. Grazie: il percorso continua nel tuo progetto.</p>}
     {!payments.checkoutAvailable && !payments.balance.paid && <p className="platform-notice">Il pagamento online non è ancora attivo: il team ti indica come procedere.</p>}
-    {payments.invoices.length > 0 && <div className="author-invoices">{payments.invoices.map(f => <div className="author-action-line" key={f.id}><FileText size={18} /><span><strong>{f.number ? `Fattura n. ${f.number}` : "Fattura"} · {f.kind === "deposit" ? "acconto" : "saldo"}</strong><small>{cents(f.grossCents)}{f.issuedOn ? ` · ${date(f.issuedOn)}` : ""} · {invoiceLabel[f.status] ?? f.status}</small></span>{f.number && <a href={`/api/platform/invoices/${f.id}/pdf`}>Scarica PDF</a>}</div>)}</div>}
+    {payments.invoices.length > 0 && <div className="author-invoices">{payments.invoices.map(f => <div className="author-action-line" key={f.id}><FileText size={18} /><span><strong>{f.status === "sandbox" ? "Documento di prova" : f.number ? `Fattura n. ${f.number}` : "Fattura"} · {f.kind === "full" ? "pagamento integrale" : f.kind === "deposit" ? "acconto" : "saldo"}</strong><small>{cents(f.grossCents)}{f.issuedOn ? ` · ${date(f.issuedOn)}` : ""} · {invoiceLabel[f.status] ?? f.status}</small></span>{f.number && <a href={`/api/platform/invoices/${f.id}/pdf`}>Scarica PDF</a>}</div>)}</div>}
   </section>;
 }
 
@@ -210,51 +215,74 @@ function uploadWithProgress(path: string, form: FormData, onProgress: (ratio: nu
 }
 
 function ProjectDetail({ detail, userId, linkedQuote, busy, action, onPayments, onMessages }: { detail: Detail; userId: string; linkedQuote?: Quote; busy: boolean; action: (fn: () => Promise<unknown>) => Promise<void>; onPayments: () => void; onMessages: () => void }) {
-  const [file, setFile] = useState<File | null>(null), [comment, setComment] = useState(""), [uploadKey, setUploadKey] = useState(0), [progress, setProgress] = useState<number | null>(null), [uploadError, setUploadError] = useState("");
+  const [filesToUpload, setFilesToUpload] = useState<File[]>([]), [comment, setComment] = useState(""), [uploadKey, setUploadKey] = useState(0), [progress, setProgress] = useState<number | null>(null), [uploadError, setUploadError] = useState("");
   const current = stages.findIndex(x => x.id === detail.project.stage);
   const decided = new Map(detail.approvals.map(a => [a.fileId, a.decision]));
   const deliveries = detail.files.filter(f => f.kind === "delivery"), materials = detail.files.filter(f => f.kind !== "delivery");
   const latestVersion = (name: string, kind: string) => Math.max(...detail.files.filter(f => f.name === name && f.kind === kind).map(f => f.version));
   const referent = detail.referent?.name ?? detail.members[0]?.name ?? null;
   const paymentNeeded = linkedQuote && !linkedQuote.depositPaid;
+  function selectFiles(list: FileList | File[]) {
+    const chosen = Array.from(list);
+    setUploadError("");
+    if (chosen.length > 10 || chosen.some(f => !/\.(txt|docx|pdf)$/i.test(f.name) || f.size === 0 || f.size > 40 * 1024 * 1024)) {
+      setFilesToUpload([]); setUploadKey(k => k + 1);
+      setUploadError("Scegli al massimo 10 file TXT, DOCX o PDF, non vuoti e fino a 40 MB ciascuno.");
+      return;
+    }
+    setFilesToUpload(chosen);
+  }
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file) return;
-    if (file.size > 40 * 1024 * 1024) { setUploadError("Il file supera i 40 MB. Riduci il file o dividilo in parti."); return; }
-    const form = new FormData(); form.append("file", file); form.append("kind", "manuscript");
+    if (!filesToUpload.length || busy || paymentNeeded || detail.uploads === false) return;
+    const queue = [...filesToUpload];
     setUploadError(""); setProgress(0);
     await action(async () => {
+      let completed = 0;
       try {
-        if (file.size > 4 * 1024 * 1024) await uploadDirect(detail.project.id, userId, file, setProgress);
-        else await uploadWithProgress(`projects/${detail.project.id}/files`, form, setProgress);
-        setFile(null); setUploadKey(k => k + 1);
-      }
-      catch (e) { setUploadError(e instanceof Error ? e.message : "Caricamento non riuscito."); throw e; }
-      finally { setProgress(null); }
+        for (const file of queue) {
+          const form = new FormData(); form.append("file", file); form.append("kind", "manuscript");
+          const update = (ratio: number) => setProgress((completed + ratio) / queue.length);
+          if (file.size > 4 * 1024 * 1024) await uploadDirect(detail.project.id, userId, file, update);
+          else await uploadWithProgress(`projects/${detail.project.id}/files`, form, update);
+          completed++; setFilesToUpload(queue.slice(completed));
+        }
+        setUploadKey(k => k + 1);
+      } catch (e) {
+        setUploadError(`${completed} di ${queue.length} file inviati. ${e instanceof Error ? e.message : "Caricamento non riuscito."} Riprova con i file rimanenti.`);
+        throw e;
+      } finally { setProgress(null); }
     });
   }
   return <>
     <article className="workspace-card"><h2>{detail.project.title}</h2><p>{detail.project.description}</p>
+      {detail.project.quoteId && <p className="author-confirm-meta">Ordine · {detail.project.id.slice(0, 8).toUpperCase()} · aggiornato il {date(detail.project.updatedAt)}</p>}
       <ul className="author-confirm-meta">
         <li><UserRound size={16} /> {referent ? `Ti segue ${referent}` : "Il referente viene assegnato dal team"}</li>
         <li><CalendarDays size={16} /> {detail.project.dueAt ? `Consegna confermata: ${date(detail.project.dueAt)}` : "Data di consegna: da confermare dal team"}</li>
       </ul>
-      <ol className="author-timeline">{stages.map((s, i) => { const done = i < current, now = i === current; return <li key={s.id} className={done ? "done" : now ? "current" : ""}><span>{done ? <CheckCircle2 size={18} /> : i + 1}</span><div><strong>{s.label}</strong><small>{done ? "Completato" : now ? "Fase attuale" : "Da iniziare"}</small></div></li>; })}</ol>
-      {linkedQuote && <p>Servizio acquistato: {serviceSummary(linkedQuote)}. <button className="author-text-link" onClick={onPayments}>{paymentNeeded ? "Completa il pagamento →" : "Vedi acconto e saldo →"}</button></p>}
-      <p>Queste sono le fasi operative della piattaforma; la produzione esegue esclusivamente le lavorazioni concordate.</p></article>
+      <h3>Stato dell’ordine</h3><ol className="author-timeline" aria-label="Stato del progetto">{stages.map((s, i) => { const done = i < current, now = i === current; return <li key={s.id} className={done ? "done" : now ? "current" : ""}><span>{done ? <CheckCircle2 size={18} /> : i + 1}</span><div><strong>{s.label}</strong><small>{done ? "Completato" : now ? "Fase attuale" : "Da iniziare"}</small></div></li>; })}</ol>
+      {linkedQuote && <p>Servizio acquistato: {serviceSummary(linkedQuote)}. <button className="author-text-link" onClick={onPayments}>{paymentNeeded ? "Completa il pagamento →" : "Vedi pagamenti e fatture →"}</button></p>}
+      <p>Le fasi si applicano ai servizi acquistati. Per una nuova lavorazione o revisione, fanno fede le consegne numerate qui sotto e le conferme registrate dal team.</p></article>
     {!paymentNeeded && <ProjectBrief projectId={detail.project.id} cardClass="workspace-card" />}
     <div className="workspace-two-columns">
-      <article className="workspace-card"><h2>I tuoi materiali</h2>
-        {materials.length ? materials.map(f => <div className="author-action-line" key={f.id}><FolderOpen size={18} /><span><strong>{f.name}</strong><small>Versione {f.version}{f.version === latestVersion(f.name, f.kind) ? " (attuale)" : ""} · {fileStatus[f.status] ?? f.status}</small></span>{f.status === "ready" && <a href={`/api/platform/files/${f.id}/download`}>Scarica</a>}</div>) : <p>Non hai ancora caricato il manoscritto.</p>}
-        {paymentNeeded ? <p className="platform-notice">Il caricamento si attiva dopo la conferma dell’acconto.</p> : detail.uploads === false ? <p className="platform-notice">Il caricamento dei file dall’area autore non è ancora attivo: il tuo referente ti indica come inviarci il manoscritto.</p> : <form className="author-upload" onSubmit={upload}>
-          <label>Carica il manoscritto o un nuovo materiale<input key={uploadKey} type="file" accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => { setFile(e.target.files?.[0] ?? null); setUploadError(""); }} /></label>
-          <small>Fino a 40 MB (oltre i 4 MB il file va direttamente nell&apos;archivio protetto). Una nuova versione dello stesso nome conserva la precedente. DOCX e PDF restano in controllo finché la verifica non è completata.</small>
+      <article className="workspace-card"><h2>I tuoi materiali</h2><p>Carica qui bozze, sinossi e materiali di lavoro. Per immagini, scansioni o tabelle utilizza PDF, senza inviare password o credenziali.</p>
+        {materials.length ? materials.map(f => <div className="author-action-line" key={f.id}><FolderOpen size={18} /><span><strong>{f.name}</strong><small>Versione {f.version}{f.version === latestVersion(f.name, f.kind) ? " (attuale)" : ""}{f.createdAt ? ` · ${date(f.createdAt)}` : ""} · {fileStatus[f.status] ?? f.status}</small></span>{f.status === "ready" && <a href={`/api/platform/files/${f.id}/download`}>Scarica</a>}</div>) : <p>Non hai ancora caricato il manoscritto.</p>}
+        {paymentNeeded ? <p className="platform-notice">Il caricamento dell’ordine si attiva dopo la conferma del pagamento previsto.</p> : detail.uploads === false ? <p className="platform-notice">Il caricamento dei file dall’area autore non è ancora attivo: il tuo referente ti indica come inviarci il manoscritto.</p> : <form className="author-upload" onSubmit={upload}>
+          <label className="author-dropzone" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!busy) { setUploadKey(k => k + 1); selectFiles(e.dataTransfer.files); } }}>
+            <Upload size={24} aria-hidden="true" />
+            <strong>Trascina qui il manoscritto e i materiali</strong>
+            <span>Oppure seleziona i file</span>
+            <input key={uploadKey} type="file" multiple disabled={busy} accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => selectFiles(e.target.files ?? [])} />
+          </label>
+          {filesToUpload.length > 0 && <ul aria-label="File da inviare">{filesToUpload.map((f, i) => <li key={i}>{f.name} · {(f.size / 1024 / 1024).toFixed(2)} MB</li>)}</ul>}
+          <small>Fino a 10 file per invio, 40 MB ciascuno (oltre i 4 MB il file va direttamente nell&apos;archivio protetto). Una nuova versione dello stesso nome conserva la precedente. DOCX e PDF restano in controllo finché la verifica non è completata.</small>
           {progress !== null && <progress value={progress} max={1} aria-label="Avanzamento del caricamento">{Math.round(progress * 100)}%</progress>}
           {uploadError && <p role="alert" className="platform-error">{uploadError}</p>}
-          <button type="submit" className="author-cta" disabled={busy || !file}><Upload size={16} /> {progress !== null ? `Caricamento ${Math.round(progress * 100)}%` : "Invia al team"}</button>
+          <button type="submit" className="author-cta" disabled={busy || filesToUpload.length === 0}><Upload size={16} /> {progress !== null ? `Caricamento ${Math.round(progress * 100)}%` : "Invia al team"}</button>
         </form>}</article>
       <article className="workspace-card"><h2>Consegne da approvare</h2>
-        {deliveries.length ? deliveries.map(f => { const decision = decided.get(f.id); const latest = f.version === latestVersion(f.name, f.kind); return <div className="author-action-line" key={f.id}><FileText size={18} /><span><strong>{f.name}</strong><small>Versione {f.version}{latest ? " (attuale)" : " (superata)"} · {fileStatus[f.status] ?? f.status}{decision ? ` · ${decision === "approved" ? "approvata" : "revisione richiesta"}` : ""}</small></span>{f.status === "ready" && <a href={`/api/platform/files/${f.id}/download`}>Scarica</a>}
+        {deliveries.length ? deliveries.map(f => { const decision = decided.get(f.id); const latest = f.version === latestVersion(f.name, f.kind); return <div className="author-action-line" key={f.id}><FileText size={18} /><span><strong>{f.name}</strong><small>Versione {f.version}{latest ? " (attuale)" : " (superata)"}{f.createdAt ? ` · ${date(f.createdAt)}` : ""} · {fileStatus[f.status] ?? f.status}{decision ? ` · ${decision === "approved" ? "approvata" : "revisione richiesta"}` : ""}</small></span>{f.status === "ready" && <a href={`/api/platform/files/${f.id}/download`}>Scarica</a>}
           {f.status === "ready" && !decision && latest && <span className="author-approval"><button className="author-cta" disabled={busy} onClick={() => action(() => platformApi(`files/${f.id}/approval`, "POST", { decision: "approved", ...(comment.trim() ? { comment: comment.trim() } : {}) }))}><ThumbsUp size={16} /> Approva la versione {f.version}</button><button className="author-text-link" disabled={busy} onClick={() => action(() => platformApi(`files/${f.id}/approval`, "POST", { decision: "changes_requested", ...(comment.trim() ? { comment: comment.trim() } : {}) }))}><RotateCcw size={16} /> Chiedi una revisione</button></span>}</div>; }) : <p>Il team non ha ancora consegnato revisioni.</p>}
         {deliveries.some(f => f.status === "ready" && !decided.has(f.id)) && <label className="author-upload">Un commento per il team (facoltativo)<textarea rows={3} maxLength={5000} value={comment} onChange={e => setComment(e.target.value)} placeholder="Cosa va bene, cosa va rivisto…" /></label>}
         <h2>Attività</h2>{detail.tasks.length ? detail.tasks.map(t => <p key={t.id}>{t.done ? "✓" : "○"} {t.title}</p>) : <p>Non ci sono attività aperte.</p>}
