@@ -548,7 +548,7 @@ export async function quoteCollection(request: Request, actor: Actor) {
         selectedTier: record.selectedTier,
         reviewRequestedAt: record.reviewRequestedAt,
         journey: journeyStage(record, own),
-        depositPaid: own.some((o) => o.kind === "deposit" && o.status === "paid"),
+        depositPaid: own.some((o) => (o.kind === "deposit" || o.kind === "full") && o.status === "paid"),
         balancePaid: r.quote.stato === "won",
         paymentPending: own.some((o) => o.status === "pending"),
         name: r.name,

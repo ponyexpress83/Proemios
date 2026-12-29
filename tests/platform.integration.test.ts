@@ -1430,6 +1430,8 @@ describe("author PayPal sandbox checkout (synthetic provider)",()=>{
    expect(captureCalls).toBe(1);
    const final=await data(await call("paypalCheckoutBuyer",`quotes/${id}/payments`));
    expect(final.journey).toBe("paid");
+   const myQuotes=await data(await call("paypalCheckoutBuyer","quotes"));
+   expect(myQuotes.quotes.find((q:{id:string})=>q.id===id)).toMatchObject({depositPaid:true,balancePaid:true,journey:"paid"});
    expect(final.invoices.map((i:{status:string})=>i.status)).toEqual(["sandbox"]);
    expect(await db.select().from(platform.ledgerEntries).where(eq(platform.ledgerEntries.orderId,order!.id))).toHaveLength(1);
    const createdProjects=await db.select().from(platform.projects).where(eq(platform.projects.quoteId,id));
