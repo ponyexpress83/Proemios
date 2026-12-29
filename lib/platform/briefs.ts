@@ -40,7 +40,7 @@ export const BRIEF_FIELDS = {
   bozze: "Correzione di bozze: criteri editoriali e convenzioni",
   ghostwriting: "Ghostwriting: sinossi, scaletta, fonti e licenze",
   copertina: "Copertina: formati, genere, indicazioni di colore, immagini autorizzate",
-  flussoRevisioni: "Revisioni: documento Google condiviso o versioni DOCX nella piattaforma (da concordare con il team)",
+  flussoRevisioni: "Revisioni: editor riservato Proemios o documenti DOCX/PDF versionati nella piattaforma (da concordare con il team)",
   impaginazione: "Impaginazione: font, indice, parti del libro, dedica e preferenze tipografiche",
   quartaCopertina: "Quarta di copertina: testo, eventuale biografia e indicazioni",
   pubblicazione: "Pubblicazione: formati, metadati e permessi",

@@ -586,7 +586,7 @@ function DiagnosticsSection() {
         <div className="platform-row" key={i.key}>
           <span><strong>{i.label}</strong>{i.optional ? <small> (facoltativa)</small> : null}<small>{i.detail}</small>{i.action ? <small>Da fare: {i.action}</small> : null}</span>
           <StateTag s={i.state} />
-          {i.key === "google" && !/non impostato/.test(i.detail) ? <GoogleConnect /> : null}
+          {i.key === "google" && i.action ? <GoogleConnect /> : null}
         </div>
       ))}
     </Card>

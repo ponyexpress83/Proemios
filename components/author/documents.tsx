@@ -50,6 +50,7 @@ function ClientDocument({ doc, rounds, busy, run }: { doc: ClientDoc; rounds: Da
     <article className="workspace-card client-doc">
       <span className="eyebrow">IL TUO TESTO</span>
       <h2>{doc.title}</h2>
+      <p><small>Qui puoi consultare le versioni condivise dal team e lasciare feedback senza aprire documenti Google.</small></p>
       {!doc.version ? <p>La prima versione lavorata comparirà qui dopo la consegna del team.</p> : (
         <>
           <p>Stai leggendo <strong>{doc.version.label}</strong>{doc.version.approvedAt ? `, consegnata il ${date(doc.version.approvedAt)}` : ""}. {canComment ? "Seleziona un paragrafo per lasciare un'osservazione" : "Puoi leggere e scaricare il testo"}{canSuggest ? " o proporre una modifica" : ""}. Le osservazioni si raccolgono e partono insieme quando invii la richiesta di revisione.</p>

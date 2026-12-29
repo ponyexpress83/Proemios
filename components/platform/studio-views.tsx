@@ -284,7 +284,7 @@ function DocumentStudio({ id, user, onBack }: { id: string; user: Profile; onBac
     <>
       <button className="platform-text-button" onClick={onBack}>← Documenti</button>
       <Card title={s.document.title} action={<Tag>{`Revisione ${rev}`}</Tag>}>
-        <p><a href={`/spazio?progetto=${s.project.id}`}>{s.project.title}</a> · {OPS[s.project.opsStatus] ?? s.project.opsStatus} · {s.document.words.toLocaleString("it-IT")} parole · impronta <code>{s.revision.hash.slice(0, 12)}</code>{s.document.externalId ? " · collegato a Google Docs" : ""}</p>
+        <p><a href={`/spazio?progetto=${s.project.id}`}>{s.project.title}</a> · {OPS[s.project.opsStatus] ?? s.project.opsStatus} · {s.document.words.toLocaleString("it-IT")} parole · impronta <code>{s.revision.hash.slice(0, 12)}</code>{s.document.externalId ? " · collegamento esterno storico (sincronizzazione disattivata)" : ""}</p>
         {openJob ? <p className="platform-notice"><JobTag s={openJob.status} /> {SERVICES.find(([k]) => k === openJob.service)?.[1]}: {openJob.chunksDone}/{openJob.chunksTotal} porzioni{openJob.statusReason ? ` — ${openJob.statusReason}` : ""}</p> : null}
         {s.jobs[0]?.status === "needs_review" && s.proposals.some((p) => p.origin === "ai") ? <p className="platform-notice" role="status"><strong>Revisione AI completata — Controllo umano richiesto.</strong> Accetta, rifiuta o modifica le proposte; poi invia al controllo qualità o approva la versione.</p> : null}
         {feedback}
@@ -440,7 +440,6 @@ function DeliveryCard({ s, id, user, after, openCycles }: { s: StudioDoc; id: st
 }
 function ClientSharing({ s, id, after }: { s: StudioDoc; id: string; after: () => void }) {
   const { run, busy, feedback } = useRun(after);
-  const google = useLoad<{ configured: boolean; status: string; accountEmail: string | null }>("studio/google");
   const ACCESS: Record<string, string> = { read: "Solo lettura", comment: "Commenti", suggest: "Commenti e proposte di modifica", edit: "Proposte di modifica (mai scrittura diretta sul testo approvato)" };
   return (
     <Card title="Cliente e condivisione">
@@ -454,19 +453,8 @@ function ClientSharing({ s, id, after }: { s: StudioDoc; id: string; after: () =
         <label>Motivazione<input name="reason" required minLength={3} placeholder="Come risulta dal contratto" /></label>
         <button className="platform-text-button" disabled={busy}>Registra</button>
       </form>
-      <h3>Google Docs</h3>
-      {google.data && !google.data.configured ? <p><small>Non configurato: si lavora nell&apos;editor di Proemios.</small></p> : null}
-      {google.data?.configured && google.data.status !== "connected" ? <p><small>Account Google da collegare in Impostazioni CRM → Diagnostica.</small></p> : null}
-      {google.data?.status === "connected" ? (
-        s.document.externalId ? (
-          <span className="crm-toolbar">
-            <a className="platform-text-button" href={`https://docs.google.com/document/d/${s.document.externalId}/edit`} target="_blank" rel="noreferrer">Apri in Google Docs</a>
-            <button className="platform-text-button" disabled={busy} onClick={() => run(() => api(`studio/documents/${id}/google-pull`, "POST", { expectedRevision: s.revision.number }), "Sincronizzato da Google.")}>Porta qui le modifiche di Google</button>
-            <button className="platform-text-button" disabled={busy} onClick={() => run(() => api(`studio/documents/${id}/google-push`, "POST", {}), "Testo approvato applicato a Google.")}>Applica a Google il testo approvato</button>
-            <button className="platform-text-button" disabled={busy} onClick={() => { if (window.confirm("Condividere il documento Google con il cliente in sola lettura con commenti?")) run(() => api(`studio/documents/${id}/google-share`, "POST", { mode: "commenter" }), "Condiviso con il cliente (commenti)."); }}>Condividi con il cliente (commenti)</button>
-          </span>
-        ) : <button className="platform-text-button" disabled={busy} onClick={() => run(() => api(`studio/documents/${id}/google-link`, "POST", {}), "Collegato a un nuovo documento Google.")}>Crea il documento Google di lavoro</button>
-      ) : null}
+      <h3>Collaborazione riservata</h3>
+      <p>Il testo, le osservazioni e le proposte di modifica si gestiscono qui. Le consegne DOCX e PDF rimangono nella scheda del progetto; non vengono creati o sincronizzati documenti Google.</p>
     </Card>
   );
 }

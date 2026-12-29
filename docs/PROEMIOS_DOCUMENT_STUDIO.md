@@ -39,7 +39,7 @@ Limite noto: nei paragrafi modificati la formattazione interna (ad esempio un co
 
 ## Editor collaborativo
 
-L'architettura è neutra rispetto al fornitore (`EditorProvider`). Oggi c'è l'adattatore Google Docs, descritto in `PROEMIOS_INTEGRAZIONI.md`. Il documento Google si condivide col cliente solo in lettura o commento, e le note interne restano in Proemios.
+**Scelta operativa pre-lancio (29/12/2026): Studio interno, senza Google Docs.** L'autore legge le versioni consegnate nell'area riservata, inserisce commenti e proposte, l'editor lavora sul testo con revisioni numerate e può consegnare DOCX/PDF. L'adattatore Google è conservato esclusivamente per test locali con trasporto simulato; anche in presenza di credenziali è bloccato nei deployment, inclusi collegamento, sincronizzazione e condivisione. Eventuali collegamenti storici non sono cancellati automaticamente: verificare accessi e copie già esistenti prima di una loro eventuale rimozione. In futuro un editor collaborativo avanzato eventualmente ospitato in un ambiente controllato da Proemios sarà valutato separatamente, con collaudo di sicurezza e riservatezza.
 
 ## Strade di consegna
 
