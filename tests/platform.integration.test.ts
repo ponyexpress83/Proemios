@@ -628,6 +628,12 @@ describe("automatic invoicing with Fatture in Cloud", () => {
       if (url === "https://fic.example.test/doc-501.pdf") return new Response(pdf, { headers: { "content-type": "application/pdf" } });
       return realFetch(input, init);
     });
+    // Credenziali caricate non equivalgono a via libera per fatture fiscali.
+    vi.stubEnv("VERCEL_ENV","production"); vi.stubEnv("FIC_ISSUANCE_ENABLED","0");
+    try {
+      expect(await issueQueuedInvoices(5)).toMatchObject({skipped:true});
+      expect(ficCalls).toHaveLength(0);
+    } finally { vi.unstubAllEnvs(); }
     // The author had no billing data when the payment was recorded: the row waits, nothing is sent.
     await db.delete(platform.billingProfiles).where(eq(platform.billingProfiles.userId, actors.authorA!.id));
     expect(await issueQueuedInvoices(5)).toMatchObject({ issued: 0, failed: 1 });

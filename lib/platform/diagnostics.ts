@@ -14,7 +14,7 @@ import journal from "@/drizzle/meta/_journal.json";
 import { stripeConfigurato } from "@/lib/stripe";
 import { featureEnabled, PRODUCTION_FLAGS, type ProductionFeature } from "./launch";
 import { mailConfigured, appOrigin } from "./config";
-import { ficConfigured, ficSendsToSdi } from "./fic";
+import { ficConfigured, ficIssuanceEnabled, ficSendsToSdi } from "./fic";
 import { automationSnapshot } from "./automation";
 import type { Actor } from "./access";
 import { can } from "./permissions";
@@ -106,7 +106,7 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   // Servizi amministrativi e marketing
   const ficIssued = await db.select({ at: invoices.updatedAt }).from(invoices).where(eq(invoices.status, "created")).orderBy(desc(invoices.updatedAt)).limit(1);
   const ficFailed = await db.select({ n: sql<number>`count(*)::int` }).from(invoices).where(eq(invoices.status, "failed"));
-  out.push(!ficConfigured() ? { key: "fic", label: "Fatture in Cloud", optional: true, state: "not_configured", detail: "Non collegato: le fatture restano in coda finché non lo si configura." } : { key: "fic", label: "Fatture in Cloud", optional: true, state: Number(ficFailed[0]?.n ?? 0) > 0 ? "error" : ficIssued.length ? "verified" : "configured", detail: `${ficSendsToSdi() ? "Emissione e invio SdI" : "Emissione senza invio SdI"}; ${ficIssued.length ? `ultima fattura emessa il ${ficIssued[0]!.at.toLocaleDateString("it-IT")}` : "nessuna fattura emessa"}${Number(ficFailed[0]?.n ?? 0) ? `; ${ficFailed[0]!.n} non riuscite` : ""}.` });
+  out.push(!ficConfigured() ? { key: "fic", label: "Fatture in Cloud", optional: true, state: "not_configured", detail: "Non collegato: le fatture restano in coda finché non lo si configura." } : { key: "fic", label: "Fatture in Cloud", optional: true, state: Number(ficFailed[0]?.n ?? 0) > 0 ? "error" : ficIssued.length ? "verified" : "configured", detail: `${!ficIssuanceEnabled() ? "Collegamento configurato; emissione bloccata" : ficSendsToSdi() ? "Emissione e invio SdI" : "Emissione senza invio SdI"}; ${ficIssued.length ? `ultima fattura emessa il ${ficIssued[0]!.at.toLocaleDateString("it-IT")}` : "nessuna fattura emessa"}${Number(ficFailed[0]?.n ?? 0) ? `; ${ficFailed[0]!.n} non riuscite` : ""}.` });
   const brevoEvent = await db.select({ at: webhookEvents.createdAt }).from(webhookEvents).where(like(webhookEvents.type, "brevo.%")).orderBy(desc(webhookEvents.createdAt)).limit(1);
   out.push(process.env.BREVO_API_KEY ? { key: "brevo", label: "Brevo", optional: true, state: brevoEvent.length ? "verified" : "configured", detail: brevoEvent.length ? `Ultimo evento ricevuto il ${brevoEvent[0]!.at.toLocaleDateString("it-IT")}.` : "Configurato; nessun evento ricevuto." } : { key: "brevo", label: "Brevo", optional: true, state: "not_configured", detail: "Facoltativo: serve per campagne e liste esterne." });
   out.push({ key: "storage", label: "Archivio file privato", optional: false, state: process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL ? "configured" : process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? "configured" : "not_configured", detail: process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? "Vercel Blob privato impostato; la prova è un caricamento riuscito." : process.env.PROEMIOS_TEST_RUN === "1" ? "Cartella locale di prova." : "Archivio non configurato: i materiali non si caricano." });

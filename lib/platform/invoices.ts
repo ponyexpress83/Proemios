@@ -6,7 +6,7 @@ import { user } from "@/db/auth-schema";
 import { stripe, stripeConfigurato } from "@/lib/stripe";
 import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { paymentPolicySchema, appOrigin, type PaymentPolicy } from "./config";
-import { ficConfigured, ficCreateInvoice, ficInvoicePdf, ficProbe, ficSendInvoice, ficSendsToSdi, type FicEntity } from "./fic";
+import { ficConfigured, ficIssuanceEnabled, ficCreateInvoice, ficInvoicePdf, ficProbe, ficSendInvoice, ficSendsToSdi, type FicEntity } from "./fic";
 import { enqueueMail } from "./mail";
 import { json, notFound, PlatformError } from "./http";
 import { demand, demandRecent, audit, type Actor } from "./access";
@@ -83,6 +83,7 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   const [person] = await getDb().select({ email: user.email, name: user.name }).from(user).where(eq(user.id, row.authorId));
   const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, row.quoteId));
   if (!order || !person || !quote) throw new PlatformError(409, "INVOICE_CONTEXT", "Ordine o proposta non trovati.");
+  if (order.paymentProvider === "paypal_sandbox" || order.status !== "paid" || order.authorId !== row.authorId || order.quoteId !== row.quoteId || order.amountCents !== row.grossCents) throw new PlatformError(409, "INVOICE_REVIEW", "Incasso non fiscale, non confermato o incoerente: verifica Finance.");
   if (!profile) throw new PlatformError(409, "BILLING_REQUIRED", "Dati di fatturazione mancanti: l'autore deve completarli nella sua area.");
   const [policyRow] = await getDb().select({ taxPolicy: quoteRecords.taxPolicy }).from(quoteRecords).where(eq(quoteRecords.quoteId, row.quoteId));
   const policy = paymentPolicySchema.safeParse(policyRow?.taxPolicy);
@@ -155,7 +156,7 @@ async function issueOne(row: typeof invoices.$inferSelect) {
  * dopo otto tentativi la riga resta "failed" e la vede Finance.
  */
 export async function issueQueuedInvoices(limit = 5) {
-  if (!ficConfigured()) return { issued: 0, failed: 0, skipped: true };
+  if (!ficIssuanceEnabled()) return { issued: 0, failed: 0, skipped: true };
   let issued = 0, failed = 0;
   for (let i = 0; i < limit; i++) {
     const [row] = await getDb()
@@ -231,6 +232,7 @@ export async function invoiceStatus(request: Request, actor: Actor) {
   const queue = Object.fromEntries(counts.map((c) => [c.status, c.count])) as Record<string, number>;
   return json({
     configured: ficConfigured(),
+    issuanceEnabled: ficIssuanceEnabled(),
     sendsToSdi: ficSendsToSdi(),
     env: {
       token: Boolean(process.env.FIC_ACCESS_TOKEN),
