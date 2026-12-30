@@ -34,12 +34,12 @@ export const NOTIFICATION_EVENTS = {
 export type NotificationEvent = keyof typeof NOTIFICATION_EVENTS;
 export const CHANNELS = ["in_app", "email", "both", "off"] as const;
 
-export async function notify(tx: Tx, userId: string, event: NotificationEvent, message: { title: string; body: string; href?: string; key: string }) {
+export async function notify(tx: Tx, userId: string, event: NotificationEvent, message: { title: string; body: string; href?: string; key: string; suppressEmail?: boolean }) {
   const [pref] = await tx.select().from(notificationPreferences).where(and(eq(notificationPreferences.userId, userId), eq(notificationPreferences.event, event)));
   const channel = pref?.channel ?? NOTIFICATION_EVENTS[event].default;
   if (channel === "off") return;
   if (channel === "in_app" || channel === "both") await tx.insert(notifications).values({ userId, title: message.title, body: message.body, href: message.href ?? null });
-  if (channel === "email" || channel === "both") {
+  if (!message.suppressEmail && (channel === "email" || channel === "both")) {
     const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId));
     if (person)
       await tx

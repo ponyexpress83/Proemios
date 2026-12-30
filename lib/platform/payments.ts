@@ -26,7 +26,7 @@ import { readBody, json, PlatformError, unavailable, notFound, csvCell, afterRes
 import { paymentPolicySchema, commissionRuleSchema, moneyBreakdown, appOrigin } from "./config";
 import { limitRequest } from "./rate-limit";
 import type { QuotePackage } from "@/lib/pricing";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatarioInterno, destinatariCommerciali } from "@/lib/email";
 import { protectMailHtml } from "./mail";
 import { requireBillingProfile, getBillingProfile, type BillingProfile } from "./billing";
 import { queueInvoice, invoiceView, issueQueuedInvoices } from "./invoices";
@@ -332,6 +332,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
       href: `/area-autore?preventivo=${order.quoteId}`,
     });
   // Chi segue la vendita e il team sanno subito che il lavoro può partire.
+  let assignedSellerEmail: string | null = null;
   if (record?.acceptedSellerId && record.acceptedSellerId !== order.authorId) {
     await tx.insert(notifications).values({
       userId: record.acceptedSellerId,
@@ -340,6 +341,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
       href: `/spazio?preventivo=${order.quoteId}`,
     });
     const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, record.acceptedSellerId));
+    assignedSellerEmail = seller?.email ?? null;
     if (seller)
       await tx.insert(emailOutbox).values({
         eventKey: `receipt:${intent}:seller`,
@@ -354,6 +356,17 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
     subject: `${cosa} ricevuto · ${importo} · Proemios`,
     html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)} (${esc(order.tier)}).</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri nello spazio del team</a></p>`)),
   }).onConflictDoNothing();
+  const receiptCopies = destinatariCommerciali().filter(recipient =>
+    recipient.toLowerCase() !== destinatarioInterno().toLowerCase() &&
+    recipient.toLowerCase() !== assignedSellerEmail?.toLowerCase()
+  );
+  for (const [i, recipient] of receiptCopies.entries()) {
+    await tx.insert(emailOutbox).values({
+      eventKey: `receipt:${intent}:team:copy:${i}`, recipient,
+      subject: `${cosa} ricevuto · Proemios`,
+      html: await protectMailHtml(impaginaEmail("Pagamento confermato", `<p>${sandbox ? "Pagamento di prova: nessun incasso reale." : "Un pagamento è stato confermato."}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la proposta nello spazio commerciale</a></p>`)),
+    }).onConflictDoNothing();
+  }
   const [author] = await tx
     .select({ email: user.email })
     .from(user)
@@ -381,6 +394,15 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
       html: await protectMailHtml(impaginaEmail("Il tuo ordine è stato creato",
         `<p>${provider === "paypal_sandbox" ? "Questo è un ordine di prova: nessun incasso reale né fattura fiscale." : "Il pagamento è stato confermato e il tuo ordine è disponibile nell’area riservata."}</p><p><a href="${esc(appOrigin())}/area-autore?progetto=${esc(projectCreated.id)}">Apri la scheda dell’ordine</a></p><p>Da lì puoi caricare i materiali, scrivere al team, seguire le lavorazioni e approvare le versioni. Non inviare il manoscritto in risposta a questa email.</p>`)),
     }).onConflictDoNothing();
+  }
+  if (projectCreated) {
+    for (const [i, recipient] of destinatariCommerciali().entries()) {
+      await tx.insert(emailOutbox).values({
+        eventKey: `order-created:${projectCreated.id}:team:${i}`, recipient,
+        subject: sandbox ? "Nuovo ordine di prova · Proemios" : "Nuovo ordine · Proemios",
+        html: await protectMailHtml(impaginaEmail("Nuovo ordine", `<p>${sandbox ? "È stato creato un ordine di prova, senza denaro reale." : "Un nuovo ordine pagato è pronto per il team."}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la scheda nello spazio commerciale</a></p>`)),
+      }).onConflictDoNothing();
+    }
   }
   // La fattura nasce qui in coda; i pagamenti sandbox non generano documenti fiscali.
   await queueInvoice(tx, { ...order, status: "paid", stripePaymentIntentId: provider==="stripe"?intent:null }, {payment_method_types:methods}, tax.success ? tax.data : null);

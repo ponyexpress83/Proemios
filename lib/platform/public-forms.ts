@@ -23,7 +23,7 @@ import { preventivoSchema, contattoSchema, agenziaSchema, waitlistSchema } from 
 import { adsMeasurementMode, validAdsGrant, sendConfirmedConversion } from "./openai-ads";
 import { commercialFollowup } from "@/lib/quote-journey";
 import { computeQuote } from "@/lib/pricing";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatarioInterno, destinatariCommerciali } from "@/lib/email";
 import { json, readBody, checkMutationOrigin, hashToken, unavailable, PlatformError, afterResponse } from "./http";
 import { limitRequest, requestIdentity } from "./rate-limit";
 import {
@@ -55,14 +55,16 @@ const PROMO_LABELS = { pubblicato: "libro già pubblicato", "in-uscita": "libro 
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /** Il venditore assegnato lo sa subito: notifica nello spazio e email con il link. */
-async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, title: string, body: string) {
+async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, title: string, body: string, recipients = destinatariCommerciali()) {
   if (!sellerId) return;
-  await notify(tx, sellerId, "lead_assigned", { title, body, href: `/spazio?lead=${leadId}`, key: leadId });
+  const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId));
+  const suppressEmail = !!seller && recipients.some(recipient => recipient.toLowerCase() === seller.email.toLowerCase());
+  await notify(tx, sellerId, "lead_assigned", { title, body, href: `/spazio?lead=${leadId}`, key: leadId, suppressEmail });
 }
 /** Copia di servizio al titolare, senza duplicare la notifica alla casella commerciale. */
-async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null) {
+async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null, recipients = destinatariCommerciali()) {
   const owner = process.env.PROEMIOS_OWNER_EMAIL?.trim().toLowerCase();
-  if (!owner || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner) || owner === destinatarioInterno("commerciale").toLowerCase()) return;
+  if (!owner || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner) || recipients.some(recipient => recipient.toLowerCase() === owner)) return;
   const [seller] = sellerId ? await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId)) : [];
   if (seller?.email.toLowerCase() === owner) return;
   await tx.insert(emailOutbox).values({
@@ -251,7 +253,7 @@ export async function publicQuote(request: Request) {
           `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso scelto (${esc(selected.name)}): ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${esc(followup.nextAction)}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
         ),
       },
-    ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
+    ].flatMap(m => m.eventKey.endsWith(":team") ? destinatariCommerciali().map((recipient, i) => ({ ...m, recipient, eventKey: i === 0 ? m.eventKey : `${m.eventKey}:copy:${i}` })) : [m]).map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
     const saved = { quoteId: quote!.id, preventivo: result, dettagli: details, preferredTier: selected.tier, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
     await tx
       .insert(operationKeys)
@@ -336,8 +338,8 @@ export async function publicContact(request: Request, agency = false) {
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
-    await notifyOwner(tx, lead!.id, seller);
-    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : progetto ? "Nuovo progetto su misura" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
+    await notifyOwner(tx, lead!.id, seller, assistenza ? [destinatarioInterno("operativo")] : destinatariCommerciali());
+    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : progetto ? "Nuovo progetto su misura" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`, assistenza ? [destinatarioInterno("operativo")] : destinatariCommerciali());
     await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,
@@ -360,7 +362,7 @@ export async function publicContact(request: Request, agency = false) {
           `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
         ),
       },
-    ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
+    ].flatMap(m => !assistenza && m.eventKey.endsWith(":team") ? destinatariCommerciali().map((recipient, i) => ({ ...m, recipient, eventKey: i === 0 ? m.eventKey : `${m.eventKey}:copy:${i}` })) : [m]).map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
     const saved = { ok: true, requestId: lead!.id, emailStatus: "queued" };
     await tx.insert(operationKeys).values({ key, requestHash, result: saved, expiresAt: new Date(Date.now() + 86400_000) });
     return saved;
