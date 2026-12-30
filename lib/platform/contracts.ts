@@ -28,7 +28,8 @@ import { readBody, json, notFound, PlatformError } from "./http";
 import { SimplePdf, euroCents } from "./pdf";
 import { storePrivate, readPrivate, deletePrivate, storageConfigured, inspectUpload } from "./storage";
 import { protectMailHtml } from "./mail";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatariCommerciali } from "@/lib/email";
+import { withdrawalReceipt } from "./withdrawal-receipt";
 import { installmentSchedule } from "./schedule";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -243,7 +244,7 @@ export async function contractPdf(actor: Actor, id: string) {
   } });
 }
 /**
- * Recesso online del consumatore (art. 54 Codice del Consumo: la funzione
+ * Recesso online del consumatore (art. 54-bis Codice del Consumo: la funzione
  * sul sito vale come modulo). Registra la richiesta, avvisa il team e blocca
  * la lavorazione; nessun rimborso parte da solo: lo prepara e autorizza Finance.
  */
@@ -256,16 +257,23 @@ export async function contractWithdraw(request: Request, actor: Actor, id: strin
     if (!contract.consumer || !contract.withdrawalDeadline) throw new PlatformError(409, "WITHDRAWAL_NOT_APPLICABLE", "Il diritto di recesso online vale per i clienti consumatori: scrivi al team per interrompere la lavorazione.");
     if (contract.withdrawalRequestedAt) return { contract, duplicate: true };
     if (contract.withdrawalDeadline.getTime() < Date.now()) throw new PlatformError(409, "WITHDRAWAL_EXPIRED", "I 14 giorni per il recesso sono passati. Puoi comunque interrompere la lavorazione scrivendo al team.");
-    const [updated] = await tx.update(contracts).set({ withdrawalRequestedAt: new Date(), withdrawalNote: body.note ?? null }).where(eq(contracts.id, id)).returning();
+    const requestedAt = new Date();
+    const [updated] = await tx.update(contracts).set({ withdrawalRequestedAt: requestedAt, withdrawalNote: body.note ?? null }).where(eq(contracts.id, id)).returning();
     await tx.update(projects).set({ remindersPausedAt: new Date(), updatedAt: new Date() }).where(eq(projects.quoteId, contract.quoteId));
     const [record] = await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId, contract.quoteId));
     const paid = await tx.select().from(paymentOrders).where(and(eq(paymentOrders.quoteId, contract.quoteId), eq(paymentOrders.status, "paid")));
     const collected = paid.reduce((n, o) => n + o.amountCents, 0);
     const seller = record?.acceptedSellerId ?? null;
     const detail = `${actor.name} ha esercitato il recesso sul contratto ${contract.quoteId.slice(0, 8)} (incassato ${euroCents(collected)}). ${collected > 0 ? "Finance deve preparare e autorizzare il rimborso entro 14 giorni, al netto del lavoro svolto se era stato chiesto l'avvio anticipato." : "Nessun incasso da rimborsare."}`;
-    if (seller) await tx.insert(notifications).values({ userId: seller, title: "Recesso del cliente", body: detail, href: `/spazio?preventivo=${contract.quoteId}` });
-    await tx.insert(emailOutbox).values({ eventKey: `contract:${contract.id}:withdrawal:team`, recipient: destinatarioInterno(), subject: "Recesso esercitato dal cliente · Proemios", html: await protectMailHtml(impaginaEmail("Recesso esercitato", `<p>${esc(detail)}</p>${body.note ? `<p>Nota del cliente: ${esc(body.note)}</p>` : ""}<p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(contract.quoteId)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
-    await tx.insert(emailOutbox).values({ eventKey: `contract:${contract.id}:withdrawal:author`, recipient: actor.email, subject: "Richiesta di recesso ricevuta · Proemios", html: await protectMailHtml(impaginaEmail("Recesso ricevuto", `<p>Abbiamo registrato la tua richiesta di recesso del ${esc(new Date().toLocaleDateString("it-IT"))}. ${collected > 0 ? "Il rimborso dovuto arriva entro 14 giorni con lo stesso mezzo di pagamento; ti scriviamo quando parte." : "Non risultano importi da rimborsare."}</p>`)) }).onConflictDoNothing();
+    if (seller) await tx.insert(notifications).values({ userId: seller, title: "Recesso del cliente", body: detail, href: `/area-team?preventivo=${contract.quoteId}` });
+    const staffHtml = await protectMailHtml(impaginaEmail("Recesso esercitato", `<p>È stato esercitato il diritto di recesso su un contratto. Apri la scheda riservata per i dettagli e per la gestione amministrativa.</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(contract.quoteId)}">Apri nello spazio del team</a></p>`));
+    const recipients = destinatariCommerciali();
+    if (recipients.length) await tx.insert(emailOutbox).values(recipients.map((recipient, index) => ({
+      eventKey: `contract:${contract.id}:withdrawal:team:${index}`, recipient, subject: "Recesso esercitato dal cliente · Proemios", html: staffHtml,
+    }))).onConflictDoNothing();
+    const receipt = withdrawalReceipt({ contractReference: contract.id, requestedAt, name: actor.name, note: body.note });
+    const authorHtml = await protectMailHtml(impaginaEmail("Recesso ricevuto", `<p>Abbiamo ricevuto la tua dichiarazione di recesso.</p><p>Contratto: ${esc(receipt.reference)}<br>Richiedente: ${esc(receipt.submittedBy)}<br>Data e ora di ricezione: ${esc(receipt.localDateTime)}<br>Riferimento temporale: ${esc(receipt.timestamp)}</p><p>Dichiarazione: ${esc(receipt.declaration)}</p>${receipt.note ? `<p>Nota da te trasmessa: ${esc(receipt.note)}</p>` : ""}<p>${collected > 0 ? "Il rimborso eventualmente dovuto sarà gestito nei termini di legge; ti aggiorneremo sullo stato." : "Al momento non risultano importi incassati per questo contratto."}</p>`));
+    await tx.insert(emailOutbox).values({ eventKey: `contract:${contract.id}:withdrawal:author`, recipient: actor.email, subject: "Ricevuta della dichiarazione di recesso · Proemios", html: authorHtml }).onConflictDoNothing();
     return { contract: updated!, duplicate: false };
   });
   await audit(actor, "contract.withdrawal-requested", "contract", id);
