@@ -50,29 +50,39 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
     </section>
   );
 }
-export function AnalysisPage() {
+export function AnalysisPage({ available }: { available: boolean }) {
   return (
     <section className="operative">
       <div className="container">
         <div className="operative-intro">
-          <Eyebrow>UN PRIMO SGUARDO SUL TESTO</Eyebrow>
-          <h1>
-            Il tuo manoscritto.
-            <br />
-            Un nuovo <em>sguardo.</em>
-          </h1>
-          <p>
-            Scopri subito una stima del costo dei servizi editoriali senza condividere il tuo testo. Se vuoi procedere, accedi all’area autore per la valutazione riservata del manoscritto.
-          </p>
+          <h1>Scopri il potenziale del tuo <em>manoscritto.</em></h1>
+          <p>Un primo passo per capire come valorizzare il tuo libro e scegliere i servizi editoriali più adatti.</p>
         </div>
-        <div className="operative-surface">
-          <section className="rounded-scheda border-filetto bg-carta-alta border p-6 sm:p-8"><h2 className="font-display text-inchiostro text-2xl">Prima la stima, poi il tuo manoscritto</h2><p className="prosa text-stampa mt-3">Indica il tipo di libro, la lunghezza approssimativa e i servizi desiderati. Non incollare né caricare il manoscritto in questa pagina.</p><div className="mt-5 flex flex-wrap gap-3"><Link className="button" href="/preventivo">Calcola il preventivo gratuito →</Link><Link className="button secondary" href="/area-autore">Ho già un preventivo</Link></div></section>
-          <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
-          <section className="rounded-scheda border-filetto bg-carta-alta border mt-8 p-6 sm:p-8">
-            <h2 className="font-display text-inchiostro text-2xl font-medium">Vuoi una lettura editoriale assistita dall’AI?</h2>
-            <p className="prosa text-stampa mt-3 text-sm">L’analisi approfondita è facoltativa e riservata all’area autore. Non inviare il manoscritto per email, WhatsApp o nei moduli pubblici. Prima di condividere un estratto, potrai leggere le condizioni, le informazioni sul fornitore e i tempi di conservazione.</p>
-            <div className="mt-5 flex flex-wrap gap-3"><Link className="button" href="/area-autore/analisi">Accedi all’area autore →</Link><Link className="button secondary" href="/preventivo">Calcola il preventivo senza caricare il testo</Link></div>
+        <div className="mx-auto max-w-4xl space-y-8 pb-12">
+          <section aria-labelledby="analisi-riservata" className="rounded-scheda border-filetto bg-carta-alta border p-6 sm:p-10">
+            <h2 id="analisi-riservata" className="font-display text-inchiostro text-3xl leading-tight sm:text-4xl">Una valutazione per il tuo libro</h2>
+            <p className="text-stampa mt-4 max-w-2xl leading-relaxed">Accedi al tuo spazio personale per conoscere le modalità della valutazione. Potrai scegliere se condividere un estratto, dopo aver letto come viene elaborato, conservato e cancellato.</p>
+            <ul className="mt-6 grid gap-3 text-sm text-stampa sm:grid-cols-2">
+              <li>✓ Accesso al tuo spazio riservato</li>
+              <li>✓ Nessun testo nei moduli pubblici</li>
+              <li>✓ Condivisione sempre facoltativa</li>
+              <li>✓ Informazioni sul trattamento prima dell’invio</li>
+            </ul>
+            {!available && <p role="status" className="mt-6 text-sm leading-relaxed text-stampa">La valutazione automatica non è ancora disponibile. Puoi già consultare il preventivatore e scegliere i servizi.</p>}
+            <div className="mt-8">
+              <Link className={available ? "button" : "button secondary"} href="/area-autore/analisi">{available ? "Inizia la valutazione gratuita" : "Accedi allo spazio riservato"} →</Link>
+            </div>
           </section>
+          <section aria-labelledby="stima-servizi" className="border-filetto border-t pt-8">
+            <h2 id="stima-servizi" className="font-display text-inchiostro text-2xl leading-tight">Sai già quali servizi ti interessano?</h2>
+            <p className="text-stampa mt-3 max-w-2xl leading-relaxed">Indica il genere, la lunghezza indicativa e i servizi desiderati per conoscere subito una stima del prezzo, senza registrarti né inviare il testo.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <Link className={available ? "button secondary" : "button"} href="/preventivo">Calcola il preventivo gratuito →</Link>
+              <Link className="text-alloro underline underline-offset-4" href="/area-autore">Ho già un preventivo</Link>
+            </div>
+          </section>
+          <p className="text-stampa text-sm leading-relaxed">Non inviare il manoscritto per email o WhatsApp. Usa esclusivamente lo spazio riservato quando il caricamento è disponibile.</p>
+          <WhatsappInline pathname="/analisi-manoscritto" testo="Hai una domanda sui servizi editoriali?" />
         </div>
       </div>
     </section>

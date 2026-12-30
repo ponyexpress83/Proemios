@@ -15,7 +15,7 @@ export const metadata = { title: "Analisi riservata del manoscritto", robots: { 
 export default async function Page({ searchParams }: { searchParams: Promise<{ jobId?: string }> }) {
   if (!authConfigured()) return <PlatformUnavailable />;
   const { jobId } = await searchParams;
-  const validJob = jobId && /^[a-f0-9-]{36}$/i.test(jobId) ? jobId : null;
+  const validJob = jobId && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(jobId) ? jobId : null;
   let actor;
   try { actor = await actorFromHeaders(await headers()); }
   catch (error) {
@@ -25,5 +25,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ j
   const realm = realmFor(actor.roles);
   if (realm !== "author" || !actor.roles.includes("author")) redirect(REALM_HOME[realm] as Route);
   const ready = analysisConfigured();
-  return <section className="operative"><div className="container"><div className="operative-intro"><Link href="/area-autore">← Torna alla tua area</Link><h1>Analisi riservata dell’estratto</h1><p>La lettura automatica è facoltativa. Puoi sempre ottenere un preventivo senza condividere il testo. Condividi solo un estratto su cui possiedi i diritti e senza dati riservati non necessari.</p></div><div className="operative-surface">{ready || validJob ? <FlussoAnalisi giorniConservazione={env.MANUSCRIPT_RETENTION_DAYS} account={{name:actor.name,email:actor.email}} submissionEnabled={ready}/> : <p className="platform-notice">Le nuove analisi automatiche saranno disponibili dopo il collaudo delle misure di sicurezza e riservatezza.</p>}<div className="mt-6 flex flex-wrap gap-3"><Link className="button" href="/preventivo">Calcola il preventivo</Link><Link className="button secondary" href="/analisi-manoscritto">Statistiche locali gratuite</Link></div></div></div></section>;
+  return <section className="operative"><div className="container"><div className="operative-intro"><Link href="/area-autore">← Torna alla tua area</Link><h1>Valutazione riservata del manoscritto</h1><p>Qui puoi scegliere di richiedere una valutazione automatizzata. Prima dell’invio trovi le informazioni sul trattamento del testo, sul fornitore e sui tempi di conservazione. Il preventivo resta disponibile anche senza condividere il manoscritto.</p></div><div className="operative-surface">{ready || validJob ? <FlussoAnalisi giorniConservazione={env.MANUSCRIPT_RETENTION_DAYS} account={{name:actor.name,email:actor.email}} submissionEnabled={ready}/> : <p className="platform-notice">Le nuove analisi automatiche saranno disponibili dopo il collaudo delle misure di sicurezza e riservatezza.</p>}<div className="mt-6 flex flex-wrap gap-3"><Link className="button" href="/preventivo">Calcola il preventivo</Link><Link className="button secondary" href="/analisi-manoscritto">Torna alla pagina della valutazione</Link></div></div></div></section>;
 }
