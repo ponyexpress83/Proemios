@@ -1468,7 +1468,8 @@ describe("full-payment invoice reconciliation (mocked fiscal provider)",()=>{
   const [quote]=await db.insert(schema.quotes).values({leadId:lead!.id,input,pacchettiGenerati:packages,prezzoTotale:packages[0].total,acconto:packages[0].deposit,stato:"won"}).returning();
   await db.insert(platform.quoteRecords).values({quoteId:quote!.id,pricingVersion:"synthetic",taxPolicy:defaultPaymentPolicy});
   await data(await call("fullInvoiceBuyer","me/billing","PUT",{kind:"private",name:"Synthetic Buyer",taxCode:"RSSMRA80A01H501U",street:"Via Prova 9",postcode:"00100",city:"Roma",province:"RM",country:"IT"}));
-  const [order]=await db.insert(platform.paymentOrders).values({quoteId:quote!.id,authorId:buyer.id,tier:packages[0].tier,kind:"full",amountCents:122000,status:"paid",paymentProvider:"paypal_live",paymentMethod:"paypal"}).returning();
+  const [order]=await db.insert(platform.paymentOrders).values({quoteId:quote!.id,authorId:buyer.id,tier:packages[0].tier,kind:"full",amountCents:122000,status:"paid",paymentProvider:"paypal_live",paymentMethod:"paypal",paypalCaptureId:"SYNTHETIC-FIC-CAPTURE"}).returning();
+  await db.insert(platform.ledgerEntries).values({orderId:order!.id,eventKey:"payment:paypal:SYNTHETIC-FIC-CAPTURE",kind:"payment",amountCents:122000,reference:"paypal:SYNTHETIC-FIC-CAPTURE"});
   const [invoice]=await db.insert(platform.invoices).values({orderId:order!.id,quoteId:quote!.id,authorId:buyer.id,kind:"full",grossCents:122000,netCents:100000,taxCents:22000,paymentMethod:"paypal",availableAt:new Date(0),createdAt:new Date(0)}).returning();
   vi.stubEnv("FIC_ACCESS_TOKEN","synthetic-only");vi.stubEnv("FIC_COMPANY_ID","4242");vi.stubEnv("FIC_SEND_TO_SDI","1");
   let creations=0,sends=0,invoiceBody:Record<string,unknown>|null=null;

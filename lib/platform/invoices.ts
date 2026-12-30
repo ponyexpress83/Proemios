@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { quotes } from "@/db/schema";
-import { invoices, paymentOrders, billingProfiles, notifications, quoteRecords } from "@/db/platform-schema";
+import { invoices, paymentOrders, billingProfiles, notifications, quoteRecords, ledgerEntries } from "@/db/platform-schema";
 import { user } from "@/db/auth-schema";
 import { stripe, stripeConfigurato } from "@/lib/stripe";
 import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
@@ -83,7 +83,17 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   const [person] = await getDb().select({ email: user.email, name: user.name }).from(user).where(eq(user.id, row.authorId));
   const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, row.quoteId));
   if (!order || !person || !quote) throw new PlatformError(409, "INVOICE_CONTEXT", "Ordine o proposta non trovati.");
-  if (order.paymentProvider === "paypal_sandbox" || order.status !== "paid" || order.authorId !== row.authorId || order.quoteId !== row.quoteId || order.amountCents !== row.grossCents) throw new PlatformError(409, "INVOICE_REVIEW", "Incasso non fiscale, non confermato o incoerente: verifica Finance.");
+  // Il ledger conserva la prova dell'incasso originale anche dopo un rimborso
+  // o una contestazione. Lo stato corrente non può sostituire quella prova.
+  // La regolarizzazione di rimborsi e note di credito resta a Finance.
+  const referenceProof = order.paymentProvider === "stripe" ? order.stripePaymentIntentId :
+    order.paymentProvider === "paypal_live" && order.paypalCaptureId ? `paypal:${order.paypalCaptureId}` : null;
+  const [verified] = referenceProof ? await getDb().select({ id: ledgerEntries.id }).from(ledgerEntries).where(and(
+    eq(ledgerEntries.orderId, order.id), eq(ledgerEntries.kind, "payment"), eq(ledgerEntries.reference, referenceProof),
+    eq(ledgerEntries.amountCents, order.amountCents), eq(ledgerEntries.currency, order.currency),
+  )).limit(1) : [];
+  if (!verified || !["paid","partially_refunded","refunded","disputed"].includes(order.status) || order.authorId !== row.authorId || order.quoteId !== row.quoteId || order.amountCents !== row.grossCents || order.currency !== "eur")
+    throw new PlatformError(409, "INVOICE_REVIEW", "Incasso non fiscale, non confermato o incoerente: verifica Finance.");
   if (!profile) throw new PlatformError(409, "BILLING_REQUIRED", "Dati di fatturazione mancanti: l'autore deve completarli nella sua area.");
   const [policyRow] = await getDb().select({ taxPolicy: quoteRecords.taxPolicy }).from(quoteRecords).where(eq(quoteRecords.quoteId, row.quoteId));
   const policy = paymentPolicySchema.safeParse(policyRow?.taxPolicy);
