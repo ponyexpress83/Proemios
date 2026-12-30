@@ -1,5 +1,5 @@
-import { approvalUrl, createPayPalOrder, fetchPayPalOrder, capturePayPalOrder, verifyPayPalOrder, verifiedPayPalCapture, verifyPayPalWebhook, paypalSandboxOrdersReady } from "./paypal";
-import { and, eq, desc, sql } from "drizzle-orm";
+import { approvalUrl, createPayPalOrder, fetchPayPalOrder, capturePayPalOrder, verifyPayPalOrder, verifiedPayPalCapture, verifyPayPalWebhook, paypalSandboxOrdersReady, paypalLiveReady, paypalLiveReconciliationReady, paypalMerchantId, type PayPalEnvironment } from "./paypal";
+import { and, eq, desc, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type Stripe from "stripe";
 import { getDb } from "@/db";
@@ -30,7 +30,7 @@ import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { protectMailHtml } from "./mail";
 import { requireBillingProfile, getBillingProfile, type BillingProfile } from "./billing";
 import { queueInvoice, invoiceView, issueQueuedInvoices } from "./invoices";
-import { ficConfigured, ficSendsToSdi } from "./fic";
+import { ficConfigured, ficSendsToSdi, ficIssuanceEnabled } from "./fic";
 import { recordFunnel } from "./funnel";
 import { rescoreForQuote } from "./lead-scoring";
 import { billingProfiles, invoices, projects, tasks, contracts, leadActivities } from "@/db/platform-schema";
@@ -39,6 +39,7 @@ import { commissionBeneficiaries } from "./crm-attribution";
 import { createHandoff } from "./crm-handoff";
 import { emitEvent } from "./crm-relations";
 import { featureEnabled } from "./launch";
+import { PAYPAL_LIVE_TERMS_VERSION, PAYPAL_TERMS_VERSION, paypalLiveTermsApproved } from "@/config/contract-terms";
 
 /**
  * Metodi di pagamento offerti nel Checkout. Vuoto: decide la Dashboard di
@@ -72,9 +73,15 @@ export const checkoutBodySchema = z
     kind: z.enum(["deposit", "balance","full"]).default("deposit"),
   })
   .strict();
+function checkoutPayPalEnvironment(): PayPalEnvironment | null {
+  if (process.env.VERCEL_ENV === "production") return paypalLiveReady() && paypalLiveTermsApproved() && featureEnabled("contracts") && ficIssuanceEnabled() ? "live" : null;
+  return paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED === "1" ? "sandbox" : null;
+}
+const providerFor = (mode: PayPalEnvironment) => mode === "live" ? "paypal_live" as const : "paypal_sandbox" as const;
+const termsFor = (mode: PayPalEnvironment) => mode === "live" ? PAYPAL_LIVE_TERMS_VERSION : PAYPAL_TERMS_VERSION;
 export function checkoutAvailable(mode?: "paypal_full"): boolean {
   if (!featureEnabled("checkout")) return false;
-  if(mode === "paypal_full") return paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED==="1";
+  if(mode === "paypal_full") return checkoutPayPalEnvironment() !== null;
   if (!stripeConfigurato() || !process.env.STRIPE_WEBHOOK_SECRET) return false;
   if (process.env.VERCEL_ENV === "production" && !process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_")) return false;
   return true;
@@ -237,7 +244,7 @@ async function recordPayment(tx: Tx, session: Stripe.Checkout.Session) {
   if (!intent) throw new Error("Missing intent");
   return recordVerifiedPayment(tx,order,intent,session.payment_method_types??[],"stripe");
 }
-async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSelect, intent:string, methods:string[], provider:"stripe"|"paypal_sandbox") {
+async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSelect, intent:string, methods:string[], provider:"stripe"|"paypal_sandbox"|"paypal_live") {
   if(order.status==="paid")return;
   const inserted = await tx
     .insert(ledgerEntries)
@@ -313,12 +320,13 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
           .onConflictDoNothing();
   }
   const importo = `€ ${(order.amountCents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2 })}`;
-  const cosa = order.kind === "full" ? "Pagamento integrale" : order.kind === "deposit" ? "Acconto" : "Saldo";
+  const sandbox = provider === "paypal_sandbox";
+  const cosa = sandbox ? "Pagamento di prova (nessun incasso reale)" : order.kind === "full" ? "Pagamento integrale" : order.kind === "deposit" ? "Acconto" : "Saldo";
   await tx
     .insert(notifications)
     .values({
       userId: order.authorId,
-      title: "Pagamento ricevuto",
+      title: sandbox ? "Pagamento di prova" : "Pagamento ricevuto",
       body: `${cosa} di ${importo} confermato dal servizio di pagamento.`,
       href: `/area-autore?preventivo=${order.quoteId}`,
     });
@@ -327,7 +335,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
     await tx.insert(notifications).values({
       userId: record.acceptedSellerId,
       title: `${cosa} ricevuto`,
-      body: `${importo} incassati sulla proposta ${order.quoteId.slice(0, 8)}.`,
+      body: `${sandbox?"Importo simulato: ":""}${importo} ${sandbox?"di prova":"incassati"} sulla proposta ${order.quoteId.slice(0, 8)}.`,
       href: `/spazio?preventivo=${order.quoteId}`,
     });
     const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, record.acceptedSellerId));
@@ -336,14 +344,14 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
         eventKey: `receipt:${intent}:seller`,
         recipient: seller.email,
         subject: `${cosa} ricevuto · Proemios`,
-        html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${esc(importo)} incassati sulla proposta ${esc(order.quoteId)}.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la proposta</a></p>`)),
+        html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)}.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la proposta</a></p>`)),
       }).onConflictDoNothing();
   }
   await tx.insert(emailOutbox).values({
     eventKey: `receipt:${intent}:team`,
     recipient: destinatarioInterno(),
     subject: `${cosa} ricevuto · ${importo} · Proemios`,
-    html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${esc(importo)} incassati sulla proposta ${esc(order.quoteId)} (${esc(order.tier)}).</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri nello spazio del team</a></p>`)),
+    html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)} (${esc(order.tier)}).</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri nello spazio del team</a></p>`)),
   }).onConflictDoNothing();
   const [author] = await tx
     .select({ email: user.email })
@@ -355,10 +363,10 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
       .values({
         eventKey: `receipt:${intent}`,
         recipient: author.email,
-        subject: "Pagamento ricevuto · Proemios",
+        subject: sandbox ? "Pagamento di prova · Proemios" : "Pagamento ricevuto · Proemios",
         html: await protectMailHtml(impaginaEmail(
-          "Pagamento ricevuto",
-          `<p>Abbiamo ricevuto ${esc(importo)} (${cosa.toLowerCase()}).</p>${projectCreated ? `<p>Il tuo progetto è aperto: il primo passo è caricare il manoscritto e i materiali. <a href="${esc(appOrigin())}/area-autore?progetto=${esc(projectCreated.id)}">Vai al progetto</a>.</p>` : ""}<p><a href="${esc(appOrigin())}/area-autore?preventivo=${esc(order.quoteId)}">Apri la tua area autore</a>: da lì carichi i materiali e segui la lavorazione. La ricevuta di pagamento non sostituisce la fattura.</p>`,
+          sandbox ? "Pagamento di prova" : "Pagamento ricevuto",
+          `<p>${sandbox?"Simulazione senza denaro reale:":"Abbiamo ricevuto"} ${esc(importo)} (${cosa.toLowerCase()}).</p>${projectCreated ? `<p>Il tuo progetto è aperto: il primo passo è caricare il manoscritto e i materiali. <a href="${esc(appOrigin())}/area-autore?progetto=${esc(projectCreated.id)}">Vai al progetto</a>.</p>` : ""}<p><a href="${esc(appOrigin())}/area-autore?preventivo=${esc(order.quoteId)}">Apri la tua area autore</a>: da lì carichi i materiali e segui la lavorazione. La ricevuta di pagamento non sostituisce la fattura.</p>`,
         )),
       })
       .onConflictDoNothing();
@@ -659,9 +667,10 @@ export async function quotePayments(request: Request, actor: Actor, id: string) 
     }),
     accepted: Boolean(access.record.acceptedAt),
     journey: journeyStage(access.record, orders),
-    checkoutAvailable: checkoutAvailable(policy.checkoutMode),
+    checkoutAvailable: checkoutAvailable(policy.checkoutMode) && (policy.checkoutMode !== "paypal_full" || (checkoutPayPalEnvironment() !== null && policy.termsVersion === termsFor(checkoutPayPalEnvironment()!))),
+    paymentEnvironment: policy.checkoutMode === "paypal_full" ? (policy.termsVersion === PAYPAL_TERMS_VERSION ? "sandbox" : "live") : null,
     paymentMode: policy.checkoutMode??"legacy",
-    contractsAvailable: featureEnabled("contracts"),
+    contractsAvailable: featureEnabled("contracts") && (process.env.VERCEL_ENV !== "production" || policy.checkoutMode !== "paypal_full" || (policy.termsVersion === PAYPAL_LIVE_TERMS_VERSION && paypalLiveTermsApproved())),
     vatMode: policy.vatMode,
     vatRateBps: policy.vatRateBps,
     methods: policy.checkoutMode==="paypal_full"?["paypal"]:configuredPaymentMethods(),
@@ -762,11 +771,13 @@ export async function financeExport(actor: Actor) {
   );
 }
 
-/** Checkout PayPal integrale, esclusivamente su anteprima con database di prova e abilitazione esplicita. */
+/** Checkout integrale: sandbox e live non condividono ordini, credenziali o condizioni. */
 async function createAuthorPayPalCheckout(actor:Actor, body:z.infer<typeof checkoutBodySchema>, access:Awaited<ReturnType<typeof quoteAccess>>, policy:z.infer<typeof paymentPolicySchema>) {
-  if(!checkoutAvailable("paypal_full") || process.env.VERCEL_ENV==="production")throw unavailable();
+  const mode=checkoutPayPalEnvironment();
+  if(!checkoutAvailable("paypal_full") || !mode || policy.termsVersion !== termsFor(mode))throw unavailable();
+  const provider=providerFor(mode);
   if(body.kind!=="full" || access.record.paymentPlan)throw new PlatformError(409,"POLICY_REVIEW_REQUIRED","La proposta richiede un pagamento integrale.");
-  const merchantId=process.env.PAYPAL_SANDBOX_MERCHANT_ID!;
+  const merchantId=paypalMerchantId(mode);
   const selected=(access.quote.pacchettiGenerati as QuotePackage[]).find(p=>p.tier===access.record.selectedTier);
   if(!selected)throw notFound();
   const amount=moneyBreakdown(selected.total,policy).grossCents;
@@ -775,61 +786,103 @@ async function createAuthorPayPalCheckout(actor:Actor, body:z.infer<typeof check
     const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,body.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
     if(!fresh?.acceptedAt||fresh.acceptedBy!==actor.id||!contract||contract.withdrawalRequestedAt||contract.orderSheet.amounts.grossCents!==amount||contract.orderSheet.termsVersion!==policy.termsVersion||contract.authorId!==actor.id)throw new PlatformError(409,"POLICY_REVIEW_REQUIRED","Il contratto non corrisponde al pagamento.");
     const existing=await tx.select().from(paymentOrders).where(eq(paymentOrders.quoteId,body.quoteId));
-    if(existing.some(o=>o.paymentProvider!=="paypal_sandbox"||o.kind!=="full"||o.amountCents!==amount||o.status!=="pending"))throw new PlatformError(409,"FINANCE_REVIEW","Verifica lo stato del pagamento con il team.");
+    if(existing.some(o=>o.paymentProvider!==provider||o.kind!=="full"||o.amountCents!==amount||o.status!=="pending"))throw new PlatformError(409,"FINANCE_REVIEW","Verifica lo stato del pagamento con il team.");
     if(existing.length>1)throw new PlatformError(409,"FINANCE_REVIEW","Verifica lo stato del pagamento con il team.");
     if(existing[0])return existing[0];
-    const [created]=await tx.insert(paymentOrders).values({quoteId:body.quoteId,authorId:actor.id,tier:selected.tier,kind:"full",amountCents:amount,paymentProvider:"paypal_sandbox"}).returning();
+    const [created]=await tx.insert(paymentOrders).values({quoteId:body.quoteId,authorId:actor.id,tier:selected.tier,kind:"full",amountCents:amount,paymentProvider:provider}).returning();
     return created!;
   });
   const base=`${appOrigin()}/area-autore/conferma/${order.quoteId}`;
   if(!order.paypalOrderId && Date.now()-order.createdAt.getTime()>5*3600_000)throw new PlatformError(409,"FINANCE_REVIEW","Sessione da verificare prima di riprovare.");
   const binding={orderId:order.id,amountCents:order.amountCents,merchantId};
-  const remote=order.paypalOrderId ? await fetchPayPalOrder(order.paypalOrderId) : await createPayPalOrder(binding,`${base}?pagamento=paypal&ordine=${order.id}`,`${base}?pagamento=annullato`);
+  const remote=order.paypalOrderId ? await fetchPayPalOrder(order.paypalOrderId,mode) : await createPayPalOrder(binding,`${base}?pagamento=paypal&ordine=${order.id}`,`${base}?pagamento=annullato`,mode);
   verifyPayPalOrder(remote,{...binding,paypalOrderId:order.paypalOrderId??undefined});
   if(!order.paypalOrderId) await getDb().update(paymentOrders).set({paypalOrderId:remote.id,updatedAt:new Date()}).where(and(eq(paymentOrders.id,order.id),sql`${paymentOrders.paypalOrderId} is null`));
   if(["APPROVED","COMPLETED"].includes(remote.status))return {url:`${base}?pagamento=paypal&ordine=${order.id}&token=${remote.id}`};
-  return {url:approvalUrl(remote)};
+  return {url:approvalUrl(remote,mode)};
 }
 export async function authorPayPalCapture(request:Request, actor:Actor, orderId:string){
   if(request.method!=="POST")throw notFound();
-  if(!checkoutAvailable("paypal_full") || process.env.VERCEL_ENV==="production")throw unavailable();
+  const mode=checkoutPayPalEnvironment();
+  if(!checkoutAvailable("paypal_full")||!mode)throw unavailable();
+  const provider=providerFor(mode);
   await limitRequest("paypal-capture",actor.id,10,3600);
   const body=await readBody(request,z.object({token:z.string().regex(/^[A-Z0-9-]{1,64}$/i)}).strict());
   const db=getDb();
   const [initial]=await db.select().from(paymentOrders).where(eq(paymentOrders.id,orderId));
-  if(!initial || initial.authorId!==actor.id || initial.paymentProvider!=="paypal_sandbox" || initial.paypalOrderId!==body.token)throw notFound();
+  if(!initial || initial.authorId!==actor.id || initial.paymentProvider!==provider || initial.paypalOrderId!==body.token)throw notFound();
   // Il contratto è bloccato durante la chiamata al provider per non accettare un pagamento dopo un recesso.
   await db.transaction(async tx=>{
     const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,initial.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
     const [order]=await tx.select().from(paymentOrders).where(eq(paymentOrders.id,orderId)).for("update");
-    if(!order||order.authorId!==actor.id||order.paypalOrderId!==body.token||order.paymentProvider!=="paypal_sandbox")throw notFound();
+    if(!order||order.authorId!==actor.id||order.paypalOrderId!==body.token||order.paymentProvider!==provider)throw notFound();
     if(order.status==="paid")return;
-    if(order.status!=="pending"||!contract||contract.authorId!==actor.id||contract.withdrawalRequestedAt||contract.orderSheet.amounts.grossCents!==order.amountCents)throw new PlatformError(409,"FINANCE_REVIEW","Il pagamento richiede una verifica.");
-    const binding={orderId:order.id,amountCents:order.amountCents,merchantId:process.env.PAYPAL_SANDBOX_MERCHANT_ID!,paypalOrderId:body.token};
-    const remote=await capturePayPalOrder(binding);
+    if(order.status!=="pending"||!contract||contract.authorId!==actor.id||contract.withdrawalRequestedAt||contract.orderSheet.amounts.grossCents!==order.amountCents||contract.orderSheet.termsVersion!==termsFor(mode))throw new PlatformError(409,"FINANCE_REVIEW","Il pagamento richiede una verifica.");
+    const binding={orderId:order.id,amountCents:order.amountCents,merchantId:paypalMerchantId(mode),paypalOrderId:body.token};
+    const remote=await capturePayPalOrder(binding,mode);
     const proof=verifiedPayPalCapture(remote,binding);
-    await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],"paypal_sandbox");
+    await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],provider);
   });
-  return json({ok:true,sandbox:true});
+  if(mode==="live")afterResponse(()=>issueQueuedInvoices(3).then(()=>undefined));
+  return json({ok:true,sandbox:mode==="sandbox"});
 }
 
-/** Eventi Sandbox firmati: il dato finanziario proviene da Orders v2, non dal payload. */
+/** Eventi firmati. In live la riconciliazione resta attiva anche a checkout chiuso. */
 export async function authorPayPalWebhook(request:Request) {
-  if(!checkoutAvailable("paypal_full") || process.env.VERCEL_ENV==="production")throw unavailable();
-  const event=await verifyPayPalWebhook(await request.text(),request.headers);
-  if(event.event_type!=="PAYMENT.CAPTURE.COMPLETED")return json({ok:true});
-  const resource=z.object({id:z.string(),supplementary_data:z.object({related_ids:z.object({order_id:z.string()})})}).parse(event.resource);
-  const [initial]=await getDb().select().from(paymentOrders).where(eq(paymentOrders.paypalOrderId,resource.supplementary_data.related_ids.order_id));
-  if(!initial||initial.paymentProvider!=="paypal_sandbox")return json({ok:true});
-  const binding={orderId:initial.id,amountCents:initial.amountCents,merchantId:process.env.PAYPAL_SANDBOX_MERCHANT_ID!,paypalOrderId:initial.paypalOrderId!};
-  const proof=verifiedPayPalCapture(await fetchPayPalOrder(binding.paypalOrderId),binding,resource.id);
-  await getDb().transaction(async tx=>{
-    const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,initial.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
-    const [order]=await tx.select().from(paymentOrders).where(eq(paymentOrders.id,initial.id)).for("update");
-    if(!order||order.paymentProvider!=="paypal_sandbox"||order.paypalOrderId!==proof.orderId||order.amountCents!==proof.amountCents)throw notFound();
-    if(order.status==="paid")return;
-    if(!contract||contract.withdrawalRequestedAt||order.status!=="pending")throw new PlatformError(409,"FINANCE_REVIEW","Pagamento da riconciliare.");
-    await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],"paypal_sandbox");
+  const mode:PayPalEnvironment=process.env.VERCEL_ENV==="production"?"live":"sandbox";
+  if(mode==="live"?!paypalLiveReconciliationReady():!checkoutAvailable("paypal_full"))throw unavailable();
+  const provider=providerFor(mode);
+  const event=await verifyPayPalWebhook(await request.text(),request.headers,mode);
+  const resourceShape=z.object({
+    id:z.string().optional(),supplementary_data:z.object({related_ids:z.object({order_id:z.string().optional(),capture_id:z.string().optional()})}).optional(),
+    disputed_transactions:z.array(z.object({seller_transaction_id:z.string().optional()})).optional(),
   });
-  return json({ok:true});
+  const resource=resourceShape.parse(event.resource);
+  const eventKey=`paypal:${mode}:${event.id}`;
+  if(event.event_type==="PAYMENT.CAPTURE.COMPLETED"){
+    const orderId=resource.supplementary_data?.related_ids.order_id;
+    if(!orderId||!resource.id)throw new PlatformError(409,"FINANCE_REVIEW","Evento di incasso senza riferimento.");
+    const [initial]=await getDb().select().from(paymentOrders).where(eq(paymentOrders.paypalOrderId,orderId));
+    if(!initial||initial.paymentProvider!==provider)return json({ok:true});
+    const binding={orderId:initial.id,amountCents:initial.amountCents,merchantId:paypalMerchantId(mode),paypalOrderId:orderId};
+    const proof=verifiedPayPalCapture(await fetchPayPalOrder(orderId,mode),binding,resource.id);
+    await getDb().transaction(async tx=>{
+      const [seen]=await tx.insert(webhookEvents).values({eventId:eventKey,type:event.event_type}).onConflictDoNothing().returning();
+      if(!seen)return;
+      const [contract]=await tx.select().from(contracts).where(eq(contracts.quoteId,initial.quoteId)).orderBy(desc(contracts.version)).limit(1).for("update");
+      const [order]=await tx.select().from(paymentOrders).where(eq(paymentOrders.id,initial.id)).for("update");
+      if(!order||order.paymentProvider!==provider||order.paypalOrderId!==proof.orderId||order.amountCents!==proof.amountCents)throw notFound();
+      if(order.status==="paid")return;
+      if(!contract||contract.withdrawalRequestedAt||contract.authorId!==order.authorId||contract.orderSheet.amounts.grossCents!==order.amountCents||contract.orderSheet.termsVersion!==termsFor(mode)||order.status!=="pending")throw new PlatformError(409,"FINANCE_REVIEW","Pagamento da riconciliare.");
+      await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],provider);
+    });
+    if(mode==="live")afterResponse(()=>issueQueuedInvoices(3).then(()=>undefined));
+    return json({ok:true});
+  }
+  // Nessuna rettifica automatica da payload: assegnazione a Finance, con
+  // sospensione delle provvigioni e dell'ordine fino a verifica del provider.
+  const adverse=["PAYMENT.CAPTURE.DENIED","PAYMENT.CAPTURE.REFUNDED","PAYMENT.CAPTURE.REVERSED","CUSTOMER.DISPUTE.CREATED","CUSTOMER.DISPUTE.RESOLVED"];
+  if(!adverse.includes(event.event_type))return json({ok:true});
+  const related=resource.supplementary_data?.related_ids;
+  const captureIds=[related?.capture_id,resource.id,...(resource.disputed_transactions??[]).map(t=>t.seller_transaction_id)].filter((id):id is string=>Boolean(id));
+  await getDb().transaction(async tx=>{
+    const [seen]=await tx.insert(webhookEvents).values({eventId:eventKey,type:event.event_type,status:"review_required"}).onConflictDoNothing().returning();
+    if(!seen)return;
+    const matches=await tx.select().from(paymentOrders).where(and(eq(paymentOrders.paymentProvider,provider),or(
+      ...(related?.order_id?[eq(paymentOrders.paypalOrderId,related.order_id)]:[]),
+      ...captureIds.map(id=>eq(paymentOrders.paypalCaptureId,id)),
+      sql`false`
+    ))).for("update");
+    for(const order of matches){
+      await tx.update(paymentOrders).set({status:event.event_type==="CUSTOMER.DISPUTE.CREATED"?"disputed":"review_required",updatedAt:new Date()}).where(eq(paymentOrders.id,order.id));
+      await tx.update(commissions).set({status:"held"}).where(and(eq(commissions.orderId,order.id),eq(commissions.status,"pending")));
+      await emitEvent(tx,"checkout.status_changed",`${eventKey}:${order.id}`,order.quoteId,{quoteId:order.quoteId,orderId:order.id,status:"review_required"});
+    }
+    await tx.insert(emailOutbox).values({
+      eventKey:`finance-review:${eventKey}`,recipient:destinatarioInterno(),
+      subject:`${mode==="sandbox"?"[TEST] ":""}PayPal: verifica finanziaria necessaria · Proemios`,
+      html:await protectMailHtml(impaginaEmail("Verifica PayPal necessaria",`<p>Evento firmato ${esc(event.event_type)}. ${matches.length} ordine/i individuati. Verificare PayPal e Finance prima di autorizzare lavorazioni o provvigioni; nessuna rettifica contabile automatica è stata eseguita.</p>`)),
+    }).onConflictDoNothing();
+  });
+  return json({ok:true,reviewRequired:true});
 }

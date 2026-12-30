@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { getDb } from "@/db";
 import { legalAcceptances } from "@/db/platform-schema";
-import { contractTerms } from "@/config/contract-terms";
+import { contractTerms, PAYPAL_TERMS_VERSION, PAYPAL_LIVE_TERMS_VERSION } from "@/config/contract-terms";
 import { publishedVersion, purchaseDocuments, REGISTRATION_DOCUMENTS } from "@/lib/legal/registry";
 
 type Db = Pick<ReturnType<typeof getDb>, "insert">;
@@ -25,4 +25,4 @@ async function record(db: Db, userId: string, context: "registration" | "purchas
 /** Alla registrazione: termini accettati e informativa presentata (una presa visione, non un consenso). */
 export const recordRegistration = (userId: string, db: Db = getDb()) => record(db, userId, "registration", REGISTRATION_DOCUMENTS.map((id) => publishedVersion(id)));
 /** All'acquisto, nella stessa transazione del contratto: i documenti pubblicati per i servizi scelti. */
-export const recordPurchase = (db: Db, userId: string, contractId: string, services: string[], termsVersion?:string) => record(db, userId, "purchase", purchaseDocuments(services).map(d=>d.id==="condizioni-generali"&&termsVersion === "2026-12-paypal-sandbox-v1" ? {...d,version:termsVersion}:d), contractId);
+export const recordPurchase = (db: Db, userId: string, contractId: string, services: string[], termsVersion?:string) => record(db, userId, "purchase", purchaseDocuments(services).map(d=>d.id==="condizioni-generali"&&(termsVersion === PAYPAL_TERMS_VERSION || termsVersion === PAYPAL_LIVE_TERMS_VERSION) ? {...d,version:termsVersion}:d), contractId);

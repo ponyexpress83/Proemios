@@ -1,8 +1,8 @@
 import { linkLeadsToAuthor } from "./lead-linking";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { PAYPAL_TERMS_VERSION } from "@/config/contract-terms";
-import { paypalSandboxOrdersReady } from "./paypal";
+import { PAYPAL_TERMS_VERSION, PAYPAL_LIVE_TERMS_VERSION, paypalLiveTermsApproved, contractTerms } from "@/config/contract-terms";
+import { paypalSandboxOrdersReady, paypalLiveReady } from "./paypal";
 import { randomBytes } from "node:crypto";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
@@ -106,6 +106,7 @@ export async function resolvePaymentPolicy(): Promise<PaymentPolicy> {
   const saved = paymentPolicySchema.safeParse(await getSetting("payment-policy"));
   const base = saved.success ? saved.data : defaultPaymentPolicy;
   if(paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED==="1") return {...base,checkoutMode:"paypal_full",version:base.version+"-paypal-sandbox-v1",termsVersion:PAYPAL_TERMS_VERSION};
+  if(paypalLiveReady() && paypalLiveTermsApproved()) return {...base,checkoutMode:"paypal_full",version:base.version+"-paypal-live-v1",termsVersion:PAYPAL_LIVE_TERMS_VERSION};
   return base.checkoutMode ? defaultPaymentPolicy : base;
 }
 /** Il catalogo dei servizi aggiuntivi approvato, oppure la proposta iniziale (tutti «su preventivo»). */
@@ -716,6 +717,10 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
         : "Questa è una stima indicativa. Chiedi la proposta definitiva prima di confermare.",
     );
   const policy = { success: true as const, data: await ensureQuotePolicy(access.record) };
+  if (process.env.VERCEL_ENV === "production") {
+    const terms = contractTerms(policy.data.termsVersion);
+    if (terms.version !== policy.data.termsVersion || terms.status !== "approved" || (policy.data.checkoutMode === "paypal_full" && policy.data.termsVersion !== PAYPAL_LIVE_TERMS_VERSION)) throw new PlatformError(503, "FEATURE_OFF", FEATURE_OFF_MESSAGE);
+  }
   if (policy.data.version !== body.policyVersion)
     throw new PlatformError(
       409,

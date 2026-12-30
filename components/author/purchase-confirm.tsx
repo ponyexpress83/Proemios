@@ -23,7 +23,7 @@ type Detail = {
   referente: { name: string } | null;
 };
 type Schedule = { kind: "deposit" | "balance" | "full"; sequence: number; amountCents: number; label: string; status: string; orderId: string | null };
-type Payments = { project: { id: string; stage: string; startedAt: string | null; startCondition: string } | null; contract: { id: string; withdrawn: boolean; pdfUrl: string } | null; plan: { installments: number; kind: string }; schedule: Schedule[]; checkoutAvailable: boolean; contractsAvailable?: boolean; methods: string[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; status: string }[]; invoices: { id: string; kind: string; number: string | null; status: string; grossCents: number }[] };
+type Payments = { project: { id: string; stage: string; startedAt: string | null; startCondition: string } | null; contract: { id: string; withdrawn: boolean; pdfUrl: string } | null; plan: { installments: number; kind: string }; schedule: Schedule[]; checkoutAvailable: boolean; paymentEnvironment?: "sandbox" | "live" | null; contractsAvailable?: boolean; methods: string[]; deposit: { grossCents: number | null; paid: boolean }; balance: { grossCents: number | null; paid: boolean }; orders: { id: string; kind: string; status: string }[]; invoices: { id: string; kind: string; number: string | null; status: string; grossCents: number }[] };
 const cents = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR" }).format(v / 100);
 const euro = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: "always", style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
 const date = (s: string) => new Date(s).toLocaleDateString("it-IT");
@@ -73,7 +73,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrd
     } finally { setBusy(false); }
   }
   const captureStarted=useRef(false);
-  useEffect(()=>{if(payment!=="paypal"||!paypalOrder||!paypalToken||!detail||detail.paymentPolicy?.checkoutMode!=="paypal_full"||captureStarted.current)return;captureStarted.current=true;void run(async()=>{await platformApi(`checkout/${paypalOrder}/capture`,"POST",{token:paypalToken});setNotice("Pagamento di prova verificato: nessun denaro reale.");setReload(x=>x+1);});},[payment,paypalOrder,paypalToken,detail]);
+  useEffect(()=>{if(payment!=="paypal"||!paypalOrder||!paypalToken||!detail||detail.paymentPolicy?.checkoutMode!=="paypal_full"||captureStarted.current)return;captureStarted.current=true;void run(async()=>{const result=await platformApi<{ok:boolean;sandbox:boolean}>(`checkout/${paypalOrder}/capture`,"POST",{token:paypalToken});setNotice(result.sandbox?"Pagamento di prova verificato: nessun denaro reale.":"Pagamento confermato. Trovi l’ordine nella tua area autore.");setReload(x=>x+1);});},[payment,paypalOrder,paypalToken,detail]);
   function choose(next: string) {
     setTier(next);
     if (detail && !detail.record.acceptedAt) platformApi(`quotes/${quoteId}/prefer`, "POST", { tier: next }).catch(() => {});
@@ -95,6 +95,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrd
   if (!detail || !payments || billing === undefined) return <Shell>{error ? <p role="alert" className="platform-error">{error}</p> : <p role="status">Caricamento della proposta…</p>}</Shell>;
   const stage = detail.journey, label = JOURNEY_LABELS[stage];
   const full = detail.paymentPolicy?.checkoutMode==="paypal_full";
+  const sandbox = payments.paymentEnvironment==="sandbox";
   const termsHref = full ? `/termini?version=${detail.terms.version}` as Route : "/termini";
   const policy = detail.paymentPolicy, vat = policy ? (policy.vatMode === "exempt" ? "operazione esente IVA" : `IVA ${policy.vatRateBps / 100}%`) : "";
   const business = (editBilling || !billing ? form.kind : billing.kind) === "business";
@@ -106,7 +107,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrd
       <header className="author-confirm-head">
         <span className={`status-pill ${["paid", "deposit_paid"].includes(stage) ? "peach" : "lavender"}`}>{label.label}</span>
         <h1>{service} · {projectNames[input.projectType] ?? input.projectType}</h1>
-        <p>{full && ["offer","accepted","processing"].includes(stage) ? "Conferma la proposta e procedi al pagamento integrale in ambiente di prova." : label.hint}</p>{full&&<p className="platform-notice">Sandbox PayPal · solo collaudo, nessun denaro reale né documento fiscale.</p>}
+        <p>{full && ["offer","accepted","processing"].includes(stage) ? (sandbox?"Conferma la proposta e procedi al pagamento integrale in ambiente di prova.":"Conferma la proposta e procedi al pagamento tramite PayPal.") : label.hint}</p>{full&&sandbox&&<p className="platform-notice">Sandbox PayPal · solo collaudo, nessun denaro reale né documento fiscale.</p>}
         <ul className="author-confirm-meta">
           <li><FileText size={16} /> {input.wordCount.toLocaleString("it-IT")} parole{input.urgency === "prioritaria" ? " · tempi prioritari" : ""}</li>
           {detail.referente && <li><UserRound size={16} /> Ti segue {detail.referente.name}</li>}
@@ -183,7 +184,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrd
           <label className="author-terms"><input type="checkbox" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /> {CONSENT_TEXTS.marketingEmail} Non incide sul contratto.</label>
           <div className="author-approval">
             <button className="author-cta" disabled={busy || !terms || !sheet}>{payments.checkoutAvailable ? `Ordine con obbligo di pagare: ${cents(full?pkg.money.grossCents:pkg.depositMoney.grossCents)} ora` : "Ordine con obbligo di pagare"} <ArrowRight size={16} /></button>
-            <small>{payments.checkoutAvailable ? (full ? "Pagamento di prova su PayPal: l’incasso è verificato dal server, non dal ritorno alla pagina." : "Pagamento sulla pagina sicura di Stripe con i metodi disponibili. La conferma arriva da Stripe, non dal ritorno a questa pagina.") : "Il pagamento online non è ancora attivo: dopo l’accettazione il team ti indica come procedere."}</small>
+            <small>{payments.checkoutAvailable ? (full ? (sandbox?"Pagamento di prova su PayPal, senza denaro reale.":"Pagamento su PayPal; l’incasso è verificato dal server.") : "Pagamento sulla pagina sicura di Stripe con i metodi disponibili. La conferma arriva da Stripe, non dal ritorno a questa pagina.") : "Il pagamento online non è ancora attivo: dopo l’accettazione il team ti indica come procedere."}</small>
           </div>
         </form>
       )}

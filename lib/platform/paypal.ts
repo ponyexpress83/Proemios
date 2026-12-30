@@ -36,16 +36,19 @@ export function paypalSandboxReady() {
   return paypalSandboxOrdersReady() && Boolean(process.env.PAYPAL_SANDBOX_WEBHOOK_ID);
 }
 /** Live è impossibile da attivare in anteprima, e richiede una configurazione separata e completa. */
-export function paypalLiveReady() {
-  return process.env.VERCEL_ENV === "production" && process.env.PAYPAL_LIVE_CHECKOUT_ENABLED === "1" &&
+export function paypalLiveReconciliationReady() {
+  return process.env.VERCEL_ENV === "production" && process.env.PROEMIOS_TEST_RUN !== "1" &&
     Boolean(process.env.PAYPAL_LIVE_CLIENT_ID && process.env.PAYPAL_LIVE_CLIENT_SECRET && process.env.PAYPAL_LIVE_MERCHANT_ID && process.env.PAYPAL_LIVE_WEBHOOK_ID);
+}
+export function paypalLiveReady() {
+  return paypalLiveReconciliationReady() && process.env.PAYPAL_LIVE_CHECKOUT_ENABLED === "1";
 }
 function config(mode: PayPalEnvironment) {
   if (mode === "sandbox") {
     if (!paypalSandboxOrdersReady()) throw unavailable();
     return { clientId: process.env.PAYPAL_SANDBOX_CLIENT_ID!, secret: process.env.PAYPAL_SANDBOX_CLIENT_SECRET!, webhookId: process.env.PAYPAL_SANDBOX_WEBHOOK_ID!, merchantId: process.env.PAYPAL_SANDBOX_MERCHANT_ID! };
   }
-  if (!paypalLiveReady()) throw unavailable();
+  if (!paypalLiveReconciliationReady()) throw unavailable();
   return { clientId: process.env.PAYPAL_LIVE_CLIENT_ID!, secret: process.env.PAYPAL_LIVE_CLIENT_SECRET!, webhookId: process.env.PAYPAL_LIVE_WEBHOOK_ID!, merchantId: process.env.PAYPAL_LIVE_MERCHANT_ID! };
 }
 export function paypalMerchantId(mode: PayPalEnvironment) { return config(mode).merchantId; }
@@ -110,6 +113,7 @@ async function paypal(mode: PayPalEnvironment, path: string, method: "GET" | "PO
   return response.json();
 }
 export async function createPayPalOrder(binding: PayPalBinding, returnUrl: string, cancelUrl: string, mode: PayPalEnvironment = "sandbox") {
+  if (mode === "live" && !paypalLiveReady()) throw unavailable();
   const c = config(mode);
   if (!z.string().uuid().safeParse(binding.orderId).success || binding.merchantId !== c.merchantId) mismatch();
   const result = orderSchema.parse(await paypal(mode, "/v2/checkout/orders", "POST", JSON.stringify({
@@ -124,6 +128,7 @@ export async function fetchPayPalOrder(paypalId: string, mode: PayPalEnvironment
   return orderSchema.parse(await paypal(mode, `/v2/checkout/orders/${id.parse(paypalId)}`, "GET"));
 }
 export async function capturePayPalOrder(binding: PayPalBinding & { paypalOrderId: string }, mode: PayPalEnvironment = "sandbox") {
+  if (mode === "live" && !paypalLiveReady()) throw unavailable();
   const before = await fetchPayPalOrder(binding.paypalOrderId, mode);
   verifyPayPalOrder(before, binding);
   if (before.status === "COMPLETED") return before;
@@ -134,7 +139,7 @@ export async function capturePayPalOrder(binding: PayPalBinding & { paypalOrderI
   return result;
 }
 export async function verifyPayPalWebhook(raw: string, headers: Headers, mode: PayPalEnvironment = "sandbox") {
-  if (mode === "sandbox" ? !paypalSandboxReady() : !paypalLiveReady()) throw unavailable();
+  if (mode === "sandbox" ? !paypalSandboxReady() : !paypalLiveReconciliationReady()) throw unavailable();
   const c = config(mode);
   if (raw.length > 1_000_000) throw new PlatformError(413, "TOO_LARGE", "Richiesta troppo grande.");
   const required = ["auth-algo", "cert-url", "transmission-id", "transmission-sig", "transmission-time"] as const;
