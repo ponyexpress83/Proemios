@@ -43,6 +43,7 @@ const PATH_COPY: Record<PurchasePath, string> = {
 export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrder, paypalToken }: { quoteId: string; user: { id: string; name: string; email: string }; initialTier?: string; payment?: string; paypalOrder?:string; paypalToken?:string }) {
   const [detail, setDetail] = useState<Detail | null>(null), [payments, setPayments] = useState<Payments | null>(null), [billing, setBilling] = useState<Billing | null | undefined>(undefined);
   const [tier, setTier] = useState<string | null>(null), [terms, setTerms] = useState(false), [sheet, setSheet] = useState(false), [earlyStart, setEarlyStart] = useState(false), [marketing, setMarketing] = useState(false), [editBilling, setEditBilling] = useState(false), [form, setForm] = useState<Billing>(emptyBilling(user.name));
+  const [withdrawalOpen, setWithdrawalOpen] = useState(false), [withdrawalNote, setWithdrawalNote] = useState("");
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [busy, setBusy] = useState(false), [missing, setMissing] = useState(false), [reload, setReload] = useState(0), [note, setNote] = useState("");
   useEffect(() => {
     if (payment === "annullato") setNotice("Se hai annullato il pagamento, puoi riprenderlo da qui. Lo stato dipende dalla conferma del provider.");
@@ -216,10 +217,31 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrd
           <div className="author-approval">
             <a className="author-cta" href={detail.contract.pdfUrl}><FileText size={16} /> Scarica il contratto (PDF)</a>
             {detail.contract.consumer && !detail.contract.withdrawalRequestedAt && detail.contract.withdrawalDeadline && new Date(detail.contract.withdrawalDeadline).getTime() > Date.now() && (
-              <button type="button" className="author-text-link" disabled={busy} onClick={() => { if (window.confirm("Confermi di voler recedere dal contratto? Il team ti scriverà per il rimborso dovuto.")) run(async () => { await platformApi(`contracts/${detail.contract!.id}/withdraw`, "POST", {}); setNotice("Recesso registrato: riceverai una conferma via email."); setReload((x) => x + 1); }); }}>Recedi dal contratto (entro il {date(detail.contract.withdrawalDeadline)}) →</button>
+              <button type="button" className="author-text-link" aria-expanded={withdrawalOpen} aria-controls="withdrawal-declaration" disabled={busy} onClick={() => setWithdrawalOpen(open => !open)}>Recedere dal contratto qui (entro il {date(detail.contract.withdrawalDeadline)}) →</button>
             )}
             {detail.contract.withdrawalRequestedAt && <small>Recesso richiesto il {date(detail.contract.withdrawalRequestedAt)}.</small>}
           </div>
+          {withdrawalOpen && detail.contract.consumer && !detail.contract.withdrawalRequestedAt && detail.contract.withdrawalDeadline && new Date(detail.contract.withdrawalDeadline).getTime() > Date.now() && (
+            <form id="withdrawal-declaration" className="platform-form mt-6" onSubmit={(event) => {
+              event.preventDefault();
+              run(async () => {
+                await platformApi(`contracts/${detail.contract!.id}/withdraw`, "POST", { ...(withdrawalNote.trim() ? { note: withdrawalNote.trim() } : {}) });
+                setWithdrawalOpen(false);
+                setWithdrawalNote("");
+                setNotice("Dichiarazione di recesso ricevuta. Riceverai per email la ricevuta con data, ora e contenuto della richiesta.");
+                setReload(x => x + 1);
+              });
+            }}>
+              <h3>Conferma la dichiarazione di recesso</h3>
+              <p>Richiedente: {user.name}<br/>Contratto: {detail.contract.id}</p>
+              <p>Con la conferma dichiari di voler recedere da questo contratto. Nessuna motivazione è obbligatoria.</p>
+              <label>Nota facoltativa<textarea value={withdrawalNote} maxLength={2000} onChange={event => setWithdrawalNote(event.target.value)} rows={3}/></label>
+              <div className="author-approval">
+                <button type="submit" className="author-cta" disabled={busy}>Conferma il recesso</button>
+                <button type="button" className="author-text-link" disabled={busy} onClick={() => setWithdrawalOpen(false)}>Annulla</button>
+              </div>
+            </form>
+          )}
         </article>
       )}
     </Shell>
