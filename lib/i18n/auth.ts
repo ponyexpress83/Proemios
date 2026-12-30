@@ -4,7 +4,7 @@ const strings = {
   language: ["Lingua","Language","Langue","Idioma","Sprache"],
   writer: ["IL TUO SPAZIO","WRITER SPACE","ESPACE AUTEUR","ESPACIO DE AUTOR","AUTORENBEREICH"],
   loginAuthor: ["Bentornato, autore.","Welcome back, writer.","Bienvenue dans votre espace auteur.","Te damos la bienvenida a tu espacio de autor.","Willkommen zurück im Autorenbereich."],
-  loginStaff: ["Il tuo lavoro, nello stesso posto.","Your team workspace.","Votre espace de travail.","Tu espacio de trabajo.","Ihr Team-Arbeitsbereich."],
+  loginStaff: ["Accedi al team.","Team sign-in.","Accès équipe.","Acceso del equipo.","Team-Anmeldung."],
   loginPartner: ["Accesso partner Proemios","Proemios partner sign-in","Connexion partenaire Proemios","Acceso de socios Proemios","Proemios-Partnerzugang"],
   register: ["Il tuo libro inizia qui.","Your book starts here.","Votre livre commence ici.","Tu libro empieza aquí.","Hier beginnt Ihr Buch."],
   reset: ["Recupera l’accesso.","Recover your access.","Récupérez votre accès.","Recupera el acceso.","Zugang wiederherstellen."],

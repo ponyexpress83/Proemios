@@ -5,7 +5,7 @@ import type { Route } from "next";
 import { authClient } from "@/lib/auth-client";
 import { LOCALES, LOCALE_LABELS, LOCALE_PREFERENCE_KEY, parseLocale, type Locale } from "@/lib/i18n/locales";
 import { authMessages, type AuthMessageKey } from "@/lib/i18n/auth";
-import { REALM_HOME, REALM_LOGIN, realmFor, safeReturnPath } from "@/lib/platform/realms";
+import { REALM_HOME, REALM_LOGIN, realmFor, safeReturnPath, credentialDestination } from "@/lib/platform/realms";
 type Mode = "login" | "register" | "reset" | "new-password" | "challenge";
 /**
  * Accesso e registrazione. Il percorso di acquisto passa da qui: il parametro
@@ -63,7 +63,7 @@ export function AuthForm({
   const resetPath = `/recupera-accesso${realm !== "author" ? `?area=${realm}` : ""}`;
   const loginPath = REALM_LOGIN[realm];
   async function destinationFor(): Promise<string> {
-    if (ritorno) return ritorno;
+    if (ritorno) return credentialDestination(realm, ritorno);
     try {
       const response = await fetch("/api/platform/me", { credentials: "same-origin", cache: "no-store" });
       if (response.ok) {
@@ -125,7 +125,8 @@ export function AuthForm({
         result = backup
           ? await authClient.twoFactor.verifyBackupCode({ code: String(data.get("code")), disableSession: false })
           : await authClient.twoFactor.verifyTotp({ code: String(data.get("code")), trustDevice: false });
-      else result = await authClient.signIn.email({ email: address, password, rememberMe: !team, callbackURL: `${REALM_LOGIN[realm]}?verificata=1${ritorno ? `&ritorno=${encodeURIComponent(ritorno)}` : ""}` });
+      // Better Auth redirects automatically when callbackURL is present. Point it at the guarded destination, not back at the sign-in form.
+      else result = await authClient.signIn.email({ email: address, password, rememberMe: !team, callbackURL: credentialDestination(realm, ritorno) });
       if (result.error) {
         if (mode === "register" && /ALREADY_EXISTS/i.test(result.error.code ?? "")) {
           setExisting(address);
@@ -148,7 +149,7 @@ export function AuthForm({
       else if (mode === "new-password") setNotice("passwordUpdated");
       else if (mode === "challenge") window.location.assign(await destinationFor());
       else if ("twoFactorRedirect" in (result.data ?? {}))
-        window.location.assign(`/verifica-accesso${ritorno ? `?ritorno=${encodeURIComponent(ritorno)}` : ""}`);
+        window.location.assign(`/verifica-accesso?area=${realm}${ritorno ? `&ritorno=${encodeURIComponent(ritorno)}` : ""}`);
       else window.location.assign(await destinationFor());
     } catch {
       setError("unavailable");

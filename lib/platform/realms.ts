@@ -44,3 +44,20 @@ export function staffReturnPath(params: URLSearchParams): string {
   const tab = params.get("tab");
   return tab && /^[a-z0-9_-]{1,48}$/i.test(tab) ? `/area-team?tab=${tab}` : "/area-team";
 }
+
+/** A successful credential login must never point back to an authentication form. */
+export function credentialDestination(realm: Realm, candidate?: string | null): string {
+  const valid = safeReturnPath(candidate);
+  const pathname = valid?.split("?")[0];
+  const authPaths = ["/accedi", "/accesso-team", "/accesso-partner", "/registrati", "/recupera-accesso", "/nuova-password", "/verifica-accesso"];
+  if (!valid || !pathname || authPaths.includes(pathname)) return REALM_HOME[realm];
+  // For team and partner accounts, keep the target within the requested realm.
+  if (realm !== "author" && pathname !== REALM_HOME[realm] && !pathname.startsWith(REALM_HOME[realm] + "/")) return REALM_HOME[realm];
+  return valid;
+}
+export function securityPath(realm: Realm): string {
+  return realm === "author" ? "/sicurezza" : "/sicurezza?area=" + realm;
+}
+export function securityRealm(value: unknown): Realm {
+  return value === "staff" || value === "partner" ? value : "author";
+}

@@ -9,8 +9,9 @@ export function middleware(request:NextRequest){
   return NextResponse.redirect(new URL(staffReturnPath(request.nextUrl.searchParams),request.url));
  }
  if(PROTECTED.some(p=>path===p||path.startsWith(p+"/"))&&!authenticated){
-  const staff=path.startsWith("/area-team")||path.startsWith("/admin");
-  const dest=staff?"/accesso-team":path.startsWith("/partner")?"/accesso-partner":"/accedi";
+  const securityArea=path==="/sicurezza"?request.nextUrl.searchParams.get("area"):null;
+  const staff=path.startsWith("/area-team")||path.startsWith("/admin")||securityArea==="staff";
+  const dest=staff?"/accesso-team":(path.startsWith("/partner")||securityArea==="partner")?"/accesso-partner":"/accedi";
   const login = new URL(dest,request.url);
   if(staff) login.searchParams.set("ritorno",staffReturnPath(request.nextUrl.searchParams));
   // Conserva soltanto il percorso interno e il riferimento di analisi valido.
