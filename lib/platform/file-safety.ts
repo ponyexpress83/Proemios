@@ -7,12 +7,14 @@
  * Non è un antivirus: non riconosce malware noto né file costruiti per
  * sfruttare un difetto del programma che li apre. Riduce il rischio togliendo
  * i veicoli più comuni. L'antivirus esterno (`FILE_SCANNER_URL`) resta il
- * controllo completo; `UPLOAD_ALLOW_INSPECTED=1` è la scelta esplicita di
- * accettare i file ispezionati anche senza antivirus.
+ * controllo completo. `UPLOAD_ALLOW_INSPECTED=1` è ammesso esclusivamente
+ * fuori dalla produzione, per il collaudo con documenti sintetici.
  */
 import JSZip from "jszip";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFObject } from "pdf-lib";
 import { PlatformError } from "./http";
+import { scannerConfigured } from "./scanner-config";
+export { scannerConfigured };
 
 /** Oltre questa dimensione un PDF non viene analizzato qui: serve l'antivirus. */
 export const PDF_INSPECTION_MAX_BYTES = 30 * 1024 * 1024;
@@ -105,12 +107,9 @@ export async function inspectActiveContent(mime: string, bytes: Uint8Array): Pro
   return { inspected: true, findings: [] };
 }
 
-export function scannerConfigured() {
-  return Boolean(process.env.FILE_SCANNER_URL && process.env.FILE_SCANNER_TOKEN);
-}
-/** Scelta esplicita: senza antivirus si accettano i file che superano il controllo dei contenuti attivi. */
+/** L’ispezione strutturale da sola non è sufficiente con clienti reali. */
 export function inspectedUploadsAllowed() {
-  return process.env.UPLOAD_ALLOW_INSPECTED === "1";
+  return process.env.VERCEL_ENV !== "production" && process.env.UPLOAD_ALLOW_INSPECTED === "1";
 }
 /** DOCX e PDF si possono caricare se c'è l'antivirus o se è stata fatta la scelta esplicita. */
 export function binaryUploadsAvailable() {
