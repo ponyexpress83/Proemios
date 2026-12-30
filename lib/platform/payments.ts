@@ -40,6 +40,7 @@ import { createHandoff } from "./crm-handoff";
 import { emitEvent } from "./crm-relations";
 import { featureEnabled } from "./launch";
 import { PAYPAL_LIVE_TERMS_VERSION, PAYPAL_TERMS_VERSION, paypalLiveTermsApproved } from "@/config/contract-terms";
+import { sendConfirmedConversion, validAdsGrant } from "./openai-ads";
 
 /**
  * Metodi di pagamento offerti nel Checkout. Vuoto: decide la Dashboard di
@@ -807,7 +808,7 @@ export async function authorPayPalCapture(request:Request, actor:Actor, orderId:
   if(!checkoutAvailable("paypal_full")||!mode)throw unavailable();
   const provider=providerFor(mode);
   await limitRequest("paypal-capture",actor.id,10,3600);
-  const body=await readBody(request,z.object({token:z.string().regex(/^[A-Z0-9-]{1,64}$/i)}).strict());
+  const body=await readBody(request,z.object({token:z.string().regex(/^[A-Z0-9-]{1,64}$/i),adsConsent:z.unknown().optional()}).strict());
   const db=getDb();
   const [initial]=await db.select().from(paymentOrders).where(eq(paymentOrders.id,orderId));
   if(!initial || initial.authorId!==actor.id || initial.paymentProvider!==provider || initial.paypalOrderId!==body.token)throw notFound();
@@ -823,7 +824,18 @@ export async function authorPayPalCapture(request:Request, actor:Actor, orderId:
     const proof=verifiedPayPalCapture(remote,binding);
     await recordVerifiedPayment(tx,order,`paypal:${proof.captureId}`,["paypal"],provider);
   });
-  if(mode==="live")afterResponse(()=>issueQueuedInvoices(3).then(()=>undefined));
+  if(mode==="live"){
+    afterResponse(()=>issueQueuedInvoices(3).then(()=>undefined));
+    // The browser supplies its current session-specific grant on the return
+    // from PayPal. Never persist the click identifier on the author's record.
+    // Webhook-only payments without the grant are intentionally not sent.
+    if(validAdsGrant(body.adsConsent)){
+      const [verified]=await db.select({id:paymentOrders.id,amount:paymentOrders.amountCents,at:ledgerEntries.createdAt})
+        .from(paymentOrders).innerJoin(ledgerEntries,and(eq(ledgerEntries.orderId,paymentOrders.id),eq(ledgerEntries.kind,"payment"),eq(ledgerEntries.reference,sql`'paypal:' || ${paymentOrders.paypalCaptureId}`),eq(ledgerEntries.amountCents,paymentOrders.amountCents),eq(ledgerEntries.currency,paymentOrders.currency)))
+        .where(and(eq(paymentOrders.id,orderId),eq(paymentOrders.authorId,actor.id),eq(paymentOrders.paymentProvider,"paypal_live"),eq(paymentOrders.status,"paid"),eq(paymentOrders.currency,"eur"))).limit(1);
+      if(verified)afterResponse(()=>sendConfirmedConversion({kind:"order_created",eventKey:verified.id,at:verified.at.getTime(),capturedCents:verified.amount},body.adsConsent));
+    }
+  }
   return json({ok:true,sandbox:mode==="sandbox"});
 }
 

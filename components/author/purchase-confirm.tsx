@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CONSENT_TEXTS } from "@/config/consent-texts";
+import { readAdsMeasurementGrant } from "@/lib/ads-measurement-client";
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowRight, Check, Clock3, CreditCard, FileText, ShieldCheck, UserRound } from "lucide-react";
@@ -73,7 +74,7 @@ export function PurchaseConfirm({ quoteId, user, initialTier, payment, paypalOrd
     } finally { setBusy(false); }
   }
   const captureStarted=useRef(false);
-  useEffect(()=>{if(payment!=="paypal"||!paypalOrder||!paypalToken||!detail||detail.paymentPolicy?.checkoutMode!=="paypal_full"||captureStarted.current)return;captureStarted.current=true;void run(async()=>{const result=await platformApi<{ok:boolean;sandbox:boolean}>(`checkout/${paypalOrder}/capture`,"POST",{token:paypalToken});setNotice(result.sandbox?"Pagamento di prova verificato: nessun denaro reale.":"Pagamento confermato. Trovi l’ordine nella tua area autore.");setReload(x=>x+1);});},[payment,paypalOrder,paypalToken,detail]);
+  useEffect(()=>{if(payment!=="paypal"||!paypalOrder||!paypalToken||!detail||detail.paymentPolicy?.checkoutMode!=="paypal_full"||captureStarted.current)return;captureStarted.current=true;void run(async()=>{const result=await platformApi<{ok:boolean;sandbox:boolean}>(`checkout/${paypalOrder}/capture`,"POST",{token:paypalToken,adsConsent:readAdsMeasurementGrant()});setNotice(result.sandbox?"Pagamento di prova verificato: nessun denaro reale.":"Pagamento confermato. Trovi l’ordine nella tua area autore.");setReload(x=>x+1);});},[payment,paypalOrder,paypalToken,detail]);
   function choose(next: string) {
     setTier(next);
     if (detail && !detail.record.acceptedAt) platformApi(`quotes/${quoteId}/prefer`, "POST", { tier: next }).catch(() => {});
