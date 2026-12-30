@@ -8,6 +8,9 @@ import { Colophon } from "@/components/layout/colophon";
 import { WhatsappButton } from "@/components/marketing/whatsapp-button";
 export function SiteChrome({ children, analysisReady = false, accountsReady = false }: { children: ReactNode; analysisReady?: boolean; accountsReady?: boolean }) {
   const pathname = usePathname();
+  // Auth is intentionally free of marketing navigation and overlays. In future
+  // the same standalone shell is served on the dedicated writer/team hosts.
+  if (["/accedi","/accesso-team","/accesso-partner","/registrati","/recupera-accesso","/nuova-password","/verifica-accesso","/sicurezza"].includes(pathname)) return <div className="proemios-public"><main id="contenuto" className="editorial-content">{children}</main></div>;
   if (["/area-autore","/area-team","/spazio","/admin"].some(p=>pathname.startsWith(p))) return <div className="proemios-public">{children}</div>;
   if (pathname.startsWith("/admin"))
     return (
