@@ -4,12 +4,14 @@ import Link from "next/link";
 import { actorFromHeaders } from "./access";
 import { PlatformError } from "./http";
 import { authConfigured } from "./config";
-export async function pageActor() {
+import { REALM_LOGIN, type Realm } from "./realms";
+import type { Route } from "next";
+export async function pageActor(realm: Realm = "author") {
   if (!authConfigured()) return null;
   try {
     return await actorFromHeaders(await headers(), { allowUnenrolled: true });
   } catch (e) {
-    if (e instanceof PlatformError && [401, 403].includes(e.status)) redirect("/accedi");
+    if (e instanceof PlatformError && [401, 403].includes(e.status)) redirect(REALM_LOGIN[realm] as Route);
     throw e;
   }
 }

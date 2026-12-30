@@ -338,7 +338,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
       userId: record.acceptedSellerId,
       title: `${cosa} ricevuto`,
       body: `${sandbox?"Importo simulato: ":""}${importo} ${sandbox?"di prova":"incassati"} sulla proposta ${order.quoteId.slice(0, 8)}.`,
-      href: `/spazio?preventivo=${order.quoteId}`,
+      href: `/area-team?preventivo=${order.quoteId}`,
     });
     const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, record.acceptedSellerId));
     assignedSellerEmail = seller?.email ?? null;
@@ -347,14 +347,14 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
         eventKey: `receipt:${intent}:seller`,
         recipient: seller.email,
         subject: `${cosa} ricevuto · Proemios`,
-        html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)}.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la proposta</a></p>`)),
+        html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)}.</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(order.quoteId)}">Apri la proposta</a></p>`)),
       }).onConflictDoNothing();
   }
   await tx.insert(emailOutbox).values({
     eventKey: `receipt:${intent}:team`,
     recipient: destinatarioInterno(),
     subject: `${cosa} ricevuto · ${importo} · Proemios`,
-    html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)} (${esc(order.tier)}).</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri nello spazio del team</a></p>`)),
+    html: await protectMailHtml(impaginaEmail(`${cosa} ricevuto`, `<p>${sandbox?"Importo simulato: ":""}${esc(importo)} ${sandbox?"di prova":"incassati"} sulla proposta ${esc(order.quoteId)} (${esc(order.tier)}).</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(order.quoteId)}">Apri nello spazio del team</a></p>`)),
   }).onConflictDoNothing();
   const receiptCopies = destinatariCommerciali().filter(recipient =>
     recipient.toLowerCase() !== destinatarioInterno().toLowerCase() &&
@@ -364,7 +364,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
     await tx.insert(emailOutbox).values({
       eventKey: `receipt:${intent}:team:copy:${i}`, recipient,
       subject: `${cosa} ricevuto · Proemios`,
-      html: await protectMailHtml(impaginaEmail("Pagamento confermato", `<p>${sandbox ? "Pagamento di prova: nessun incasso reale." : "Un pagamento è stato confermato."}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la proposta nello spazio commerciale</a></p>`)),
+      html: await protectMailHtml(impaginaEmail("Pagamento confermato", `<p>${sandbox ? "Pagamento di prova: nessun incasso reale." : "Un pagamento è stato confermato."}</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(order.quoteId)}">Apri la proposta nello spazio commerciale</a></p>`)),
     }).onConflictDoNothing();
   }
   const [author] = await tx
@@ -400,7 +400,7 @@ async function recordVerifiedPayment(tx:Tx, order:typeof paymentOrders.$inferSel
       await tx.insert(emailOutbox).values({
         eventKey: `order-created:${projectCreated.id}:team:${i}`, recipient,
         subject: sandbox ? "Nuovo ordine di prova · Proemios" : "Nuovo ordine · Proemios",
-        html: await protectMailHtml(impaginaEmail("Nuovo ordine", `<p>${sandbox ? "È stato creato un ordine di prova, senza denaro reale." : "Un nuovo ordine pagato è pronto per il team."}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(order.quoteId)}">Apri la scheda nello spazio commerciale</a></p>`)),
+        html: await protectMailHtml(impaginaEmail("Nuovo ordine", `<p>${sandbox ? "È stato creato un ordine di prova, senza denaro reale." : "Un nuovo ordine pagato è pronto per il team."}</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(order.quoteId)}">Apri la scheda nello spazio commerciale</a></p>`)),
       }).onConflictDoNothing();
     }
   }
@@ -443,7 +443,7 @@ async function ensureProject(tx: Tx, input: { quoteId: string; authorId: string;
   // Conferma e primo compito subito: l'autore sa cosa fare senza aspettare il team.
   await tx.insert(tasks).values({ projectId: project.id, assignedTo: input.authorId, createdBy: input.authorId, title: "Carica il manoscritto e i materiali nell'area autore", internal: false, dueAt: new Date(Date.now() + 7 * 86400_000) });
   await tx.insert(notifications).values({ userId: input.authorId, title: "Il tuo progetto è aperto", body: started ? "Carica il manoscritto e i materiali: la lavorazione parte da lì." : "Carica intanto il manoscritto: la lavorazione parte con il saldo, come previsto per questo servizio.", href: `/area-autore?progetto=${project.id}` });
-  if (input.referentId) await tx.insert(notifications).values({ userId: input.referentId, title: "Nuovo progetto da seguire", body: `${author?.name ?? "L'autore"} ha pagato: il progetto è aperto in fase materiali.`, href: `/spazio?progetto=${project.id}` });
+  if (input.referentId) await tx.insert(notifications).values({ userId: input.referentId, title: "Nuovo progetto da seguire", body: `${author?.name ?? "L'autore"} ha pagato: il progetto è aperto in fase materiali.`, href: `/area-team?progetto=${project.id}` });
   // Pacchetto di passaggio alla produzione: una volta sola, dai fatti registrati (contratto, ordine, incasso).
   await createHandoff(tx, project.id);
   return project;

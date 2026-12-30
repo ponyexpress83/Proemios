@@ -59,7 +59,7 @@ async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, tit
   if (!sellerId) return;
   const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId));
   const suppressEmail = !!seller && recipients.some(recipient => recipient.toLowerCase() === seller.email.toLowerCase());
-  await notify(tx, sellerId, "lead_assigned", { title, body, href: `/spazio?lead=${leadId}`, key: leadId, suppressEmail });
+  await notify(tx, sellerId, "lead_assigned", { title, body, href: `/area-team?lead=${leadId}`, key: leadId, suppressEmail });
 }
 /** Copia di servizio al titolare, senza duplicare la notifica alla casella commerciale. */
 async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null, recipients = destinatariCommerciali()) {
@@ -69,7 +69,7 @@ async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null, reci
   if (seller?.email.toLowerCase() === owner) return;
   await tx.insert(emailOutbox).values({
     eventKey: `lead:${leadId}:owner`, recipient: owner, subject: "Nuova richiesta sul sito · Proemios",
-    html: await protectMailHtml(impaginaEmail("Nuova richiesta", `<p>Una nuova richiesta è stata acquisita. <a href="${esc(appOrigin())}/spazio?lead=${esc(leadId)}">Aprila nello spazio commerciale</a>.</p>`)),
+    html: await protectMailHtml(impaginaEmail("Nuova richiesta", `<p>Una nuova richiesta è stata acquisita. <a href="${esc(appOrigin())}/area-team?lead=${esc(leadId)}">Aprila nello spazio commerciale</a>.</p>`)),
   }).onConflictDoNothing();
 }
 /** Ricezione automatica anche durante le festività, senza promettere orari non verificati. */
@@ -250,7 +250,7 @@ export async function publicQuote(request: Request) {
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
-          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso scelto (${esc(selected.name)}): ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${esc(followup.nextAction)}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
+          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso scelto (${esc(selected.name)}): ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${esc(followup.nextAction)}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/area-team?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
         ),
       },
     ].flatMap(m => m.eventKey.endsWith(":team") ? destinatariCommerciali().map((recipient, i) => ({ ...m, recipient, eventKey: i === 0 ? m.eventKey : `${m.eventKey}:copy:${i}` })) : [m]).map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
@@ -359,7 +359,7 @@ export async function publicContact(request: Request, agency = false) {
         subject: consulenza ? `Richiesta di consulenza (${CONSULTATION_LABELS[consulenza]}) · Proemios` : stats ? "Report analisi gratuita · Proemios" : "Nuovo contatto · Proemios",
         html: impaginaEmail(
           consulenza ? "Richiesta di consulenza" : stats ? "Report dell'analisi gratuita" : "Nuovo contatto",
-          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
+          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/area-team?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
         ),
       },
     ].flatMap(m => !assistenza && m.eventKey.endsWith(":team") ? destinatariCommerciali().map((recipient, i) => ({ ...m, recipient, eventKey: i === 0 ? m.eventKey : `${m.eventKey}:copy:${i}` })) : [m]).map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));

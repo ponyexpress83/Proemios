@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allowedIn, realmFor, safeReturnPath, REALM_HOME } from "@/lib/platform/realms";
+import { allowedIn, realmFor, safeReturnPath, staffReturnPath, REALM_HOME } from "@/lib/platform/realms";
 
 describe("one destination per person", () => {
   it("sends the team to its workspace, partners to theirs and authors to the author area", () => {
@@ -28,5 +28,17 @@ describe("one destination per person", () => {
     expect(safeReturnPath("/path\\evil")).toBeNull();
     expect(safeReturnPath("javascript:alert(1)")).toBeNull();
     expect(safeReturnPath(null)).toBeNull();
+  });
+});
+
+describe("staff email links", () => {
+  const id = "63edc52c-d33e-4f28-a915-bd9a514f6e3f";
+  it("preserves staff resource selectors", () => {
+    for (const key of ["lead", "preventivo", "progetto"]) expect(staffReturnPath(new URLSearchParams({ [key]: id }))).toBe(`/area-team?${key}=${id}`);
+    expect(staffReturnPath(new URLSearchParams({ tab: "approvals" }))).toBe("/area-team?tab=approvals");
+  });
+  it("drops unsafe and malformed return parameters", () => {
+    expect(staffReturnPath(new URLSearchParams({ lead: "https://evil.example", ritorno: "//evil.example" }))).toBe("/area-team");
+    expect(staffReturnPath(new URLSearchParams({ tab: "../admin" }))).toBe("/area-team");
   });
 });

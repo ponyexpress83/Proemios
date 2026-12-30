@@ -1,11 +1,18 @@
 import { NextResponse,type NextRequest } from "next/server";
+import { staffReturnPath } from "./lib/platform/realms";
 const PROTECTED = ["/spazio","/area-autore","/area-team","/partner","/admin","/sicurezza"];
 export function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
  const authenticated=Boolean(request.cookies.get("better-auth.session_token")||request.cookies.get("__Secure-better-auth.session_token"));
+ // I link commerciali già inviati col vecchio percorso /spazio?lead=… restano validi.
+ if(path==="/spazio" && request.nextUrl.searchParams.has("lead")){
+  return NextResponse.redirect(new URL(staffReturnPath(request.nextUrl.searchParams),request.url));
+ }
  if(PROTECTED.some(p=>path===p||path.startsWith(p+"/"))&&!authenticated){
-  const dest=path.startsWith("/area-team")||path.startsWith("/admin")?"/accesso-team":path.startsWith("/partner")?"/accesso-partner":"/accedi";
+  const staff=path.startsWith("/area-team")||path.startsWith("/admin");
+  const dest=staff?"/accesso-team":path.startsWith("/partner")?"/accesso-partner":"/accedi";
   const login = new URL(dest,request.url);
+  if(staff) login.searchParams.set("ritorno",staffReturnPath(request.nextUrl.searchParams));
   // Conserva soltanto il percorso interno e il riferimento di analisi valido.
   if(path==="/area-autore/analisi"||path==="/area-autore/servizi"){
     const jobId=request.nextUrl.searchParams.get("jobId");

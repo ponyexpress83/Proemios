@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { authClient } from "@/lib/auth-client";
-import { REALM_HOME, realmFor, safeReturnPath } from "@/lib/platform/realms";
+import { REALM_HOME, REALM_LOGIN, realmFor, safeReturnPath } from "@/lib/platform/realms";
 type Mode = "login" | "register" | "reset" | "new-password" | "challenge";
 /**
  * Accesso e registrazione. Il percorso di acquisto passa da qui: il parametro
@@ -36,16 +36,17 @@ export function AuthForm({
     const params = new URLSearchParams(window.location.search);
     setRitorno(safeReturnPath(params.get("ritorno")));
     if (mode === "login" && params.get("verificata") === "1")
-      setNotice("Indirizzo verificato. Accedi: ritroverai la tua proposta e le scelte fatte.");
+      setNotice(team ? "Indirizzo verificato. Accedi con la password del tuo account del team." : "Indirizzo verificato. Accedi: ritroverai la tua proposta e le scelte fatte.");
+    if (team && params.get("area") === "non-autorizzata") setError("Questo account non ha accesso al team. Usa il tuo account di lavoro autorizzato.");
     if (mode === "login" && params.get("sessione") === "scaduta")
       setNotice("La sessione è scaduta. Accedi di nuovo per continuare.");
     if (mode === "login" && (params.get("error") || params.get("link") === "non-valido")) {
-      setByLink(true);
+      if (!team) setByLink(true);
       setNotice("Il collegamento di accesso è scaduto o è già stato usato. Richiedine uno nuovo qui sotto: vale 15 minuti.");
     }
     if (mode === "register" && params.get("preventivo"))
       setNotice("Crea l'account con lo stesso indirizzo usato per il preventivo: dopo la verifica lo troverai nella tua area con il pacchetto scelto.");
-  }, [mode]);
+  }, [mode, team]);
   const withReturn = (path: string) => (ritorno ? `${path}?ritorno=${encodeURIComponent(ritorno)}` : path);
   async function destinationFor(): Promise<string> {
     if (ritorno) return ritorno;
@@ -110,7 +111,7 @@ export function AuthForm({
         result = backup
           ? await authClient.twoFactor.verifyBackupCode({ code: String(data.get("code")), disableSession: false })
           : await authClient.twoFactor.verifyTotp({ code: String(data.get("code")), trustDevice: false });
-      else result = await authClient.signIn.email({ email: address, password, rememberMe: !team });
+      else result = await authClient.signIn.email({ email: address, password, rememberMe: !team, callbackURL: `${REALM_LOGIN[realm]}?verificata=1${ritorno ? `&ritorno=${encodeURIComponent(ritorno)}` : ""}` });
       if (result.error) {
         if (mode === "register" && /ALREADY_EXISTS/i.test(result.error.code ?? "")) {
           setExisting(address);
@@ -119,7 +120,7 @@ export function AuthForm({
         }
         setError(
           mode === "login"
-            ? "Accesso non riuscito. Controlla le credenziali e verifica il tuo indirizzo email."
+            ? result.error.code === "EMAIL_NOT_VERIFIED" ? "Controlla la tua posta: ti abbiamo inviato un collegamento per verificare l’indirizzo. Poi accedi di nuovo." : "Accesso non riuscito. Controlla le credenziali e verifica il tuo indirizzo email."
             : mode === "challenge"
               ? "Codice non valido o scaduto. Riprova."
               : "Operazione non riuscita. Controlla i dati o riprova più tardi.",
