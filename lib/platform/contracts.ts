@@ -19,7 +19,7 @@ import {
 import type { QuotePackage } from "@/lib/pricing";
 import { BRAND } from "@/config/brand";
 import { TITOLARE } from "@/config/legal";
-import { ORDER_SHEET_TEXTS } from "@/config/contract-terms";
+import { ORDER_SHEET_TEXTS, PAYPAL_LIVE_TERMS_VERSION } from "@/config/contract-terms";
 import { termsSnapshot, recordPurchase } from "./legal";
 import { moneyBreakdown, appOrigin, type PaymentPolicy } from "./config";
 import { quoteAccess } from "./crm";
@@ -90,7 +90,7 @@ export function buildOrderSheet(input: {
     lines: input.pkg.lineItems.map((li) => ({ key: li.key, label: li.label, amount: li.amount })),
     includes: input.pkg.includes,
     excludes: [...input.pkg.excludes, ...(input.workTerms?.exclusions ?? [])],
-    revisions: input.workTerms?.revisions ?? `I giri di revisione indicati nelle voci della fornitura${extraRound ? ", con un giro aggiuntivo" : ""}. Ogni consegna passa dall'approvazione del cliente nell'area riservata; senza riscontro entro 15 giorni la consegna si intende approvata.`,
+    revisions: input.workTerms?.revisions ?? `I giri di revisione indicati nelle voci della fornitura${extraRound ? ", con un giro aggiuntivo" : ""}. Ogni consegna passa dall'approvazione del cliente nell'area riservata; ${input.policy.termsVersion === PAYPAL_LIVE_TERMS_VERSION ? "in assenza di riscontro entro 15 giorni, il team può riprogrammare le fasi successive previo avviso, senza considerare approvata la consegna finale" : "senza riscontro entro 15 giorni la consegna si intende approvata"}.`,
     deliveries: input.workTerms?.deliveries ?? "File di consegna caricati nell'area riservata, con versioni e approvazioni tracciate. File sorgente consegnati al termine della lavorazione.",
     deadlines: input.workTerms?.timing ?? `Tempi ${input.quoteInput.urgency === "prioritaria" ? "prioritari, con maggiorazione inclusa" : "standard"}: decorrono dalla conferma ${input.policy.checkoutMode === "paypal_full" ? "del pagamento integrale" : "dell\u0027acconto"} e dalla ricezione di tutti i materiali. Ritardi nei materiali o nei riscontri spostano di pari durata i termini successivi.`,
     startConditions: input.policy.checkoutMode === "paypal_full" ? "La lavorazione parte dopo la conferma del pagamento integrale da parte del provider e la ricezione dei materiali necessari, nel rispetto delle condizioni di recesso." : ORDER_SHEET_TEXTS.startConditions,
