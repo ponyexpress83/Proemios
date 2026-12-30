@@ -37,7 +37,7 @@ import {
   defaultPaymentPolicy,
   type PaymentPolicy,
 } from "./config";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatariCommerciali } from "@/lib/email";
 import { enqueueMail, protectMailHtml } from "./mail";
 import { purchaseRuleSchema, defaultPurchaseRule, journeyStage, purchasePath, type PurchaseRule } from "./commercial";
 import { recordFunnel } from "./funnel";
@@ -795,30 +795,31 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
       afterResponse(() => syncBrevoContact(access.quote.leadId).catch(() => undefined));
     }
     // Chi segue la vendita e il team: l'accettazione precede il pagamento.
-    const importo = `€ ${selected.total.toLocaleString("it-IT")}`;
+    const importo = `${(sheet.amounts.grossCents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" })} (${sheet.amounts.vatMode === "exempt" ? "esente IVA" : "IVA inclusa"})`;
     const seller = acceptedOwnership?.assignedTo ?? null;
     if (seller && seller !== actor.id) {
       await tx.insert(notifications).values({
         userId: seller,
         title: "Proposta accettata",
-        body: `${actor.name} ha accettato ${selected.name} (${importo}, IVA esclusa). In attesa dell'acconto.`,
+        body: `${actor.name} ha accettato ${selected.name} per ${importo}. In attesa del pagamento previsto dal contratto.`,
         href: `/spazio?preventivo=${id}`,
       });
       const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, seller));
-      if (person)
+      if (person && !destinatariCommerciali().some(recipient => recipient.toLowerCase() === person.email.toLowerCase()))
         await tx.insert(emailOutbox).values({
           eventKey: `quote:${id}:accepted:seller`,
           recipient: person.email,
           subject: "Proposta accettata · Proemios",
-          html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} ha accettato ${esc(selected.name)} (${esc(importo)}, IVA esclusa). Il pagamento dell'acconto arriverà con una notifica separata.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)),
+          html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} ha accettato ${esc(selected.name)} per ${esc(importo)}. La conferma del pagamento previsto dal contratto arriverà con una notifica separata.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)),
         }).onConflictDoNothing();
     }
-    await tx.insert(emailOutbox).values({
-      eventKey: `quote:${id}:accepted:team`,
-      recipient: destinatarioInterno("commerciale"),
-      subject: `Proposta accettata · ${importo} · Proemios`,
-      html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} (${esc(actor.email)}) ha accettato ${esc(selected.name)} per ${esc(importo)}, IVA esclusa. In attesa dell'acconto.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)),
-    }).onConflictDoNothing();
+    for (const [i, recipient] of destinatariCommerciali().entries()) {
+      await tx.insert(emailOutbox).values({
+        eventKey: i === 0 ? `quote:${id}:accepted:team` : `quote:${id}:accepted:team:copy:${i}`, recipient,
+        subject: `Proposta accettata · ${importo} · Proemios`,
+        html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} (${esc(actor.email)}) ha accettato ${esc(selected.name)} per ${esc(importo)}. In attesa del pagamento previsto dal contratto.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)),
+      }).onConflictDoNothing();
+    }
     return created;
   });
   await audit(actor, "quote.accepted", "quote", id, { version: body.version, tier: body.tier, contractId: contract?.id ?? null, earlyStart: body.earlyStart, ip: evidence.ip });
@@ -842,9 +843,11 @@ export async function quoteReview(request: Request, actor: Actor, id: string) {
     if (seller && seller !== actor.id) {
       await tx.insert(notifications).values({ userId: seller, title: "Richiesta di proposta definitiva", body: summary, href: `/spazio?preventivo=${id}` });
       const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, seller));
-      if (person) await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:seller`, recipient: person.email, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)) }).onConflictDoNothing();
+      if (person && !destinatariCommerciali().some(recipient => recipient.toLowerCase() === person.email.toLowerCase())) await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:seller`, recipient: person.email, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)) }).onConflictDoNothing();
     }
-    await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:team`, recipient: destinatarioInterno("commerciale"), subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p>${esc(actor.email)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
+    for (const [i, recipient] of destinatariCommerciali().entries()) {
+      await tx.insert(emailOutbox).values({ eventKey: i === 0 ? `quote:${id}:review:team` : `quote:${id}:review:team:copy:${i}`, recipient, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p>${esc(actor.email)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
+    }
     await tx.insert(notifications).values({ userId: actor.id, title: "Richiesta ricevuta", body: "Il team valuta il progetto e ti manda la proposta definitiva. Nel frattempo non devi fare nulla.", href: `/area-autore/conferma/${id}` });
     await recordFunnel(tx, "review_requested", id);
   });
