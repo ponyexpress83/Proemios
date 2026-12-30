@@ -14,6 +14,7 @@ import { enqueueMail } from "@/lib/platform/mail";
 import { hashToken } from "@/lib/platform/http";
 import { unavailable } from "@/lib/platform/http";
 import { stagingPasswordOnly } from "@/lib/platform/staging-password-only";
+import { allowedSessionPath, requiresCredentialSession } from "@/lib/platform/session-policy";
 import { linkLeadsToAuthor } from "@/lib/platform/lead-linking";
 import { recordFunnel } from "@/lib/platform/funnel";
 import { recordRegistration } from "@/lib/platform/legal";
@@ -57,10 +58,16 @@ function createAuth() {
         // Termini accettati e informativa presentata, con versione: distinti dalle condizioni di vendita, che si accettano all'acquisto.
         await recordRegistration(user.id);
       } } },
-      session: { create: { before: async session => {
-        const access = await getDb().select().from(memberships).where(eq(memberships.userId, session.userId));
-        if (!access.some(m => m.active)) throw new APIError("FORBIDDEN", { message: "Accesso sospeso. Contatta il referente del progetto." });
-        if (access.some(m => m.active && m.role !== "author")) return { data: { ...session, expiresAt: new Date(Math.min(session.expiresAt.getTime(), Date.now() + 12 * 60 * 60 * 1000)) } };
+      session: { create: { before: async (session, context) => {
+        const db = getDb();
+        const access = await db.select().from(memberships).where(eq(memberships.userId, session.userId));
+        const roles = access.filter(m => m.active).map(m => m.role);
+        if (!roles.length) throw new APIError("FORBIDDEN", { message: "Accesso sospeso. Contatta il referente del progetto." });
+        const [person] = await db.select({ email: authSchema.user.email, twoFactorEnabled: authSchema.user.twoFactorEnabled }).from(authSchema.user).where(eq(authSchema.user.id, session.userId));
+        if (!person) throw new APIError("FORBIDDEN", { message: "Accesso non disponibile." });
+        const privileged = requiresCredentialSession({ email: person.email, roles, ownerEmail: process.env.PROEMIOS_OWNER_EMAIL, mfaEnabled: person.twoFactorEnabled });
+        if (!allowedSessionPath(privileged, context?.path)) throw new APIError("FORBIDDEN", { message: "Per questo account serve l'accesso con password e codice di verifica." });
+        if (privileged) return { data: { ...session, expiresAt: new Date(Math.min(session.expiresAt.getTime(), Date.now() + 12 * 60 * 60 * 1000)) } };
         return { data: session };
       } } },
     },
@@ -74,7 +81,7 @@ function createAuth() {
         const [person] = email ? await getDb().select({ id: authSchema.user.id, twoFactorEnabled: authSchema.user.twoFactorEnabled }).from(authSchema.user).where(eq(authSchema.user.email, email)) : [];
         if (person) {
           const access = await getDb().select().from(memberships).where(eq(memberships.userId, person.id));
-          if (person.twoFactorEnabled || access.some(m => m.active && m.role !== "author")) throw new APIError("FORBIDDEN", { message: "Per questo account serve l'accesso con password e codice di verifica." });
+          if (requiresCredentialSession({ email, roles: access.filter(m => m.active).map(m => m.role), ownerEmail: process.env.PROEMIOS_OWNER_EMAIL, mfaEnabled: person.twoFactorEnabled })) throw new APIError("FORBIDDEN", { message: "Per questo account serve l'accesso con password e codice di verifica." });
         }
       }
       if (context.path === "/two-factor/disable") {
