@@ -523,8 +523,8 @@ export function CeoProductionView() {
         <label>Briefing condiviso con il cliente <textarea name="brief" required minLength={10} maxLength={4000} rows={5}/></label>
         <label>Riferimento univoco al lavoro esterno (es. ID trattativa HubSpot) <input name="reference" required minLength={3} maxLength={100}/></label>
         <label>Scadenza concordata (facoltativa) <input type="date" name="due"/></label>
-        <label><input type="checkbox" name="agreement" required/> Ho verificato l'accordo con il cliente.</label>
-        <label><input type="checkbox" name="payment" required/> Ho verificato l'incasso che autorizza l'avvio del lavoro.</label>
+        <label><input type="checkbox" name="agreement" required/> Ho verificato l’accordo con il cliente.</label>
+        <label><input type="checkbox" name="payment" required/> Ho verificato l’incasso che autorizza l’avvio del lavoro.</label>
         <button className="platform-button" disabled={busy}>Importa e assegna</button>
       </form>}
     </details>
