@@ -1584,7 +1584,7 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
       <details className="platform-card">
         <summary>Crea un preventivo personalizzato per questo cliente</summary>
         <p>
-          Scegli servizi e quantità dal listino. Dopo la creazione apri il preventivo, modifica le voci e le condizioni autorizzate e rendilo acquistabile nell’area cliente. Il cliente potrà accettarlo e pagare dopo l’accesso.
+          Scegli servizi e quantità dal listino. Selezionando un solo servizio, il prezzo si riferisce solo a quello. Con più servizi si propongono i pacchetti del listino, da verificare prima dell’invio. Dopo la creazione apri il preventivo, modifica le voci e le condizioni autorizzate e rendilo acquistabile nell’area cliente. Il cliente potrà accettarlo e pagare dopo l’accesso.
         </p>
         <form
           className="platform-form"
@@ -1598,6 +1598,7 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
                   textState: f.get("state"),
                   wordCount: Number(f.get("words")),
                   requestedServices: f.getAll("services"),
+                  ...(f.getAll("services").length === 1 ? { singleService: f.getAll("services")[0] } : {}),
                   urgency: "standard",
                 },
               }),
@@ -1653,7 +1654,7 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
             <State value={q.journey ?? q.stato} />
             <strong>{money((q.prezzoTotale ?? 0) * 100)}</strong>
             <button
-              disabled={busy}
+              disabled={busy || (!q.acceptedAt && q.commercialState !== "offer")}
               onClick={() => run(() => platformApi(`quotes/${q.id}/send`, "POST"))}
             >
               Invia per email
@@ -1711,7 +1712,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
           <Field label="Validità concordata della proposta (facoltativa)" name="expiry" type="datetime-local" />
           <button className="platform-button" disabled={busy}>Salva nuova versione</button>
         </form>
-        <p><strong>Prima di uno sconto</strong>, proponi in ordine: pagamento dilazionato (rate del saldo, qui sotto), servizio a fasi, un pacchetto più essenziale, un confronto con il consulente. Lo sconto resta entro la soglia della regola «Cosa è acquistabile subito»; oltre serve l’approvazione e ogni variazione è una nuova versione, mai una sovrascrittura.</p>
+        <p><strong>Prima di uno sconto</strong>, proponi in ordine: eventuale rateizzazione offerta dal provider, servizio a fasi, un pacchetto più essenziale, un confronto con il consulente. Lo sconto resta entro la soglia della regola «Cosa è acquistabile subito»; oltre serve l’approvazione e ogni variazione è una nuova versione, mai una sovrascrittura.</p>
         <form className="platform-inline" onSubmit={event => { event.preventDefault(); const f = new FormData(event.currentTarget); run(() => platformApi(`quotes/${id}`, "PATCH", { version: detail.record.version, input: detail.quote.input, discountBps: Math.round(Number(f.get("discount") || 0) * 100), ...(f.get("why") ? { discountNote: String(f.get("why")) } : {}) })); }}>
           <label>Sconto commerciale (%)<input name="discount" type="number" min={0} max={50} step={0.5} defaultValue={0} /></label>
           <Field label="Motivo (visibile nella storia del contatto)" name="why" />
@@ -1752,14 +1753,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
             {detail.record.remindersPausedAt ? "Riattiva i promemoria automatici" : "Sospendi i promemoria automatici"}
           </button>
         ) : null}
-        {hasPermission(user.grants, "quote.write") && !detail.record.acceptedAt ? (
-          <form className="platform-inline" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => platformApi(`quotes/${id}/plan`, "POST", { installments: Number(f.get("installments") || 1), ...(f.get("note") ? { note: String(f.get("note")) } : {}) })); }}>
-            <label>Rate del saldo concesse da Proemios<input name="installments" type="number" min={1} max={12} defaultValue={detail.record.paymentPlan?.installments ?? 1} /></label>
-            <label>Nota interna (facoltativa)<input name="note" maxLength={500} /></label>
-            <button className="platform-button" disabled={busy}>Imposta il piano</button>
-            <small>1 = acconto e saldo unico. Oltre la soglia della regola «Cosa è acquistabile subito» serve chi gestisce le regole economiche. Le rate Klarna/Scalapay le offre Stripe sulla singola operazione e non c’entrano con questo piano.</small>
-          </form>
-        ) : null}
+        <p><small>Il cliente paga dall’area riservata. Eventuali opzioni di rateizzazione sono presentate dal provider se disponibili e idonee; nessun piano interno viene promesso qui.</small></p>
         {hasPermission(user.grants, "quote.write") && !detail.record.acceptedAt ? (
           <form className="platform-inline" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const file = f.get("file"); if (!(file instanceof File) || !file.size) return; const body = new FormData(); body.append("file", file); run(() => platformApi(`quotes/${id}/attachment`, "POST", body)); }}>
             <label>Allegato specifico per lavori complessi (PDF, entra nella scheda d’ordine)<input name="file" type="file" accept="application/pdf,.pdf" /></label>
@@ -1787,14 +1781,13 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
         ) : null}
       </section>
       <section className="platform-card">
-        <h2>La tua proposta editoriale</h2>
+        <h2>{user.staff ? "Anteprima della proposta cliente" : "La tua proposta editoriale"}</h2>
         <div className="platform-actions">
           <a className="platform-text-button" href={`/api/platform/quotes/${id}/pdf`}>Scarica il PDF →</a>
-          <button className="platform-text-button" onClick={() => run(async () => { await navigator.clipboard.writeText(`${location.origin}/spazio?preventivo=${id}`); })}>Copia link protetto</button>
+          <button className="platform-text-button" onClick={() => run(async () => { await navigator.clipboard.writeText(`${location.origin}/area-autore/conferma/${id}`); })}>Copia link protetto</button>
         </div>
         <p>
-          Versione {detail.record.version}. Scegli un percorso, leggi le condizioni e conferma. Il
-          pagamento è disponibile dopo l’accettazione.
+          Versione {detail.record.version}. {user.staff ? "Controlla importi, servizi e scheda prima di rendere acquistabile. Solo il cliente può accettare e pagare dalla sua area." : "Scegli un percorso, leggi le condizioni e conferma."}
         </p>
         {detail.history?.length ? <details><summary>Versioni precedenti</summary><ul>{detail.history.map(v => <li key={v.version}>Versione {v.version} · archiviata il {date(v.createdAt)}</li>)}</ul></details> : null}
         {detail.paymentPolicy ? (
@@ -1811,7 +1804,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
             saranno disponibili dopo questa verifica.
           </p>
         )}
-        {hasPermission(user.grants, "quote.accept") && !detail.record.acceptedAt ? (
+        {!user.staff && hasPermission(user.grants, "quote.accept") && !detail.record.acceptedAt ? (
           <label className="platform-check">
             <input
               type="checkbox"
@@ -1832,7 +1825,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
         </p>
       ) : null}
       <div className="platform-grid">
-        {detail.packages.map((p) => (
+        {detail.packages.filter((p, i, all) => all.findIndex(q => q.tier === p.tier) === i).map((p) => (
           <section className="platform-card" key={p.tier}>
             <p className="platform-eyebrow">{p.name}</p>
             <h2>{money(p.money?.grossCents ?? p.total * 100)}</h2>
@@ -1846,11 +1839,8 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
                 <li key={i}>{s.label}</li>
               ))}
             </ul>
-            <p>
-              Acconto di listino: {money(p.deposit * 100)}. L’IVA è applicata secondo le condizioni
-              sopra.
-            </p>
-            {hasPermission(user.grants, "quote.accept") && !detail.record.acceptedAt ? (
+            <p><small>Totale del servizio; la conferma e il pagamento avvengono nell’area cliente.</small></p>
+            {!user.staff && hasPermission(user.grants, "quote.accept") && !detail.record.acceptedAt ? (
               <button
                 disabled={busy || !accepted || !detail.paymentPolicy}
                 className="platform-button"
@@ -1868,7 +1858,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
                 Accetta {p.name}
               </button>
             ) : null}
-            {detail.record.selectedTier === p.tier && hasPermission(user.grants, "quote.accept") ? (
+            {!user.staff && detail.record.selectedTier === p.tier && hasPermission(user.grants, "quote.accept") ? (
               <div className="platform-actions">
                 {["deposit", "balance"].map((kind) => (
                   <button
@@ -1893,7 +1883,7 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
           </section>
         ))}
       </div>
-      {hasPermission(user.grants, "quote.send") ? (
+      {hasPermission(user.grants, "quote.send") && (detail.record.commercialState === "offer" || detail.record.acceptedAt) ? (
         <button
           className="platform-button"
           disabled={busy}
