@@ -682,7 +682,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             {tab === "production" ? ceo ? <CeoProductionView /> : <ProductionView /> : null}
             {tab === "ceo-margins" ? <MarginsCard supervisory /> : null}
             {tab === "ceo-sales" ? <><div className="ceo-grid"><button className="ceo-tile" onClick={() => changeTab("leads")}><strong>Richieste e clienti</strong><small>Contatti, follow-up, nuove proposte</small></button><button className="ceo-tile" onClick={() => changeTab("quotes")}><strong>Preventivi</strong><small>Proposte personalizzate e acquisti</small></button><button className="ceo-tile" onClick={() => changeTab("work")}><strong>Le mie attività</strong><small>Decisioni e prossime azioni</small></button><a className="ceo-tile" href="https://app.hubspot.com/" target="_blank" rel="noreferrer"><strong>HubSpot</strong><small>CRM, marketing e campagne</small></a></div><ErnestoToday /></> : null}
-            {tab === "ceo-settings" ? <div className="ceo-grid">{[["team","Persone e accessi"],["people","Team e carichi"],["crm-setup","Configurazione CRM"],["crm-settings","Regole CRM"],["settings","Regole economiche"],["approvals","Eccezioni e approvazioni"],["operations","Operazioni e diagnosi"],["notifications","Notifiche"],["preferences","Preferenze"]].filter(([id]) => navigation.allowed.includes(id)).map(([id,label]) => <button key={id} className="ceo-tile" onClick={() => changeTab(id)}><strong>{label}</strong><small>Apri impostazioni →</small></button>)}<Link className="ceo-tile" href="/sicurezza"><strong>Sicurezza e sessioni</strong></Link><Link className="ceo-tile" href="/contatti"><strong>Assistenza</strong></Link></div> : null}
+            {tab === "ceo-settings" ? <div className="ceo-grid">{([["team","Persone e accessi"],["people","Team e carichi"],["crm-setup","Configurazione CRM"],["crm-settings","Regole CRM"],["settings","Regole economiche"],["approvals","Eccezioni e approvazioni"],["operations","Operazioni e diagnosi"],["notifications","Notifiche"],["preferences","Preferenze"]] as const).filter(([id]) => navigation.allowed.includes(id)).map(([id,label]) => <button key={id} className="ceo-tile" onClick={() => changeTab(id)}><strong>{label}</strong><small>Apri impostazioni →</small></button>)}<Link className="ceo-tile" href="/sicurezza"><strong>Sicurezza e sessioni</strong></Link><Link className="ceo-tile" href="/contatti"><strong>Assistenza</strong></Link></div> : null}
             {tab === "studio" ? <StudioView user={user} /> : null}
             {tab === "quotes" ? (
               <div className="platform-card">
@@ -807,6 +807,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 </div>
                 <RefundPanel refunds={data.refunds ?? []} orders={data.orders ?? []} user={user} run={run} />
                 <PayoutList
+                  teamView={ceo}
                   items={data.commissions ?? []}
                   onPay={
                     can(user.grants, "commission.pay")
@@ -1039,13 +1040,15 @@ function RefundPanel({ refunds, orders, user, run }: { refunds: RefundRequest[];
 function PayoutList({
   items,
   onPay,
+  teamView = false,
 }: {
   items: Payout[];
+  teamView?: boolean;
   onPay?: (id: string, reference: string) => void;
 }) {
   return (
     <section className="platform-card">
-      <h2>Commissioni</h2>
+      <h2>{teamView ? "Commissioni del team" : "Commissioni"}</h2>
       {items.map((c) => (
         <div className="platform-row" key={c.id}>
           <span>
@@ -1079,7 +1082,7 @@ function PayoutList({
       ))}
       {!items.length ? (
         <Empty>
-          Nessuna commissione maturata. Gli importi dipendono dagli incassi confermati e dalle
+          {teamView ? "Nessuna commissione del team registrata." : "Nessuna commissione maturata."} Gli importi dipendono dagli incassi confermati e dalle
           regole approvate.
         </Empty>
       ) : null}
@@ -2356,7 +2359,7 @@ function InvoicingPanel({ initial }: { initial?: { configured: boolean; sendsToS
         </dl>
       ) : null}
       <small>
-        Per completare: in Fatture in Cloud → Impostazioni → API crea un token con ambiti «Fatture emesse: lettura e scrittura» e «Impostazioni: lettura»; copia token e id azienda nelle variabili d’ambiente, verifica qui, poi scegli l’aliquota e il conto Stripe fra quelli elencati. Attiva FIC_SEND_TO_SDI=1 solo dopo aver controllato le prime fatture.
+        Per completare: in Fatture in Cloud → Impostazioni → API crea un token con ambiti «Fatture emesse: lettura e scrittura» e «Impostazioni: lettura»; copia token e id azienda nelle variabili d’ambiente, verifica qui, poi verifica l’aliquota e il conto di incasso PayPal configurato per Proemios. Attiva FIC_SEND_TO_SDI=1 solo dopo aver controllato le prime fatture.
       </small>
     </section>
   );
