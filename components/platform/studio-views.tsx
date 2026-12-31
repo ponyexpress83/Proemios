@@ -501,7 +501,7 @@ export function CeoControlView({ navigate }: { navigate: (tab: string) => void }
     </>}
   </>;
 }
-type CeoProjects = { coordinators: Array<{id: string; name: string}>; projects: Array<{ opsLeadId: string | null; id: string; title: string; opsStatus: string; contractualDueAt: string | null; updatedAt: string; brief: string | null; late: boolean }> };
+type CeoProjects = { coordinators: Array<{id: string; name: string}>; projects: Array<{ opsLeadId: string | null; id: string; title: string; opsStatus: string; contractualDueAt: string | null; updatedAt: string; brief: string | null; late: boolean; external?: boolean }> };
 export function CeoProductionView() {
   const p = useLoad<CeoProjects>("crm/admin/projects");
   const [filter,setFilter] = useState("all");
@@ -511,7 +511,25 @@ export function CeoProductionView() {
   const rows = p.data.projects.filter(r => filter === "all" || (filter === "late" ? r.late : filter === r.opsStatus));
   return <Card title="Avanzamento degli ordini">
     <p>Vista di supervisione: stato, fascicolo e consegne. I materiali e le lavorazioni restano nello spazio operativo autorizzato.</p>{feedback}
+    <details className="platform-card">
+      <summary>Importa un lavoro già acquisito</summary>
+      <p>Per ordini concordati e incassati fuori da Proemios. Il cliente deve avere un account Writer verificato e il coordinatore un account attivo. Lavorazione umana; eventuale AI richiede un accordo separato. Non vengono creati pagamenti, fatture o provvigioni.</p>
+      {!p.data.coordinators.length ? <p>Prima attiva il coordinatore editoriale in Impostazioni → Persone e accessi.</p> :
+      <form className="platform-form" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const d=String(f.get("due") || ""); run(() => api("crm/admin/projects", "POST", {clientEmail:String(f.get("email")), title:String(f.get("title")), type:String(f.get("type")), coordinatorId:String(f.get("coordinator")), brief:String(f.get("brief")), externalReference:String(f.get("reference")), ...(d ? {contractualDueAt: new Date(d + "T12:00:00Z").toISOString()} : {}), agreementVerified:f.get("agreement")==="on", externalPaymentVerified:f.get("payment")==="on"}), "Progetto importato e assegnato. Il cliente può integrare il briefing nella propria area."); }}>
+        <label>Email del cliente <input type="email" name="email" required maxLength={254}/></label>
+        <label>Titolo del progetto <input name="title" required minLength={3} maxLength={180}/></label>
+        <label>Tipologia <select name="type"><option value="romanzo">Romanzo</option><option value="saggio">Saggio</option><option value="memoir">Memoir</option><option value="libro-professionale">Libro professionale</option><option value="solo-grafica">Solo grafica</option></select></label>
+        <label>Coordinatore <select name="coordinator" required><option value="">Seleziona…</option>{p.data.coordinators.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Briefing condiviso con il cliente <textarea name="brief" required minLength={10} maxLength={4000} rows={5}/></label>
+        <label>Riferimento univoco al lavoro esterno (es. ID trattativa HubSpot) <input name="reference" required minLength={3} maxLength={100}/></label>
+        <label>Scadenza concordata (facoltativa) <input type="date" name="due"/></label>
+        <label><input type="checkbox" name="agreement" required/> Ho verificato l'accordo con il cliente.</label>
+        <label><input type="checkbox" name="payment" required/> Ho verificato l'incasso che autorizza l'avvio del lavoro.</label>
+        <button className="platform-button" disabled={busy}>Importa e assegna</button>
+      </form>}
+    </details>
     <div className="crm-toolbar"><label>Stato <select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">Tutti</option>{Object.entries(OPS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}<option value="late">In ritardo</option></select></label></div>
-    {rows.length ? rows.map(r => <div key={r.id} className="platform-row"><span><strong>{r.title}</strong><small>Fascicolo: {BRIEF_STATUS[r.brief ?? ""] ?? "Da compilare"} · aggiornato {day(r.updatedAt)}</small></span><Tag tone={r.late ? "warn" : undefined}>{OPS[r.opsStatus] ?? r.opsStatus}</Tag><span>{r.contractualDueAt ? day(r.contractualDueAt) : "Consegna da definire"}</span>{r.late && <Tag tone="warn">In ritardo</Tag>}{r.opsLeadId ? <small>Responsabile già assegnato: {p.data!.coordinators.find(c => c.id === r.opsLeadId)?.name ?? "Team"}</small> : p.data!.coordinators.length ? <form className="platform-inline" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const opsLeadId=String(f.get("coordinator")); run(() => api(`crm/projects/${r.id}/ops`, "PATCH", {opsLeadId}), "Responsabile operativo assegnato."); }}><label>Responsabile <select required name="coordinator"><option value="">Scegli…</option>{p.data!.coordinators.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button disabled={busy}>Assegna</button></form> : <small>Nessun coordinatore verificato. Configura il team.</small>}</div>) : <p className="platform-empty">Nessun ordine in questa vista.</p>}
+    {rows.length ? rows.map(r => <div key={r.id} className="platform-row"><span><strong>{r.title}</strong><small>{r.external ? "Acquisito fuori piattaforma · " : ""}Fascicolo: {BRIEF_STATUS[r.brief ?? ""] ?? "Da compilare"} · aggiornato {day(r.updatedAt)}</small></span><Tag tone={r.late ? "warn" : undefined}>{OPS[r.opsStatus] ?? r.opsStatus}</Tag><span>{r.contractualDueAt ? day(r.contractualDueAt) : "Consegna da definire"}</span>{r.late && <Tag tone="warn">In ritardo</Tag>}{r.opsLeadId ? <small>Responsabile già assegnato: {p.data!.coordinators.find(c => c.id === r.opsLeadId)?.name ?? "Team"}</small> : p.data!.coordinators.length ? <form className="platform-inline" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const opsLeadId=String(f.get("coordinator")); run(() => api(`crm/projects/${r.id}/ops`, "PATCH", {opsLeadId}), "Responsabile operativo assegnato."); }}><label>Responsabile <select required name="coordinator"><option value="">Scegli…</option>{p.data!.coordinators.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button disabled={busy}>Assegna</button></form> : <small>Nessun coordinatore verificato. Configura il team.</small>}</div>) : <p className="platform-empty">Nessun ordine in questa vista.</p>}
   </Card>;
 }
+

@@ -9,12 +9,13 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { user } from "@/db/auth-schema";
-import { auditEvents, commissions, contracts, invoices, ledgerEntries, paymentOrders, platformSettings, projectBriefs, memberships, projects, quoteRecords, refundRequests, tasks } from "@/db/platform-schema";
+import { auditEvents, commissions, contracts, invoices, ledgerEntries, paymentOrders, platformSettings, projectBriefs, memberships, notifications, projectMembers, projects, quoteRecords, refundRequests, tasks } from "@/db/platform-schema";
 import { crmDeals, jobRuns, teamProfiles } from "@/db/crm-schema";
 import { aiJobs, aiUsage, docSuggestions, documents, projectCosts, revisionCycles } from "@/db/document-schema";
-import { audit, demand, type Actor } from "./access";
+import { audit, demand, demandRecent, type Actor } from "./access";
 import { can } from "./permissions";
 import { json, notFound, readBody, PlatformError } from "./http";
+import { externalProjectInput } from "./external-project-input";
 import { costRulesSchema } from "./crm-config";
 import { approvedAiRules, ernestoBudget, monthSpentMicros } from "./ai-client";
 
@@ -170,8 +171,44 @@ export async function projectCostCollection(request: Request, actor: Actor, proj
   return json({ cost }, 201);
 }
 
+/** Importa soltanto un lavoro già acquisito fuori dalla piattaforma.
+ * L'attestazione del proprietario non genera un incasso PayPal, una fattura,
+ * una provvigione o un contratto digitale fittizi. Il fascicolo resta in bozza.
+ */
+
+async function importExternalProject(request: Request, actor: Actor) {
+  if (!actor.roles.includes("owner")) throw new PlatformError(403, "FORBIDDEN", "Operazione riservata al proprietario.");
+  demand(actor, "project.assign");
+  demand(actor, "finance.record");
+  demandRecent(actor);
+  const body = await readBody(request, externalProjectInput);
+  const db = getDb();
+  const project = await db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"external-project:" + body.externalReference}))`);
+    const [existing] = await tx.select({ id: auditEvents.id }).from(auditEvents).where(and(eq(auditEvents.action, "project.external_imported"), sql`${auditEvents.detail}->>'externalReference' = ${body.externalReference}`)).limit(1);
+    if (existing) throw new PlatformError(409, "DUPLICATE_REFERENCE", "Questo riferimento è già stato importato.");
+    const [client] = await tx.select({ id: user.id }).from(user).innerJoin(memberships, eq(memberships.userId, user.id)).where(and(sql`lower(${user.email}) = ${body.clientEmail}`, eq(user.emailVerified, true), eq(memberships.role, "author"), eq(memberships.active, true))).limit(1);
+    if (!client) throw new PlatformError(422, "INVALID_AUTHOR", "Il cliente deve prima registrarsi e verificare la propria email nell'area Writer.");
+    const [staff] = await tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.userId, client.id), eq(memberships.active, true), ne(memberships.role, "author"))).limit(1);
+    if (staff) throw new PlatformError(422, "INVALID_AUTHOR", "Non puoi importare un lavoro cliente su un account del team.");
+    const [coordinator] = await tx.select({ id: user.id }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).leftJoin(teamProfiles, eq(teamProfiles.userId, memberships.userId)).where(and(eq(user.id, body.coordinatorId), eq(memberships.role, "coordinator"), eq(memberships.active, true), eq(user.emailVerified, true), isNull(teamProfiles.deactivatedAt))).limit(1);
+    if (!coordinator) throw new PlatformError(422, "INVALID_ASSIGNEE", "Seleziona un coordinatore attivo con indirizzo verificato.");
+    const [saved] = await tx.insert(projects).values({ authorId: client.id, title: body.title, type: body.type, stage: "materials", opsStatus: "waiting_materials", opsLeadId: coordinator.id, startedAt: new Date(), contractualDueAt: body.contractualDueAt ? new Date(body.contractualDueAt) : null }).returning();
+    await tx.insert(projectMembers).values({ projectId: saved!.id, userId: coordinator.id });
+    await tx.insert(projectBriefs).values({ projectId: saved!.id, version: 1, status: "draft", data: { titoloProvvisorio: body.title, pianoConcordato: body.brief }, createdBy: actor.id });
+    await tx.insert(auditEvents).values({ actorId: actor.id, action: "project.external_imported", resourceType: "project", resourceId: saved!.id, detail: { externalReference: body.externalReference, agreementAttested: true, paymentAttested: true, coordinatorId: coordinator.id } });
+    await tx.insert(notifications).values([
+      { userId: client.id, title: "Il tuo nuovo progetto", body: "Consulta il piano concordato, integra il briefing e aggiungi i materiali nell'area riservata.", href: `/area-autore?progetto=${saved!.id}` },
+      { userId: coordinator.id, title: "Nuovo lavoro assegnato", body: "Lavoro acquisito fuori piattaforma. Leggi il briefing e verifica i materiali e gli accordi prima di lavorare.", href: `/area-team?progetto=${saved!.id}` },
+    ]);
+    return saved!;
+  });
+  return json({ project: { id: project.id, title: project.title } }, 201);
+}
+
 /** Cabina di regia: solo le sezioni consentite dai permessi di chi la apre. */
 export async function adminDashboard(request: Request, actor: Actor, section?: string) {
+  if (section === "projects" && request.method === "POST") return importExternalProject(request, actor);
   if (request.method !== "GET") throw notFound();
   const days = Math.min(365, Math.max(7, Number(new URL(request.url).searchParams.get("giorni") ?? 30) || 30));
   const now = new Date(), since = new Date(now.getTime() - days * DAY);
@@ -181,7 +218,9 @@ export async function adminDashboard(request: Request, actor: Actor, section?: s
     const rows = await db.select({ id: projects.id, title: projects.title, opsStatus: projects.opsStatus, contractualDueAt: projects.contractualDueAt, updatedAt: projects.updatedAt, opsLeadId: projects.opsLeadId }).from(projects).orderBy(desc(projects.updatedAt)).limit(300);
     const briefs = rows.length ? await db.select({ projectId: projectBriefs.projectId, version: projectBriefs.version, status: projectBriefs.status }).from(projectBriefs).where(inArray(projectBriefs.projectId, rows.map(p => p.id))).orderBy(desc(projectBriefs.version)) : [];
     const coordinators = await db.select({ id: user.id, name: user.name }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).leftJoin(teamProfiles, eq(teamProfiles.userId, memberships.userId)).where(and(eq(memberships.role, "coordinator"), eq(memberships.active, true), eq(user.emailVerified, true), isNull(teamProfiles.deactivatedAt)));
-    return json({ coordinators, projects: rows.map(p => ({ ...p, brief: briefs.find(b => b.projectId === p.id)?.status ?? null, late: Boolean(p.contractualDueAt && p.contractualDueAt < now && p.opsStatus !== "concluded") })) });
+    const imported = rows.length ? await db.select({ id: auditEvents.resourceId }).from(auditEvents).where(and(eq(auditEvents.action, "project.external_imported"), inArray(auditEvents.resourceId, rows.map(p => p.id)))) : [];
+    const externalIds = new Set(imported.map(r => r.id));
+    return json({ coordinators, projects: rows.map(p => ({ ...p, external: externalIds.has(p.id), brief: briefs.find(b => b.projectId === p.id)?.status ?? null, late: Boolean(p.contractualDueAt && p.contractualDueAt < now && p.opsStatus !== "concluded") })) });
   }
   if (section === "margins") {
     if (!can(actor.grants, "finance.read")) throw new PlatformError(403, "FORBIDDEN", "La marginalità richiede il permesso sulla finanza.");
@@ -216,3 +255,4 @@ export async function adminDashboard(request: Request, actor: Actor, section?: s
     open: { documents: Number((await getDb().select({ n: sql<number>`count(*)::int` }).from(documents))[0]?.n ?? 0) },
   });
 }
+
