@@ -21,14 +21,14 @@ import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { crmDeals, crmEvents, jobLocks } from "@/db/crm-schema";
-import { platformSettings, quoteRecords, paymentOrders } from "@/db/platform-schema";
+import { platformSettings, quoteRecords, paymentOrders, projects } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import { mappedOwnerId } from "./hubspot-owners";
 import { commercialFollowup } from "@/lib/quote-journey";
-import { paymentPolicySchema } from "./config";
+import { appOrigin, paymentPolicySchema } from "./config";
 import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
 import { CONSENT_LABELS, consentState, promotionalAllowed, requestContactAllowed } from "./consent";
 import {
@@ -168,7 +168,7 @@ async function handleEvent(ctx: Ctx, event: Event) {
   if (event.type === "quote.accepted") return quoteAccepted(ctx, String(p.quoteId), (p.tier as string | null) ?? null);
   if (event.type === "checkout.status_changed") return checkoutStatus(ctx, String(p.quoteId), String(p.orderId), String(p.status));
   if (event.type === "payment.confirmed") return paymentConfirmed(ctx, String(p.quoteId), String(p.kind), Number(p.sequence ?? 1), Number(p.amountCents ?? 0), typeof p.provider === "string" ? p.provider : null);
-  if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null, (p.opsStatus as string | null) ?? null);
+  if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null);
   if (event.type === "consent.changed") return consentChanged(ctx, String(p.leadId));
   if (event.type === "lead.assigned") return ownerChanged(ctx, (p.dealId as string | null) ?? null, (p.leadId as string | null) ?? null, String(p.ownerId ?? ""));
   if (event.type === "deal.stage_changed") return stageChanged(ctx, String(p.dealId), String(p.to ?? ""), p.lost === true, p.reopened === true);
@@ -340,7 +340,7 @@ async function leadCreated(ctx: Ctx, leadId: string, crmDealId: string | null, s
     attribution.landingPath ? `Pagina: ${attribution.landingPath}` : "",
     `Permessi alla richiesta: ${permissions.proemios_stato_consensi}; non contattare: ${permissions.proemios_non_contattare}; telefono: ${permissions.proemios_ricontatto_telefono}. Verificare sempre i permessi aggiornati in Proemios prima di contattare; nessuna promozione automatica`,
   ].filter(Boolean).join(". ");
-  await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. ${brief ? `${brief}. ` : ""}La proposta con prezzo si prepara in Proemios.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
+  await ensureDealTask(ctx.client, deal.id, contactId, owner, { subject: `Primo contatto: ${lead.nome}`, body: `Nuova richiesta da ${source ?? lead.sourceKind ?? lead.fonte}. ${brief ? `${brief}. ` : ""}La proposta con prezzo e il briefing si preparano nella scheda riservata: ${appOrigin()}/area-team?lead=${encodeURIComponent(lead.id)}.`, marker: `[richiesta ${lead.id}]` }, 4, ctx.now);
 }
 
 async function quoteContext(quoteId: string) {
@@ -406,11 +406,17 @@ async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequenc
   if (!initialPayment) return;
   if (q.pkg) await ensureLineItems(ctx.client, deal.id, q.pkg.lineItems.map((l) => ({ name: l.label, priceCents: Math.round(l.amount * 100), quantity: 1, sku: l.key })), quoteId);
   const ops = (await ownerIdByEmail(ctx.client, cfg.opsOwnerEmail)) ?? (await salesOwner(ctx, q.record?.dealId ?? null));
-  await ensureDealTask(ctx.client, deal.id, contactId, ops, { subject: `${full ? "Pagamento integrale" : "Acconto"} incassato: avvia la produzione · ${q.lead.nome}`, body: `${q.pkg?.name ?? "Servizio"} per ${q.lead.nome}. In Proemios: accetta il passaggio alla produzione, controlla i materiali, assegna l'editor.`, marker: `[${full ? "pagamento-integrale" : "acconto"} ${quoteId}]` }, 4, ctx.now);
+  await ensureDealTask(ctx.client, deal.id, contactId, ops, { subject: `${full ? "Pagamento integrale" : "Acconto"} incassato: avvia la produzione · ${q.lead.nome}`, body: `${q.pkg?.name ?? "Servizio"} per ${q.lead.nome}. In Proemios: apri la proposta e verifica l’assegnazione operativa: ${appOrigin()}/area-team?preventivo=${encodeURIComponent(quoteId)}.`, marker: `[${full ? "pagamento-integrale" : "acconto"} ${quoteId}]` }, 4, ctx.now);
 }
 
-async function handoffReady(ctx: Ctx, projectId: string, quoteId: string | null, opsStatus: string | null) {
+async function handoffReady(ctx: Ctx, projectId: string, quoteId: string | null) {
   if (!quoteId) return;
+  // Rileggi lo stato attuale; eventi vecchi non devono riportare indietro la produzione.
+  const [project] = await getDb().select({ opsStatus: projects.opsStatus }).from(projects).where(and(eq(projects.id, projectId), eq(projects.quoteId, quoteId))).limit(1);
+  if (!project) return;
+  const paid = await getDb().select({ provider: paymentOrders.paymentProvider }).from(paymentOrders).where(and(eq(paymentOrders.quoteId, quoteId), eq(paymentOrders.status, "paid")));
+  if (!paid.some(p => p.provider !== "paypal_sandbox")) return;
+  const opsStatus = project.opsStatus;
   const q = await quoteContext(quoteId);
   if (!q) return;
   const { OPS_LABELS } = await import("./crm-handoff");
@@ -418,3 +424,4 @@ async function handoffReady(ctx: Ctx, projectId: string, quoteId: string | null,
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
   await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_project_id: projectId, proemios_stato_produzione: opsStatus ? (OPS_LABELS as Record<string, string>)[opsStatus] ?? opsStatus : null }, ctx.available.deals), null);
 }
+
