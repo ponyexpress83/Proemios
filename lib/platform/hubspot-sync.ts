@@ -21,12 +21,13 @@ import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { crmDeals, crmEvents, jobLocks } from "@/db/crm-schema";
-import { platformSettings, quoteRecords, paymentOrders, projects } from "@/db/platform-schema";
+import { platformSettings, quoteRecords, paymentOrders, projects, commissions } from "@/db/platform-schema";
 import type { QuotePackage } from "@/lib/pricing";
 import type { LeadAttribution } from "@/lib/attribution";
 import { describeLength, estimateFromWords } from "@/lib/length";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import { mappedOwnerId } from "./hubspot-owners";
+import { verifiedCommercialOrder, compactProductionStatus, confirmedPaymentStatus, sellerCommissionSummary } from "./hubspot-commercial-status";
 import { commercialFollowup } from "@/lib/quote-journey";
 import { appOrigin, paymentPolicySchema } from "./config";
 import { BUDGET_LABELS, euroCents, GENRES, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, PROCESSING, TIMING_LABELS, type QuoteRequestDetails } from "@/lib/service-catalog";
@@ -51,7 +52,7 @@ import {
   type HubSpotFetch,
 } from "./hubspot";
 
-export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "checkout.status_changed", "project.handoff_ready", "consent.changed", "lead.feedback", "lead.assigned", "deal.stage_changed"] as const;
+export const HUBSPOT_EVENT_TYPES = ["lead.created", "quote.accepted", "payment.confirmed", "checkout.status_changed", "project.handoff_ready", "project.ops_updated", "consent.changed", "lead.feedback", "lead.assigned", "deal.stage_changed"] as const;
 const STATE_KEY = "hubspot-sync";
 const MAX_ATTEMPTS = 5;
 
@@ -168,7 +169,7 @@ async function handleEvent(ctx: Ctx, event: Event) {
   if (event.type === "quote.accepted") return quoteAccepted(ctx, String(p.quoteId), (p.tier as string | null) ?? null);
   if (event.type === "checkout.status_changed") return checkoutStatus(ctx, String(p.quoteId), String(p.orderId), String(p.status));
   if (event.type === "payment.confirmed") return paymentConfirmed(ctx, String(p.quoteId), String(p.kind), Number(p.sequence ?? 1), Number(p.amountCents ?? 0), typeof p.provider === "string" ? p.provider : null);
-  if (event.type === "project.handoff_ready") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null);
+  if (event.type === "project.handoff_ready" || event.type === "project.ops_updated") return handoffReady(ctx, String(p.projectId), (p.quoteId as string | null) ?? null);
   if (event.type === "consent.changed") return consentChanged(ctx, String(p.leadId));
   if (event.type === "lead.assigned") return ownerChanged(ctx, (p.dealId as string | null) ?? null, (p.leadId as string | null) ?? null, String(p.ownerId ?? ""));
   if (event.type === "deal.stage_changed") return stageChanged(ctx, String(p.dealId), String(p.to ?? ""), p.lost === true, p.reopened === true);
@@ -382,14 +383,12 @@ async function checkoutStatus(ctx: Ctx, quoteId: string, orderId: string, status
 }
 
 async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequence: number, amountCents: number, provider: string | null) {
-  // Mai registrare un'entrata Sandbox sul CRM commerciale. Per gli eventi
-  // storici senza provider controllare anche la riga dell'ordine.
+  // Solo incassi effettivamente verificati nel registro ordini, mai Sandbox.
   if (provider === "paypal_sandbox") return;
-  if (!provider && kind === "full") {
-    const [order] = await getDb().select({ provider: paymentOrders.paymentProvider }).from(paymentOrders).where(and(eq(paymentOrders.quoteId, quoteId), eq(paymentOrders.kind, "full"), eq(paymentOrders.sequence, sequence))).limit(1);
-    if (order?.provider !== "paypal_live") return;
-    provider = "paypal_live";
-  }
+  const orders = await getDb().select().from(paymentOrders).where(and(eq(paymentOrders.quoteId, quoteId), eq(paymentOrders.kind, kind), eq(paymentOrders.sequence, sequence)));
+  const order = orders.find(o => verifiedCommercialOrder(o, provider, amountCents));
+  if (!order) return;
+  provider = order.paymentProvider;
   const q = await quoteContext(quoteId);
   if (!q) return;
   const cfg = hubSpotConfig();
@@ -400,13 +399,16 @@ async function paymentConfirmed(ctx: Ctx, quoteId: string, kind: string, sequenc
   const initialPayment = kind === "deposit" || full;
   const label = full ? "pagamento integrale" : kind === "deposit" ? "acconto" : `saldo${sequence > 1 ? ` (rata ${sequence})` : ""}`;
   const providerName = provider === "paypal_live" ? "PayPal" : "Stripe";
-  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da ${providerName}`, proemios_checkout_stato: "Incasso verificato", proemios_checkout_aggiornato: ctx.now.toISOString(), proemios_stato: full ? "pagamento integrale incassato" : kind === "deposit" ? "acconto incassato" : "saldo incassato" };
+  const props: Record<string, string | number | null> = { ...scoreProps(q.lead), proemios_quote_id: quoteId, proemios_incassi: `${label}: € ${euro} verificato da ${providerName}`, proemios_checkout_stato: confirmedPaymentStatus(order.amountCents, provider), proemios_checkout_aggiornato: ctx.now.toISOString(), proemios_stato: full ? "pagamento integrale incassato" : kind === "deposit" ? "acconto incassato" : "saldo incassato" };
   if (initialPayment) Object.assign(props, { dealstage: cfg.wonStage, closedate: ctx.now.toISOString(), ...(q.pkg ? { amount: q.pkg.total.toFixed(2), proemios_pacchetto: q.pkg.name } : {}), proemios_servizio: q.service });
   await updateDeal(ctx.client, deal.id, onlyAvailable(props, ctx.available.deals), contactId);
   if (!initialPayment) return;
+  // Le provvigioni sono lette dal registro reale: non dedurle dal valore della trattativa.
+  const payouts = await getDb().select({ eventKey: commissions.eventKey, status: commissions.status, amountCents: commissions.amountCents }).from(commissions).where(eq(commissions.orderId, order.id));
+  const commission = sellerCommissionSummary(payouts);
   if (q.pkg) await ensureLineItems(ctx.client, deal.id, q.pkg.lineItems.map((l) => ({ name: l.label, priceCents: Math.round(l.amount * 100), quantity: 1, sku: l.key })), quoteId);
   const ops = (await ownerIdByEmail(ctx.client, cfg.opsOwnerEmail)) ?? (await salesOwner(ctx, q.record?.dealId ?? null));
-  await ensureDealTask(ctx.client, deal.id, contactId, ops, { subject: `${full ? "Pagamento integrale" : "Acconto"} incassato: avvia la produzione · ${q.lead.nome}`, body: `${q.pkg?.name ?? "Servizio"} per ${q.lead.nome}. In Proemios: apri la proposta e verifica l’assegnazione operativa: ${appOrigin()}/area-team?preventivo=${encodeURIComponent(quoteId)}.`, marker: `[${full ? "pagamento-integrale" : "acconto"} ${quoteId}]` }, 4, ctx.now);
+  await ensureDealTask(ctx.client, deal.id, contactId, ops, { subject: `${full ? "Pagamento integrale" : "Acconto"} incassato: avvia la produzione · ${q.lead.nome}`, body: `${q.pkg?.name ?? "Servizio"} per ${q.lead.nome}. Incasso lordo: € ${euro} (${providerName}). ${commission ? `${commission}. ` : ""}In Proemios: apri la proposta e verifica l’assegnazione operativa: ${appOrigin()}/area-team?preventivo=${encodeURIComponent(quoteId)}.`, marker: `[${full ? "pagamento-integrale" : "acconto"} ${quoteId}]` }, 4, ctx.now);
 }
 
 async function handoffReady(ctx: Ctx, projectId: string, quoteId: string | null) {
@@ -414,14 +416,15 @@ async function handoffReady(ctx: Ctx, projectId: string, quoteId: string | null)
   // Rileggi lo stato attuale; eventi vecchi non devono riportare indietro la produzione.
   const [project] = await getDb().select({ opsStatus: projects.opsStatus }).from(projects).where(and(eq(projects.id, projectId), eq(projects.quoteId, quoteId))).limit(1);
   if (!project) return;
-  const paid = await getDb().select({ provider: paymentOrders.paymentProvider }).from(paymentOrders).where(and(eq(paymentOrders.quoteId, quoteId), eq(paymentOrders.status, "paid")));
-  if (!paid.some(p => p.provider !== "paypal_sandbox")) return;
+  const paid = await getDb().select().from(paymentOrders).where(and(eq(paymentOrders.quoteId, quoteId), eq(paymentOrders.status, "paid")));
+  if (!paid.some(p => verifiedCommercialOrder(p, null, p.amountCents))) return;
   const opsStatus = project.opsStatus;
   const q = await quoteContext(quoteId);
   if (!q) return;
   const { OPS_LABELS } = await import("./crm-handoff");
   const contactId = await contactFor(ctx, q.lead);
   const deal = await ensureDeal(ctx, q.lead, q.record?.dealId ?? q.lead.dealId ?? null, contactId);
-  await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_project_id: projectId, proemios_stato_produzione: opsStatus ? (OPS_LABELS as Record<string, string>)[opsStatus] ?? opsStatus : null }, ctx.available.deals), null);
+  const label = opsStatus ? (OPS_LABELS as Record<string, string>)[opsStatus] ?? opsStatus : null;
+  await updateDeal(ctx.client, deal.id, onlyAvailable({ proemios_project_id: projectId, ...compactProductionStatus(label, ctx.available.deals) }, ctx.available.deals), null);
 }
 

@@ -5,6 +5,7 @@
  * approvate e segnala incongruenze e informazioni mancanti. «Trattativa
  * vinta» non vale come prova di pagamento: conta l'incasso registrato.
  */
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -212,6 +213,10 @@ export async function projectOps(request: Request, actor: Actor, projectId: stri
   }
   await getDb().transaction(async (tx) => {
     await tx.update(projects).set({ ...(body.opsStatus ? { opsStatus: body.opsStatus } : {}), ...(body.opsLeadId !== undefined ? { opsLeadId: body.opsLeadId } : {}), ...(body.qaOwnerId !== undefined ? { qaOwnerId: body.qaOwnerId } : {}), ...(body.contractualDueAt !== undefined ? { contractualDueAt: body.contractualDueAt ? new Date(body.contractualDueAt) : null } : {}), updatedAt: new Date() }).where(eq(projects.id, projectId));
+    // Registro transazionale: ogni avanzamento viene ripreso dal sync HubSpot.
+    if (project.quoteId && body.opsStatus && body.opsStatus !== project.opsStatus) {
+      await emitEvent(tx, "project.ops_updated", projectId, `${projectId}:${randomUUID()}`, { projectId, quoteId: project.quoteId });
+    }
     if (body.opsLeadId && body.opsLeadId !== project.opsLeadId) await notify(tx, body.opsLeadId, "handoff_ready", { key: `${projectId}:assigned:${body.opsLeadId}`, title: "Progetto assegnato", body: "Apri lo spazio operativo per leggere il briefing e organizzare il progetto.", href: `/area-team?progetto=${projectId}` });
     for (const who of [body.opsLeadId, body.qaOwnerId].filter(Boolean) as string[]) {
       await tx.insert(projectMembers).values({ projectId, userId: who }).onConflictDoNothing();
