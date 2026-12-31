@@ -7,7 +7,7 @@ type Brief = { version: number; status: string; data: Record<string, string>; no
 type Response = { brief: Brief; fields: Record<string, string>; contract: { service: string; packageName: string; wordCount: number; revisions: string; deliveries: string; deadlines: string; aiMode: string | null } | null; canApprove: boolean };
 
 const STATUS: Record<string, string> = { draft: "In compilazione", submitted: "Inviato, da validare", needs_clarification: "Serve un chiarimento", approved: "Approvato", change_requested: "Modificato, da riapprovare" };
-const COMMON = ["titoloProvvisorio", "genere", "obiettivo", "pubblico", "materiali", "riferimenti", "stileTono", "voce", "intoccabili", "esigenze", "scadenze", "decisioniAperte"];
+const COMMON = ["titoloProvvisorio", "genere", "obiettivo", "pianoConcordato", "pubblico", "materiali", "riferimenti", "stileTono", "voce", "intoccabili", "esigenze", "scadenze", "decisioniAperte"];
 
 /**
  * Fascicolo del progetto, stesso componente per l'autore e per il team. Il
@@ -55,7 +55,7 @@ export function ProjectBrief({ projectId, cardClass }: { projectId: string; card
           <small>Una richiesta che cambia servizio, quantità, tempi o modalità è una modifica del contratto: scrivila al team, che ti propone un’integrazione.</small>
         </details>
       )}
-      <p>Ci servono queste informazioni per lavorare come vuoi tu. Non inserire dati personali di altre persone se non servono al libro.</p>
+      <p>Completa o integra il piano concordato: dopo l’invio il responsabile operativo lo valida. Non inserire dati personali di altre persone se non servono al libro.</p>
       {COMMON.map(area)}
       <details>
         <summary>Indicazioni per servizio</summary>

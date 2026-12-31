@@ -825,3 +825,23 @@
   color: var(--pm-notte);
 }
 .proemios-public .inner-aside small + .margin-note { margin-top: 1.6rem; }
+
+/* Direzione: compatta, distinta dal banco di lavoro commerciale/editoriale. */
+.platform-shell[data-persona="ceo"] .platform-heading { margin-bottom: 20px; padding-block: 12px; }
+.platform-shell[data-persona="ceo"] .platform-heading h1 { font-size: clamp(29px, 3vw, 42px); line-height: 1.15; margin-bottom: 6px; }
+.platform-shell[data-persona="ceo"] .platform-heading p { max-width: 720px; margin: 0; }
+.platform-shell[data-persona="ceo"] .platform-brand { --pm-rosso: #9ab0f0; }
+.ceo-intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.ceo-intro h2 { font-size: 22px; margin: 0 0 5px; }
+.ceo-intro p { margin: 0; }
+.ceo-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr)); gap: 15px; margin-bottom: 20px; }
+.ceo-tile { text-align: left; font: inherit; text-decoration: none; color: inherit; background: var(--pm-carta, #fff); border: 1px solid #dcdde4; border-radius: 12px; padding: 18px; min-height: 122px; display:flex; flex-direction:column; gap:6px; cursor:pointer; box-shadow:0 2px 6px #131c3810; }
+.ceo-tile:hover, .ceo-tile[aria-expanded="true"] { border-color:#667cb5; box-shadow:0 3px 12px #203c7420; }
+.ceo-tile > strong { font-size: 20px; color:#19264c; }
+.ceo-tile > small, .ceo-caption { font-size: 13px; color:#525c70; }
+.ceo-kpi { display:grid; grid-template-columns:1fr 1fr; gap: 12px; padding-block: 10px 6px; }
+.ceo-kpi > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.ceo-kpi span { font-size:12px; color:#525c70; }
+.ceo-kpi b { font-size:22px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; color:#19264c; }
+.ceo-link { margin-top:auto; padding-top:5px; color:#284c93; font-size:13px; font-weight:600; }
+@media (max-width: 640px) { .ceo-tile { min-height: auto; } .ceo-kpi b {font-size:20px;} }

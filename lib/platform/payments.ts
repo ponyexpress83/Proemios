@@ -573,8 +573,7 @@ export async function financeCollection(request: Request, actor: Actor) {
   ]);
   const [totals] = await getDb().select({ balanceCents: sql<number>`coalesce(sum(${ledgerEntries.amountCents}),0)::double precision`, entries: sql<number>`count(*)::integer` }).from(ledgerEntries);
   const issued = await getDb().select().from(invoices).orderBy(desc(invoices.createdAt)).limit(200);
-  // Il cron gira una volta al giorno: aprire Finance riprova subito le fatture in attesa.
-  if (issued.some((r) => r.status === "queued" || r.status === "retry")) afterResponse(() => issueQueuedInvoices(3).then(() => undefined));
+  // La consultazione Finance è di sola lettura. Emissione tramite webhook, cron o retry autorizzato.
   return json({ orders, ledger, commissions: payouts, totals, invoicing: { configured: ficConfigured(), sendsToSdi: ficSendsToSdi() }, refunds: await getDb().select().from(refundRequests).orderBy(desc(refundRequests.createdAt)).limit(200), invoices: issued.map((r) => invoiceView(r, true)) });
 }
 export async function refundPrepare(request: Request, actor: Actor) {

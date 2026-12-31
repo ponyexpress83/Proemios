@@ -248,7 +248,7 @@ export const leadActivities = pgTable(
     outcome: text("outcome"),
     eventKey: text("event_key").unique(),
     /** Telefonata strutturata: sintesi, decisioni, prossimi passi. Una sintesi automatica sarebbe solo una bozza. */
-    structured: jsonb("structured").$type<{ summary?: string; decisions?: string[]; nextSteps?: string[]; draft?: boolean } | null>(),
+    structured: jsonb("structured").$type<{ summary?: string; decisions?: string[]; nextSteps?: string[]; draft?: boolean; sharedBrief?: boolean } | null>(),
     dealId: uuid("deal_id"),
     createdAt: created(),
   },

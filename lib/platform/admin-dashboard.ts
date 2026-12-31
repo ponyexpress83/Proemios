@@ -9,8 +9,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { user } from "@/db/auth-schema";
-import { auditEvents, commissions, contracts, invoices, ledgerEntries, paymentOrders, platformSettings, projects, quoteRecords, refundRequests, tasks } from "@/db/platform-schema";
-import { crmDeals, jobRuns } from "@/db/crm-schema";
+import { auditEvents, commissions, contracts, invoices, ledgerEntries, paymentOrders, platformSettings, projectBriefs, memberships, projects, quoteRecords, refundRequests, tasks } from "@/db/platform-schema";
+import { crmDeals, jobRuns, teamProfiles } from "@/db/crm-schema";
 import { aiJobs, aiUsage, docSuggestions, documents, projectCosts, revisionCycles } from "@/db/document-schema";
 import { audit, demand, type Actor } from "./access";
 import { can } from "./permissions";
@@ -45,7 +45,7 @@ async function sales(since: Date) {
     ok("open_deals", "Trattative aperte", openDeals, "count", "CRM (trattative)", "/spazio?tab=deals"),
     ok("quotes_sent", "Preventivi inviati", sent, "count", "Proposte offerte nel periodo", "/spazio?tab=quotes"),
     ok("contracts", "Contratti accettati", accepted, "count", "Schede d'ordine accettate", "/spazio?tab=quotes"),
-    ok("purchases", "Acquisti conclusi", purchases, "count", "Incassi verificati (Stripe)", "/spazio?tab=finance"),
+    ok("purchases", "Acquisti conclusi", purchases, "count", "Incassi verificati nel registro", "/spazio?tab=finance"),
     newLeads ? ok("conversion", "Conversione contatti → acquisti", Math.round((purchases * 100) / newLeads), "pct", "Acquisti / nuovi contatti nello stesso periodo (indicativo: non segue la singola persona)") : na("conversion", "Conversione contatti → acquisti", "pct", "CRM", "Nessun nuovo contatto nel periodo."),
     accepted ? ok("average_ticket", "Valore medio d'ordine", avgTicket, "cents", "Imponibile medio delle schede d'ordine accettate nel periodo", "/spazio?tab=quotes") : na("average_ticket", "Valore medio d'ordine", "cents", "Schede d'ordine accettate", "Nessun contratto accettato nel periodo."),
     ok("pipeline_value", "Valore della pipeline", pipelineValue * 100, "cents", "Imponibile dell'ultima proposta di ogni trattativa aperta", "/spazio?tab=deals"),
@@ -175,6 +175,14 @@ export async function adminDashboard(request: Request, actor: Actor, section?: s
   if (request.method !== "GET") throw notFound();
   const days = Math.min(365, Math.max(7, Number(new URL(request.url).searchParams.get("giorni") ?? 30) || 30));
   const now = new Date(), since = new Date(now.getTime() - days * DAY);
+  if (section === "projects") {
+    if (!actor.roles.includes("owner") || !can(actor.grants, "project.read")) throw new PlatformError(403, "FORBIDDEN", "Vista proprietario richiesta.");
+    const db = getDb();
+    const rows = await db.select({ id: projects.id, title: projects.title, opsStatus: projects.opsStatus, contractualDueAt: projects.contractualDueAt, updatedAt: projects.updatedAt, opsLeadId: projects.opsLeadId }).from(projects).orderBy(desc(projects.updatedAt)).limit(300);
+    const briefs = rows.length ? await db.select({ projectId: projectBriefs.projectId, version: projectBriefs.version, status: projectBriefs.status }).from(projectBriefs).where(inArray(projectBriefs.projectId, rows.map(p => p.id))).orderBy(desc(projectBriefs.version)) : [];
+    const coordinators = await db.select({ id: user.id, name: user.name }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).leftJoin(teamProfiles, eq(teamProfiles.userId, memberships.userId)).where(and(eq(memberships.role, "coordinator"), eq(memberships.active, true), eq(user.emailVerified, true), isNull(teamProfiles.deactivatedAt)));
+    return json({ coordinators, projects: rows.map(p => ({ ...p, brief: briefs.find(b => b.projectId === p.id)?.status ?? null, late: Boolean(p.contractualDueAt && p.contractualDueAt < now && p.opsStatus !== "concluded") })) });
+  }
   if (section === "margins") {
     if (!can(actor.grants, "finance.read")) throw new PlatformError(403, "FORBIDDEN", "La marginalità richiede il permesso sulla finanza.");
     return json(await projectMargins());

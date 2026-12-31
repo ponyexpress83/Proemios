@@ -56,6 +56,7 @@ async function newVersion(tx: Tx, quoteId: string, actorId: string, change: { cu
     .set({
       version: record.version + 1,
       customLines: lines,
+      commercialState: "review",
       salesAssisted: true,
       ...(change.workTerms !== undefined ? { workTerms: change.workTerms } : {}),
       ...(change.discountBps !== undefined ? { discountBps, discountBy: discountBps ? actorId : null, discountNote: change.discountNote ?? null, discountApprovedBy: change.discountApprovedBy ?? null } : {}),

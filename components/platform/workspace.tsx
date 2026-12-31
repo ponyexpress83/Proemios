@@ -9,12 +9,13 @@ import { euroCents, vatLabel, EDITING_LEVELS, GENRES, JOURNEY_LABELS, COMMERCIAL
 import { authClient } from "@/lib/auth-client";
 import { WorkView, DealsView, ContactsView, PoolView, ApprovalsView, PeopleView, HandoffPanel } from "./crm-views";
 import { SetupView, CrmSettingsView } from "./crm-settings";
-import { ControlRoomView, ProductionView, StudioView } from "./studio-views";
-import { SellerHomeView } from "./seller-views";
+import { ControlRoomView, ProductionView, StudioView, CeoControlView, CeoProductionView, MarginsCard } from "./studio-views";
+import { SellerHomeView, ErnestoToday } from "./seller-views";
+import { workspacePersona, workspaceNavigation, navigationGroup } from "@/lib/platform/workspace-navigation";
 import { crmMode, HUBSPOT_TABS } from "@/lib/crm-mode";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import { ProjectBrief } from "@/components/platform/project-brief";
-const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home"];
+const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home", "ceo-sales", "ceo-settings", "ceo-margins"];
 import {
   can,
   hasPermission,
@@ -159,7 +160,7 @@ type ProjectDetail = {
 type QuoteDetail = {
   quote: Quote & { input: PricingInput; requestDetails?: QuoteRequestDetails | null };
   history: Array<{ version: number; createdAt: string }>;
-  record: { version: number; selectedTier: string | null; acceptedAt: string | null; commercialState: string; expiresAt: string | null; remindersPausedAt: string | null; reviewNote: string | null; reviewRequestedAt: string | null; preferredTier: string | null; paymentPlan: { installments: number; grantedBy: string; approvedBy?: string | null; note?: string | null } | null };
+  record: { customLines?: Array<{label:string;amount:number;quantity:number}>; workTerms?: {deliveries?:string;revisions?:string;timing?:string;exclusions?:string[]} | null; version: number; selectedTier: string | null; acceptedAt: string | null; commercialState: string; expiresAt: string | null; remindersPausedAt: string | null; reviewNote: string | null; reviewRequestedAt: string | null; preferredTier: string | null; paymentPlan: { installments: number; grantedBy: string; approvedBy?: string | null; note?: string | null } | null };
   contract: { id: string; version: number; termsVersion: string; acceptedAt: string; acceptances: { terms: true; orderSheet: true; earlyStart: boolean; marketing: boolean }; consumer: boolean; withdrawalDeadline: string | null; withdrawalRequestedAt: string | null; stableCopy: boolean; pdfUrl: string } | null;
   attachment: { name: string; hash: string; uploadedAt: string | null } | null;
   journey: string;
@@ -289,7 +290,10 @@ function State({ value }: { value: string }) {
 const tabRules: Array<{ id: string; label: string; permission?: Permission; anyOf?: Permission[]; staffOnly?: boolean }> = [
   { id: "overview", label: "Oggi" },
   { id: "control", label: "Cabina di regia", anyOf: ["settings.manage", "finance.read", "operations.read"] },
-  { id: "production", label: "Produzione", anyOf: ["project.assign", "operations.read"] },
+  { id: "production", label: "Produzione", anyOf: ["project.read", "operations.read"], staffOnly: true },
+  { id: "ceo-sales", label: "Commerciale", permission: "crm.read", staffOnly: true },
+  { id: "ceo-settings", label: "Impostazioni", permission: "settings.manage", staffOnly: true },
+  { id: "ceo-margins", label: "Costi e marginalità", permission: "finance.read", staffOnly: true },
   { id: "studio", label: "Studio", permission: "project.write", staffOnly: true },
   { id: "sales-home", label: "Le mie vendite", permission: "crm.write", staffOnly: true },
   { id: "work", label: "Il mio lavoro", permission: "task.read" },
@@ -343,8 +347,13 @@ function areaOf(tab: string) {
 }
 
 export function PlatformWorkspace({ user }: { user: Profile }) {
-  const tabs = tabRules.filter((t) => !(crmMode() === "hubspot" && HUBSPOT_TABS.has(t.id)) && (!t.staffOnly || user.staff) && (!t.permission || hasPermission(user.grants, t.permission)) && (!t.anyOf || t.anyOf.some((p) => hasPermission(user.grants, p))));
-  const [tab, setTab] = useState(tabs[0]?.id ?? "notifications"),
+  const persona = workspacePersona(user.roles);
+  const ceo = persona === "ceo";
+  const allowedTabs = tabRules.filter((t) => !(crmMode() === "hubspot" && HUBSPOT_TABS.has(t.id)) && (!t.staffOnly || user.staff) && (!t.permission || hasPermission(user.grants, t.permission)) && (!t.anyOf || t.anyOf.some((p) => hasPermission(user.grants, p))));
+  const navigation = workspaceNavigation(persona, allowedTabs.map((t) => t.id));
+  const tabs = allowedTabs.filter(t => navigation.allowed.includes(t.id));
+  const nav = navigation.sidebar.flatMap(id => tabs.filter(t => t.id === id));
+  const [tab, setTab] = useState(navigation.start ?? "notifications"),
     [data, setData] = useState<Collection>({}),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -360,10 +369,12 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
   }, []);
   useEffect(() => {
     const params = new URLSearchParams(location.search), quote = params.get("preventivo"), project = params.get("progetto"), lead = params.get("lead");
-    if (quote && hasPermission(user.grants, "quote.read")) { setTab("quotes"); setSelected(quote); }
-    else if (project && hasPermission(user.grants, "project.read")) { setTab("projects"); setSelected(project); }
-    else if (lead && hasPermission(user.grants, "crm.read")) { setTab("leads"); setSelected(lead); }
-    else if (params.get("tab") && tabRules.some((t) => t.id === params.get("tab")) && !(crmMode() === "hubspot" && HUBSPOT_TABS.has(params.get("tab")!))) setTab(params.get("tab")!);
+    if (quote && navigation.allowed.includes("quotes")) { setTab("quotes"); setSelected(quote); }
+    else if (project && ceo) { setTab("production"); }
+    else if (project && navigation.allowed.includes("projects")) { setTab("projects"); setSelected(project); }
+    else if (lead && navigation.allowed.includes("leads")) { setTab("leads"); setSelected(lead); }
+    else if (params.get("tab") && navigation.allowed.includes(params.get("tab")!)) setTab(params.get("tab")!);
+    else if (ceo && params.get("tab") === "projects") setTab("production");
   }, [user.grants]);
   useEffect(() => {
     let active = true;
@@ -401,12 +412,13 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
     }
   }
   function changeTab(id: string) {
+    if (!navigation.allowed.includes(id)) return;
     setTab(id);
     setSelected(null);
     setNotice("");
   }
   return (
-    <div className="platform-shell" data-area={areaOf(tab)}>
+    <div className="platform-shell" data-area={ceo ? "direzione" : areaOf(tab)} data-persona={persona}>
       <aside className="platform-sidebar">
         <Link href="/" className="platform-brand" aria-label="Proemios, homepage">
           <BrandMark />
@@ -414,23 +426,22 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
         </Link>
         <p className="platform-user">
           {user.name}
-          <small>{user.roles.map((r) => ROLE_NAMES[r]).join(" · ")}</small>
+          <small>{ceo ? "Direzione · CEO" : persona === "operations" ? "Produzione editoriale" : persona === "sales" ? "Commerciale" : user.roles.map((r) => ROLE_NAMES[r]).join(" · ")}</small>
         </p>
         <nav aria-label="Navigazione del tuo spazio">
-          {tabs.map((t) => (
+          {nav.map((t) => (
             <button
               key={t.id}
-              className={tab === t.id ? "active" : ""}
-              aria-current={tab === t.id ? "page" : undefined}
+              className={navigationGroup(persona, tab) === t.id ? "active" : ""}
+              aria-current={navigationGroup(persona, tab) === t.id ? "page" : undefined}
               onClick={() => changeTab(t.id)}
             >
-              {t.id === "projects" && user.staff ? "Progetti editoriali" : t.label}
+              {t.id === "projects" && user.staff ? "Progetti editoriali" : t.id === "work" ? "Le mie attività" : t.label}
             </button>
           ))}
         </nav>
         <div className="platform-sidebar-bottom">
-          <Link href="/sicurezza">Sicurezza e sessioni</Link>
-          <Link href="/contatti">Assistenza</Link>
+          {!ceo && <><Link href="/sicurezza">Sicurezza e sessioni</Link><Link href="/contatti">Assistenza</Link></>}
           <button onClick={() => authClient.signOut().then(() => location.assign("/accedi"))}>
             Esci
           </button>
@@ -438,7 +449,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
       </aside>
       <main id="contenuto" className="platform-main">
         <header className="platform-top">
-          <span>Il tuo spazio / {tabs.find((t) => t.id === tab)?.label}</span>
+          <span>{ceo ? "Direzione" : persona === "operations" ? "Produzione" : "Il tuo spazio"} / {tabs.find((t) => t.id === tab)?.label}</span>
           <button className="platform-text-button" onClick={() => setRefresh((r) => r + 1)}>
             Aggiorna
           </button>
@@ -449,7 +460,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
               {selected
                 ? "Seguiamo ogni dettaglio."
                 : tab === "projects"
-                  ? `Buongiorno, ${user.name.split(" ")[0]}.`
+                  ? user.staff ? "Progetti editoriali" : `Buongiorno, ${user.name.split(" ")[0]}.`
                   : tabs.find((t) => t.id === tab)?.label}
             </h1>
             <p>
@@ -457,7 +468,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 ? "Qui trovi stato del lavoro, materiali, conversazioni e consegne."
                 : tab === "leads"
                   ? "Dal primo contatto alla proposta: il prossimo passo è sempre chiaro."
-                  : "Dati aggiornati, permessi personali e operazioni tracciate."}
+                  : ceo ? "Supervisione, risultati e decisioni." : "Dati aggiornati, permessi personali e operazioni tracciate."}
             </p>
           </div>
           <span className="platform-secure">● Accesso personale</span>
@@ -510,11 +521,10 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 </div>
                 {!data.projects?.length ? (
                   <Empty>
-                    Non hai ancora progetti. Raccontaci l’idea per il tuo libro e raccogli i primi
-                    materiali.
+                    {user.staff ? "Non ci sono ancora progetti assegnati. Gli ordini verificati appaiono in Produzione." : "Non hai ancora progetti. Raccontaci l’idea per il tuo libro e raccogli i primi materiali."}
                   </Empty>
                 ) : null}
-                {hasPermission(user.grants, "project.write") ? (
+                {!user.staff && hasPermission(user.grants, "project.write") ? (
                   <details className="platform-card">
                     <summary>Crea un progetto</summary>
                     <form
@@ -604,20 +614,19 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 ) : null}
                 {hasPermission(user.grants, "crm.write") ? (
                   <details className="platform-card">
-                    <summary>Nuovo contatto</summary>
+                    <summary>Nuovo cliente o cliente già registrato</summary>
+                    <p>Se il cliente ha già un account verificato, inserisci l’indirizzo esatto per collegare la proposta alla sua area riservata. Non occorre che abbia già usato il preventivatore.</p>
                     <form
                       className="platform-form"
                       onSubmit={(e) => {
                         e.preventDefault();
                         const f = new FormData(e.currentTarget);
-                        run(() =>
-                          platformApi("leads", "POST", {
-                            nome: f.get("nome"),
-                            email: f.get("email"),
-                            telefono: f.get("telefono"),
-                            note: f.get("note"),
-                          }),
-                        );
+                        run(async () => {
+                          const r = await platformApi<{ lead: { id: string } }>("leads", "POST", {
+                            nome: f.get("nome"), email: f.get("email"), telefono: f.get("telefono"), note: f.get("note"), registeredCustomer: f.get("registered") === "on",
+                          });
+                          setSelected(r.lead.id);
+                        }, "Scheda aperta. Puoi creare il preventivo.");
                       }}
                     >
                       <Field label="Nome" name="nome" required />
@@ -627,8 +636,9 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                         Note
                         <textarea name="note" maxLength={5000} />
                       </label>
+                      <label className="platform-check"><input name="registered" type="checkbox" /> Cliente già registrato e richiesta di preventivo concordata</label>
                       <button className="platform-button" disabled={busy}>
-                        Salva contatto →
+                        Apri scheda cliente →
                       </button>
                     </form>
                   </details>
@@ -668,8 +678,11 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             {tab === "crm-setup" ? <SetupView /> : null}
             {tab === "crm-settings" ? <CrmSettingsView user={user} /> : null}
             {tab === "sales-home" ? <SellerHomeView user={user} /> : null}
-            {tab === "control" ? <ControlRoomView user={user} /> : null}
-            {tab === "production" ? <ProductionView /> : null}
+            {tab === "control" ? ceo ? <CeoControlView navigate={changeTab} /> : <ControlRoomView user={user} /> : null}
+            {tab === "production" ? ceo ? <CeoProductionView /> : <ProductionView /> : null}
+            {tab === "ceo-margins" ? <MarginsCard supervisory /> : null}
+            {tab === "ceo-sales" ? <><div className="ceo-grid"><button className="ceo-tile" onClick={() => changeTab("leads")}><strong>Richieste e clienti</strong><small>Contatti, follow-up, nuove proposte</small></button><button className="ceo-tile" onClick={() => changeTab("quotes")}><strong>Preventivi</strong><small>Proposte personalizzate e acquisti</small></button><button className="ceo-tile" onClick={() => changeTab("work")}><strong>Le mie attività</strong><small>Decisioni e prossime azioni</small></button><a className="ceo-tile" href="https://app.hubspot.com/" target="_blank" rel="noreferrer"><strong>HubSpot</strong><small>CRM, marketing e campagne</small></a></div><ErnestoToday /></> : null}
+            {tab === "ceo-settings" ? <div className="ceo-grid">{[["team","Persone e accessi"],["people","Team e carichi"],["crm-setup","Configurazione CRM"],["crm-settings","Regole CRM"],["settings","Regole economiche"],["approvals","Eccezioni e approvazioni"],["operations","Operazioni e diagnosi"],["notifications","Notifiche"],["preferences","Preferenze"]].filter(([id]) => navigation.allowed.includes(id)).map(([id,label]) => <button key={id} className="ceo-tile" onClick={() => changeTab(id)}><strong>{label}</strong><small>Apri impostazioni →</small></button>)}<Link className="ceo-tile" href="/sicurezza"><strong>Sicurezza e sessioni</strong></Link><Link className="ceo-tile" href="/contatti"><strong>Assistenza</strong></Link></div> : null}
             {tab === "studio" ? <StudioView user={user} /> : null}
             {tab === "quotes" ? (
               <div className="platform-card">
@@ -688,8 +701,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 ))}
                 {!data.quotes?.length ? (
                   <Empty>
-                    Le proposte collegate al tuo account appariranno qui. Se hai ricevuto un’email
-                    con il preventivo, usa il collegamento personale.
+                    {user.staff ? "Non ci sono proposte visibili. Apri Richieste per creare una proposta commerciale." : "Le proposte collegate al tuo account appariranno qui. Se hai ricevuto un’email con il preventivo, usa il collegamento personale."}
                   </Empty>
                 ) : null}
               </div>
@@ -727,7 +739,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 <div className="platform-grid">
                   {data.profiles?.map((p) => (
                     <section className="platform-card" key={p.userId}>
-                      <h2>Il tuo collegamento personale</h2>
+                      <h2>{ceo ? `Link affiliato · ${p.code}` : "Il tuo collegamento personale"}</h2>
                       <State value={p.active ? "ready" : "held"} />
                       <p>
                         Il codice viene associato al preventivo. I contatti restano privati e la
@@ -752,7 +764,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                   ))}
                 </div>
                 <section className="platform-card">
-                  <h2>Conversioni</h2>
+                  <h2>{ceo ? "Conversioni degli affiliati" : "Conversioni"}</h2>
                   {data.conversions?.map((c) => (
                     <div className="platform-row" key={c.id}>
                       <span>Richiesta {c.id.slice(0, 8)}</span>
@@ -761,7 +773,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                     </div>
                   ))}
                   {!data.conversions?.length ? (
-                    <Empty>Nessuna richiesta attribuita.</Empty>
+                    <Empty>{ceo ? "Nessuna conversione degli affiliati registrata." : "Nessuna richiesta attribuita."}</Empty>
                   ) : null}
                 </section>
               </>
@@ -769,6 +781,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             {tab === "commissions" ? <PayoutList items={data.commissions ?? []} /> : null}
             {tab === "finance" ? (
               <>
+                {ceo && <div className="platform-actions"><button className="platform-button" onClick={() => changeTab("ceo-margins")}>Costi e marginalità dei progetti →</button><a className="platform-text-button" href="https://secure.fattureincloud.it/" target="_blank" rel="noreferrer">Fatture in Cloud →</a></div>}
                 <div className="platform-metrics">
                   <section className="platform-card">
                     <small>Registro incassi e rimborsi · saldo di tutti i movimenti</small>
@@ -784,7 +797,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                   {data.orders?.map((o) => (
                     <div className="platform-row" key={o.id}>
                       <span>
-                        {o.id.slice(0, 8)} · {o.kind === "deposit" ? "Acconto" : o.plan === "company_installment" ? `Rata ${o.sequence ?? 1} del saldo` : "Saldo"}
+                        {o.id.slice(0, 8)} · {o.kind === "full" ? "Pagamento integrale" : o.kind === "deposit" ? "Acconto" : o.plan === "company_installment" ? `Rata ${o.sequence ?? 1} del saldo` : "Saldo"}
                       </span>
                       <State value={o.status} />
                       <strong>{money(o.amountCents)}</strong>
@@ -809,11 +822,11 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                 <InvoicingPanel initial={data.invoicing} />
                 <div className="platform-card">
                   <h2>Fatture emesse</h2>
-                  <small>Ogni incasso confermato diventa una fattura su Fatture in Cloud. «creata»: da trasmettere allo SdI da Fatture in Cloud. «inviata»: già trasmessa.</small>
+                  <small>Registro dei documenti emessi e in coda. L’emissione fiscale dipende dall’attivazione di Fatture in Cloud nell’ambiente. «Creata»: da trasmettere allo SdI; «inviata»: già trasmessa.</small>
                   {data.invoices?.map((f) => (
                     <div className="platform-row" key={f.id}>
                       <span>
-                        {f.number ? `n. ${f.number}` : "in emissione"} · {f.kind === "deposit" ? "Acconto" : "Saldo"}{f.issuedOn ? ` · ${date(f.issuedOn)}` : ""}
+                        {f.number ? `n. ${f.number}` : "in emissione"} · {f.kind === "full" ? "Pagamento integrale" : f.kind === "deposit" ? "Acconto" : "Saldo"}{f.issuedOn ? ` · ${date(f.issuedOn)}` : ""}
                       </span>
                       <State value={{ queued: "in coda", processing: "in corso", retry: "riprova", failed: "errore", created: "creata", sent: "inviata" }[f.status] ?? f.status} />
                       <strong>{money(f.grossCents)}</strong>
@@ -842,20 +855,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
                   ))}
                 </div>
                 <div className="platform-actions">
-                  {can(user.grants, "finance.record") ? (
-                    <button
-                      className="platform-button"
-                      disabled={busy}
-                      onClick={() =>
-                        run(
-                          () => platformApi("finance/reconcile", "POST"),
-                          "Verifica Stripe completata.",
-                        )
-                      }
-                    >
-                      Verifica incassi su Stripe
-                    </button>
-                  ) : null}
+                  {can(user.grants, "finance.record") ? <p className="platform-notice">Gli incassi PayPal si aggiornano dal webhook verificato. Per un controllo manuale confronta gli ordini con <a href="https://www.paypal.com/businessmanage/transactions" target="_blank" rel="noreferrer">PayPal Business</a>. Nessun nuovo addebito da questa schermata.</p> : null}
                   {can(user.grants, "export") ? (
                     <a
                       className="platform-text-button"
@@ -1533,6 +1533,7 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
       </section>
       <section className="platform-card">
         <h2>Note e follow-up</h2>
+        {writable && <details className="platform-card"><summary>Briefing da passare alla produzione</summary><p>Registra solo quanto concordato con il cliente. Il riepilogo sarà visibile al cliente nel suo fascicolo e al coordinatore dopo l’incasso. Non inserire valutazioni interne, dati di terzi o nuove condizioni contrattuali.</p><form className="platform-form" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const lines = (name: string) => String(f.get(name) ?? "").split("\n").map(v => v.trim()).filter(Boolean).slice(0,20); const summary = String(f.get("brief") ?? ""); run(() => platformApi(`leads/${id}/activities`, "POST", {kind:"meeting", direction:"inbound", purpose:"request", body: summary, outcome:"reached", structured:{summary,decisions:lines("decisions"),nextSteps:lines("steps"),sharedBrief:true}})); }}><label>Obiettivo, materiali e piano concordato<textarea name="brief" required maxLength={2000} rows={5}/></label><label>Decisioni (una per riga, max 500 caratteri)<textarea name="decisions" maxLength={5000} rows={4}/></label><label>Prossimi passi e richieste (una per riga)<textarea name="steps" maxLength={5000} rows={3}/></label><button className="platform-button" disabled={busy}>Salva briefing per la produzione</button></form></details>}
         {detail.notes.map((n) => (
           <article key={n.id}>
             <strong>{n.name}</strong>
@@ -1578,10 +1579,9 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
         </form>
       </section>
       <details className="platform-card">
-        <summary>Genera una proposta dal listino</summary>
+        <summary>Crea un preventivo personalizzato per questo cliente</summary>
         <p>
-          Usa lo stesso motore del configuratore pubblico. Le condizioni fiscali e le commissioni
-          sono quelle approvate al momento della creazione.
+          Scegli servizi e quantità dal listino. Dopo la creazione apri il preventivo, modifica le voci e le condizioni autorizzate e rendilo acquistabile nell’area cliente. Il cliente potrà accettarlo e pagare dopo l’accesso.
         </p>
         <form
           className="platform-form"
@@ -1642,10 +1642,11 @@ function LeadView({ id, user }: { id: string; user: Profile }) {
         </form>
       </details>
       <section className="platform-card">
-        <h2>Proposte</h2>
+        <h2>Proposte del cliente</h2>
+        <p>Apri la proposta per personalizzarla e renderla acquistabile prima di inviarla.</p>
         {detail.quotes.map((q) => (
           <div className="platform-row" key={q.id}>
-            <span>{q.id.slice(0, 8)}{detail.contracts.some((c) => c.quoteId === q.id) ? " · contratto" : ""}</span>
+            <a className="platform-text-button" href={`/area-team?preventivo=${q.id}`}>Apri preventivo {q.id.slice(0, 8)}{detail.contracts.some((c) => c.quoteId === q.id) ? " · contratto" : ""}</a>
             <State value={q.journey ?? q.stato} />
             <strong>{money((q.prezzoTotale ?? 0) * 100)}</strong>
             <button
@@ -1694,6 +1695,11 @@ function QuoteView({ id, user }: { id: string; user: Profile }) {
   if (!detail) return <p role={error ? "alert" : "status"}>{error || "Caricamento…"}</p>;
   return (
     <>
+      {hasPermission(user.grants,"quote.write") && !detail.record.acceptedAt && <details className="platform-card"><summary>Servizi e condizioni su misura</summary><p>Aggiungi una voce non presente nel listino (importi imponibili, IVA calcolata dalla piattaforma). Se serve un’approvazione del CEO, la voce non entra nella proposta fino all’approvazione.</p>
+        {(detail.record.customLines ?? []).map((l,i) => <div className="platform-row" key={i}><strong>{l.label}</strong><span>{l.quantity} × {money(l.amount*100)}</span><button className="platform-text-button" disabled={busy} onClick={() => run(() => platformApi(`crm/quotes/${id}/lines`,"DELETE",{index:i}))}>Rimuovi</button></div>)}
+        <form className="platform-form" onSubmit={e=>{e.preventDefault(); const f=new FormData(e.currentTarget); run(async()=>{const r=await platformApi<{status?:string}>(`crm/quotes/${id}/lines`,"POST",{label:String(f.get("label")),amount:Number(f.get("amount")),quantity:Number(f.get("quantity")),note:String(f.get("note")??"")}); if(r.status==="pending") setError("Voce inviata per approvazione: non è ancora inclusa nel prezzo.");});}}>
+        <Field name="label" label="Descrizione del servizio" required/><Field name="amount" label="Prezzo unitario (euro interi, IVA esclusa)" type="number" min={0} required/><Field name="quantity" label="Quantità" type="number" min={1} defaultValue="1" required/><Field name="note" label="Motivazione per approvazione (facoltativa)"/><button className="platform-button" disabled={busy}>Aggiungi voce</button></form>
+        <h3>Scheda del lavoro</h3><form className="platform-form" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget); const entries=Object.fromEntries(["deliveries","revisions","timing"].map(k=>[k,String(f.get(k)??"").trim()]).filter(([,v])=>v));const exclusions=String(f.get("exclusions")??"").split("\n").map(v=>v.trim()).filter(Boolean);run(()=>platformApi(`crm/quotes/${id}/terms`,"PUT",{...entries,exclusions}));}}><label>Consegne concordate<textarea name="deliveries" maxLength={2000} defaultValue={detail.record.workTerms?.deliveries ?? ""}/></label><label>Revisioni incluse<textarea name="revisions" maxLength={2000} defaultValue={detail.record.workTerms?.revisions ?? ""}/></label><label>Tempi e condizioni di avvio<textarea name="timing" maxLength={2000} defaultValue={detail.record.workTerms?.timing ?? ""}/></label><label>Esclusioni (una per riga)<textarea name="exclusions" defaultValue={detail.record.workTerms?.exclusions?.join("\n") ?? ""}/></label><button className="platform-button" disabled={busy}>Salva scheda</button></form></details>}
       {hasPermission(user.grants, "quote.write") && !detail.record.acceptedAt ? <details className="platform-card"><summary>Rivedi la proposta prima dell’accettazione</summary>
         <p>Il prezzo viene ricalcolato dal listino. La versione precedente rimane in cronologia.</p>
         <form className="platform-form" key={detail.record.version} onSubmit={event => { event.preventDefault(); const f = new FormData(event.currentTarget); run(() => platformApi(`quotes/${id}`, "PATCH", { version: detail.record.version, input: { ...detail.quote.input, wordCount: Number(f.get("words")), urgency: f.get("urgency") }, ...(f.get("expiry") ? { expiresAt: new Date(String(f.get("expiry"))).toISOString() } : {}) })); }}>

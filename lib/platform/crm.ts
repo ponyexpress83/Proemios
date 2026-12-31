@@ -9,6 +9,7 @@ import { leads, quotes } from "@/db/schema";
 import { user } from "@/db/auth-schema";
 import {
   leadOwnership,
+  memberships,
   leadNotes,
   quoteRecords,
   quoteMaterials,
@@ -196,15 +197,31 @@ export async function leadCollection(request: Request, actor: Actor) {
         sourceDetail: z.string().trim().max(200).optional(),
         externalRef: z.string().trim().max(200).optional(),
         contactPreferences: contactPreferencesSchema.optional(),
+        registeredCustomer: z.boolean().default(false),
       })
       .strict(),
   );
   if (body.fonte !== "contatto") demand(actor, "crm.import");
   const email = body.email.toLowerCase();
+  // Only an exact, verified customer identity; never a directory of user accounts.
+  const registered = body.registeredCustomer ? (await getDb().select({ id: user.id }).from(user).innerJoin(memberships, eq(memberships.userId, user.id)).where(and(eq(sql`lower(${user.email})`, email), eq(user.emailVerified, true), eq(memberships.role, "author"), eq(memberships.active, true))).limit(1))[0] : null;
+  if (body.registeredCustomer && !registered) throw new PlatformError(404, "CUSTOMER_UNAVAILABLE", "Non possiamo collegare questo cliente. Verifica l’indirizzo registrato e confermato.");
   const lead = await getDb().transaction(async (tx) => {
     // Mai due contatti per la stessa email o lo stesso riferimento esterno: si apre quello esistente.
     const [duplicate] = await tx.select({ id: leads.id }).from(leads).where(or(eq(leads.email, email), body.externalRef ? eq(leads.externalRef, body.externalRef) : sql`false`)).limit(1);
-    if (duplicate) throw new PlatformError(409, "DUPLICATE_LEAD", "Esiste già un contatto con questa email o questo riferimento.", { leadId: duplicate.id });
+    if (duplicate) {
+      if (registered) {
+        // Never reassign existing contacts or expose another salesperson’s lead.
+        const [owner] = await tx.select().from(leadOwnership).where(eq(leadOwnership.leadId, duplicate.id));
+        if (!can(actor.grants, "quote.write", { own: owner?.authorId === actor.id, assigned: owner?.assignedTo === actor.id })) throw notFound();
+        if (owner?.authorId && owner.authorId !== registered.id) throw notFound();
+        await tx.insert(leadOwnership).values({ leadId: duplicate.id, authorId: registered.id }).onConflictDoUpdate({ target: leadOwnership.leadId, set: { authorId: registered.id, updatedAt: new Date() }, where: isNull(leadOwnership.authorId) });
+        const [existing] = await tx.select().from(leads).where(eq(leads.id, duplicate.id));
+        if (!existing) throw notFound();
+        return existing;
+      }
+      throw new PlatformError(409, "DUPLICATE_LEAD", "Esiste già un contatto con questa email o questo riferimento. Cerca tra i contatti autorizzati.");
+    }
     const [saved] = await tx
       .insert(leads)
       .values({
@@ -223,6 +240,7 @@ export async function leadCollection(request: Request, actor: Actor) {
     await tx.update(leads).set({ sourceKind: body.fonte === "marketplace" ? "marketplace" : actor.roles.includes("seller") ? "seller" : "manual", sourcedBy: actor.id, firstResponseAt: new Date() }).where(eq(leads.id, saved!.id));
     const linked = await attachLead(tx, saved!.id, { createdBy: actor.id });
     await setOwner(tx, { leadId: saved!.id, dealId: linked.deal.id, to: actor.id, method: "manual", reason: "seller_sourced", actorId: actor.id });
+    if (registered) await tx.insert(leadOwnership).values({ leadId: saved!.id, authorId: registered.id }).onConflictDoUpdate({ target: leadOwnership.leadId, set: { authorId: registered.id, updatedAt: new Date() }, where: isNull(leadOwnership.authorId) });
     await tx.insert(leadActivities).values({ leadId: saved!.id, actorId: actor.id, kind: "created", channel: body.fonte, body: body.sourceDetail ? `Inserito da ${body.sourceDetail}` : "Inserito dal team", direction: "inbound" });
     return saved!;
   });
@@ -312,7 +330,7 @@ export async function leadActivity(request: Request, actor: Actor, id: string) {
     nextAction: z.string().trim().max(300).optional(),
     nextActionAt: z.string().datetime().optional(),
     /** Telefonata strutturata: sintesi, decisioni e prossimi passi (base per il passaggio alla produzione). */
-    structured: z.object({ summary: z.string().trim().max(2000).optional(), decisions: z.array(z.string().trim().min(1).max(500)).max(20).optional(), nextSteps: z.array(z.string().trim().min(1).max(500)).max(20).optional() }).strict().optional(),
+    structured: z.object({ summary: z.string().trim().max(2000).optional(), decisions: z.array(z.string().trim().min(1).max(500)).max(20).optional(), nextSteps: z.array(z.string().trim().min(1).max(500)).max(20).optional(), sharedBrief: z.boolean().optional() }).strict().optional(),
   }).strict());
   const [lead] = await getDb().select().from(leads).where(eq(leads.id, id));
   if (!lead) throw notFound();
@@ -486,10 +504,8 @@ export async function createQuoteForLead(request: Request, actor: Actor, id: str
         pricingVersion,
         taxPolicy: tax,
         commissionPolicy: commissions.success ? commissions.data : null,
-        // Una proposta costruita dal team è già una proposta, non una stima.
-        commercialState: "offer",
-        offeredAt: new Date(),
-        offeredBy: actor.id,
+        // Editing in progress: author cannot accept until team explicitly offers/sends.
+        commercialState: "review",
         salesAssisted: true,
       });
     return saved!;
@@ -650,6 +666,8 @@ export async function quoteDetail(request: Request, actor: Actor, id: string) {
       preferredTier: access.record.preferredTier,
       remindersPausedAt: access.record.remindersPausedAt,
       paymentPlan: access.record.paymentPlan ?? null,
+      customLines: actor.staff ? access.record.customLines ?? [] : undefined,
+      workTerms: actor.staff ? access.record.workTerms ?? null : undefined,
     },
     journey: journeyStage(access.record, orders),
     purchasePath: purchasePath(access.quote.input as PricingInputLike),
