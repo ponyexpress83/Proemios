@@ -123,13 +123,9 @@ Due lavori separati, entrambi protetti da `Authorization: Bearer CRON_SECRET`, c
 - Una seconda chiamata mentre la precedente è ancora in corso viene registrata come «saltata (già in esecuzione)».
 - Un passo che fallisce non ferma gli altri: l'errore resta nel registro e compare in **Impostazioni CRM → Attività automatiche** (ultimo tentativo, ultima riuscita, ritardo rispetto alla frequenza attesa, ultimo errore, lavori in attesa).
 
-**Pianificatore.** Il piano Hobby di Vercel esegue i cron al massimo una volta al giorno: copre solo `/api/cron`. Per `/api/cron/frequent` le opzioni sono:
+**Pianificatore.** Il team Vercel di Proemios è sul piano Pro. `vercel.json` pianifica `/api/cron/frequent` ogni 15 minuti oltre a `/api/cron` alle 05:00 UTC. I cron Vercel vengono registrati sul deployment di produzione, non sull'anteprima. `CRON_SECRET` deve essere presente nell'ambiente di produzione; non trasferire il segreto a servizi esterni. Dopo il rilascio, controllare dalla Diagnostica che entrambi i lavori abbiano esito riuscito. Il workflow GitHub preesistente resta un'alternativa non necessaria; non attivarlo in parallelo.
 
-1. **GitHub Actions** — file già pronto `.github/workflows/crm-frequent-cron.yml` (ogni 15 minuti). Per un repository pubblico i minuti sono gratuiti. Si attiva solo quando il file è sul ramo predefinito e sono impostati i segreti `CRON_URL` e `CRON_SECRET` del repository; GitHub esegue le pianificazioni al meglio (minimo 5 minuti, ritardi possibili).
-2. **cron-job.org** — servizio esterno gratuito: chiamata GET a `/api/cron/frequent` con l'intestazione `Authorization: Bearer <CRON_SECRET>`.
-3. **Vercel Pro** — cron fino a ogni minuto, a pagamento: non attivato, da decidere.
-
-Finché nessuno chiama `/api/cron/frequent`, escalation, rilascio delle prenotazioni e ritentativi arrivano solo con il passaggio giornaliero. I webhook e le email partono comunque subito dopo ogni modifica fatta dallo spazio del team.
+Finché il primo cron frequente in produzione non è verificato, escalation, rilascio delle prenotazioni e ritentativi non sono da considerare collaudati. I webhook e le email partono comunque subito dopo ogni modifica fatta dallo spazio del team.
 
 ## 8. Diagnostica
 
