@@ -248,7 +248,7 @@ export const leadActivities = pgTable(
     outcome: text("outcome"),
     eventKey: text("event_key").unique(),
     /** Telefonata strutturata: sintesi, decisioni, prossimi passi. Una sintesi automatica sarebbe solo una bozza. */
-    structured: jsonb("structured").$type<{ summary?: string; decisions?: string[]; nextSteps?: string[]; draft?: boolean } | null>(),
+    structured: jsonb("structured").$type<{ summary?: string; decisions?: string[]; nextSteps?: string[]; draft?: boolean; sharedBrief?: boolean } | null>(),
     dealId: uuid("deal_id"),
     createdAt: created(),
   },
@@ -364,6 +364,9 @@ export const paymentOrders = pgTable("platform_payment_orders", {
   currency: text("currency").notNull().default("eur"),
   status: text("status").notNull().default("pending"),
   stripeSessionId: text("stripe_session_id").unique(),
+  paypalOrderId: text("paypal_order_id").unique(),
+  paypalCaptureId: text("paypal_capture_id").unique(),
+  paymentProvider: text("payment_provider").notNull().default("stripe"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   /** Numero della rata dello stesso tipo (1 per acconto e saldo unico). */
   sequence: integer("sequence").notNull().default(1),
@@ -615,7 +618,7 @@ export type OrderSheet = {
   /** Modalità di lavorazione concordata (con o senza AI generativa): vincola il motore editoriale. Assente nei contratti precedenti. */
   aiMode?: { key: "no_preference" | "human_only" | "ai_assisted"; label: string };
   amounts: { vatMode: string; vatRateBps: number; netCents: number; taxCents: number; grossCents: number; depositCents: number; balanceCents: number };
-  installments: Array<{ kind: "deposit" | "balance"; sequence: number; amountCents: number; label: string }>;
+  installments: Array<{ kind: "deposit" | "balance" | "full"; sequence: number; amountCents: number; label: string }>;
   customer: { name: string; kind: string; taxCode: string | null; vatNumber: string | null; address: string; email: string } | null;
   supplier: { name: string; legalForm: string; address: string; vat: string; email: string };
   earlyStartText: string;
@@ -762,3 +765,17 @@ export const projectBriefs = pgTable(
   },
   (t) => [uniqueIndex("project_brief_version_idx").on(t.projectId, t.version)],
 );
+
+/** Copia precontrattuale separata dal CRM e dai file di produzione. Non esporre storageKey. */
+export const quoteMaterials = pgTable("platform_quote_materials", {
+  quoteId: uuid("quote_id").primaryKey().references(() => quoteRecords.quoteId, { onDelete: "restrict" }),
+  authorId: text("author_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  storageKey: text("storage_key").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  reviewerId: text("reviewer_id").references(() => user.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  wordCount: integer("word_count"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: created(),
+});

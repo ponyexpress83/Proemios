@@ -6,15 +6,16 @@
  * - errore: un fatto registrato indica un problema.
  * Nessun segreto esce da qui; nessun test invasivo verso i servizi esterni.
  */
-import { and, desc, eq, gte, like, notLike, sql } from "drizzle-orm";
+import { and, desc, eq, gte, like, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { apiKeys, webhookDeliveries, webhookEndpoints } from "@/db/crm-schema";
-import { emailOutbox, invoices, webhookEvents } from "@/db/platform-schema";
+import { emailOutbox, invoices, paymentOrders, webhookEvents } from "@/db/platform-schema";
 import journal from "@/drizzle/meta/_journal.json";
-import { stripeConfigurato } from "@/lib/stripe";
+import { paypalSandboxOrdersReady, paypalLiveReady, paypalLiveReconciliationReady } from "./paypal";
+import { paypalLiveTermsApproved } from "@/config/contract-terms";
 import { featureEnabled, PRODUCTION_FLAGS, type ProductionFeature } from "./launch";
 import { mailConfigured, appOrigin } from "./config";
-import { ficConfigured, ficSendsToSdi } from "./fic";
+import { ficConfigured, ficIssuanceEnabled, ficSendsToSdi } from "./fic";
 import { automationSnapshot } from "./automation";
 import type { Actor } from "./access";
 import { can } from "./permissions";
@@ -76,13 +77,23 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   else if (!realMail) out.push({ key: "email", label: "Email operative", optional: false, state: "configured", detail: "Trasporto di prova: i messaggi restano in una cartella locale e non raggiungono nessuno." });
   else if (Number(failed[0]?.n ?? 0) > 0 && !sent.length) out.push({ key: "email", label: "Email operative", optional: false, state: "error", detail: `${failed[0]!.n} invii falliti negli ultimi 7 giorni e nessuna consegna recente; mittente ${sender}.`, action: "Aprire Operazioni → posta per l'errore del provider." });
   else out.push({ key: "email", label: "Email operative", optional: false, state: sent.length ? "verified" : "configured", detail: sent.length ? `Ultima consegna accettata dal provider il ${sent[0]!.at.toLocaleDateString("it-IT")}; mittente ${sender}.` : `Configurato con mittente ${sender}; nessuna consegna registrata negli ultimi 30 giorni.` });
-  // Pagamenti
-  const key = process.env.STRIPE_SECRET_KEY ?? "";
-  const mode = key.startsWith("sk_live_") ? "live" : key.startsWith("sk_test_") ? "test" : null;
-  const stripeEvent = await db.select({ at: webhookEvents.createdAt, type: webhookEvents.type }).from(webhookEvents).where(and(notLike(webhookEvents.type, "brevo.%"), gte(webhookEvents.createdAt, new Date(now.getTime() - 30 * DAY)))).orderBy(desc(webhookEvents.createdAt)).limit(1);
-  if (!stripeConfigurato()) out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: "not_configured", detail: "Chiave Stripe assente: il checkout rifiuta gli addebiti.", action: "Impostare STRIPE_SECRET_KEY (test per le prove) e STRIPE_WEBHOOK_SECRET." });
-  else if (!process.env.STRIPE_WEBHOOK_SECRET) out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: "error", detail: `Chiave in modalità ${mode ?? "sconosciuta"} ma segreto del webhook assente: gli incassi non verrebbero confermati.`, action: "Registrare l'endpoint /api/webhooks/stripe nella Dashboard Stripe e impostare STRIPE_WEBHOOK_SECRET." });
-  else out.push({ key: "payments", label: "Pagamenti (Stripe)", optional: false, state: stripeEvent.length ? "verified" : "configured", detail: `Modalità ${mode ?? "sconosciuta"}; ${stripeEvent.length ? `ultimo evento firmato ricevuto il ${stripeEvent[0]!.at.toLocaleDateString("it-IT")} (${stripeEvent[0]!.type})` : "nessun evento firmato ricevuto negli ultimi 30 giorni"}.` });
+  // PayPal: non confondere una transazione Sandbox con un incasso reale.
+  const production = process.env.VERCEL_ENV === "production";
+  const provider = production ? "paypal_live" : "paypal_sandbox";
+  const paypalEvent = await db.select({ at: paymentOrders.updatedAt }).from(paymentOrders).where(and(eq(paymentOrders.paymentProvider, provider), eq(paymentOrders.status, "paid"), sql`${paymentOrders.paypalCaptureId} is not null`, gte(paymentOrders.updatedAt, new Date(now.getTime() - 30 * DAY)))).orderBy(desc(paymentOrders.updatedAt)).limit(1);
+  const credentialsReady = production ? paypalLiveReconciliationReady() : paypalSandboxOrdersReady();
+  const ready = production
+    ? paypalLiveReady() && featureEnabled("checkout") && featureEnabled("contracts") && paypalLiveTermsApproved() && ficIssuanceEnabled()
+    : paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED === "1";
+  out.push({
+    key: "payments", label: production ? "Pagamenti PayPal (produzione)" : "Pagamenti PayPal (Sandbox)",
+    optional: false, state: !credentialsReady ? "not_configured" : !ready ? "configured" : paypalEvent.length ? "verified" : "configured",
+    detail: !credentialsReady ? "Configurazione del provider o della riconciliazione incompleta."
+      : !ready ? "Provider configurato; checkout non ancora autorizzato in questo ambiente."
+      : paypalEvent.length ? `Ultimo pagamento registrato il ${paypalEvent[0]!.at.toLocaleDateString("it-IT")} (${production ? "reale" : "simulato"}).`
+      : "Checkout abilitato; nessun pagamento registrato negli ultimi 30 giorni.",
+    ...(!ready ? { action: production ? "Verificare webhook Live, condizioni approvate, emissione fatture e flag di lancio." : "Verificare configurazione Sandbox e collaudo dell’area Writer." } : {}),
+  });
   // Funzioni critiche: in produzione ognuna si accende col suo flag (lib/platform/launch.ts).
   const FEATURE_LABELS: Record<ProductionFeature, string> = { checkout: "Pagamento online", manuscripts: "Caricamento dei manoscritti", contracts: "Accettazione delle proposte (contratto)" };
   for (const feature of Object.keys(PRODUCTION_FLAGS) as ProductionFeature[]) {
@@ -106,7 +117,7 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   // Servizi amministrativi e marketing
   const ficIssued = await db.select({ at: invoices.updatedAt }).from(invoices).where(eq(invoices.status, "created")).orderBy(desc(invoices.updatedAt)).limit(1);
   const ficFailed = await db.select({ n: sql<number>`count(*)::int` }).from(invoices).where(eq(invoices.status, "failed"));
-  out.push(!ficConfigured() ? { key: "fic", label: "Fatture in Cloud", optional: true, state: "not_configured", detail: "Non collegato: le fatture restano in coda finché non lo si configura." } : { key: "fic", label: "Fatture in Cloud", optional: true, state: Number(ficFailed[0]?.n ?? 0) > 0 ? "error" : ficIssued.length ? "verified" : "configured", detail: `${ficSendsToSdi() ? "Emissione e invio SdI" : "Emissione senza invio SdI"}; ${ficIssued.length ? `ultima fattura emessa il ${ficIssued[0]!.at.toLocaleDateString("it-IT")}` : "nessuna fattura emessa"}${Number(ficFailed[0]?.n ?? 0) ? `; ${ficFailed[0]!.n} non riuscite` : ""}.` });
+  out.push(!ficConfigured() ? { key: "fic", label: "Fatture in Cloud", optional: true, state: "not_configured", detail: "Non collegato: le fatture restano in coda finché non lo si configura." } : { key: "fic", label: "Fatture in Cloud", optional: true, state: Number(ficFailed[0]?.n ?? 0) > 0 ? "error" : ficIssued.length ? "verified" : "configured", detail: `${!ficIssuanceEnabled() ? "Collegamento configurato; emissione bloccata" : ficSendsToSdi() ? "Emissione e invio SdI" : "Emissione senza invio SdI"}; ${ficIssued.length ? `ultima fattura emessa il ${ficIssued[0]!.at.toLocaleDateString("it-IT")}` : "nessuna fattura emessa"}${Number(ficFailed[0]?.n ?? 0) ? `; ${ficFailed[0]!.n} non riuscite` : ""}.` });
   const brevoEvent = await db.select({ at: webhookEvents.createdAt }).from(webhookEvents).where(like(webhookEvents.type, "brevo.%")).orderBy(desc(webhookEvents.createdAt)).limit(1);
   out.push(process.env.BREVO_API_KEY ? { key: "brevo", label: "Brevo", optional: true, state: brevoEvent.length ? "verified" : "configured", detail: brevoEvent.length ? `Ultimo evento ricevuto il ${brevoEvent[0]!.at.toLocaleDateString("it-IT")}.` : "Configurato; nessun evento ricevuto." } : { key: "brevo", label: "Brevo", optional: true, state: "not_configured", detail: "Facoltativo: serve per campagne e liste esterne." });
   out.push({ key: "storage", label: "Archivio file privato", optional: false, state: process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL ? "configured" : process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? "configured" : "not_configured", detail: process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID ? "Vercel Blob privato impostato; la prova è un caricamento riuscito." : process.env.PROEMIOS_TEST_RUN === "1" ? "Cartella locale di prova." : "Archivio non configurato: i materiali non si caricano." });
@@ -140,7 +151,7 @@ export async function diagnostics(now = new Date()): Promise<Diagnostic[]> {
   out.push(!aiEnv ? { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: "not_configured", detail: process.env.ANTHROPIC_API_KEY ? "Chiave presente ma lavorazioni non abilitate (EDITORIAL_AI_ENABLED)." : "Nessuna chiave Anthropic: le lavorazioni AI non partono.", action: "Impostare ANTHROPIC_API_KEY ed EDITORIAL_AI_ENABLED=1 dopo aver approvato fornitore, conservazione dei dati e costi." } : !aiRules ? { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: "configured", detail: "Chiave presente, ma regole dell'AI (modello e tetti di spesa) non approvate.", action: "Approvare le regole in Impostazioni CRM → AI." } : { key: "anthropic", label: "Motore editoriale (Anthropic)", optional: true, state: aiOk.length ? "verified" : "configured", detail: aiOk.length ? `Ultima chiamata riuscita il ${aiOk[0]!.at.toLocaleDateString("it-IT")} · modello ${aiRules.model}.` : `Modello ${aiRules.model}; nessuna chiamata riuscita negli ultimi 30 giorni.` });
   const { googleStatus } = await import("./documents/google");
   const g = await googleStatus();
-  out.push(!g.configured ? { key: "google", label: "Google Docs", optional: true, state: "not_configured", detail: "Client OAuth non impostato: i documenti si lavorano nell'editor di Proemios." } : g.status === "connected" ? { key: "google", label: "Google Docs", optional: true, state: "configured", detail: `Collegato${g.accountEmail ? ` all'account ${g.accountEmail}` : ""}. Le proposte restano in Proemios (modalità suggerimenti di Google non verificata).` } : { key: "google", label: "Google Docs", optional: true, state: g.status === "not_connected" || g.status === "pending" ? "not_configured" : "error", detail: g.lastError ? `Collegamento da rifare: ${g.lastError}` : "Client OAuth impostato, account non ancora collegato.", action: "Collegare l'account da Impostazioni CRM → Diagnostica." });
+  out.push(!g.configured ? { key: "google", label: "Google Docs", optional: true, state: "not_configured", detail: "Google Docs disattivato per scelta di riservatezza: i documenti si lavorano nell'editor di Proemios." } : g.status === "connected" ? { key: "google", label: "Google Docs", optional: true, state: "configured", detail: `Collegato${g.accountEmail ? ` all'account ${g.accountEmail}` : ""}. Le proposte restano in Proemios (modalità suggerimenti di Google non verificata).` } : { key: "google", label: "Google Docs", optional: true, state: g.status === "not_connected" || g.status === "pending" ? "not_configured" : "error", detail: g.lastError ? `Collegamento da rifare: ${g.lastError}` : "Client OAuth impostato, account non ancora collegato.", action: "Collegare l'account da Impostazioni CRM → Diagnostica." });
   out.push({ key: "app", label: "Indirizzo dell'applicazione", optional: false, state: process.env.APP_URL || process.env.BETTER_AUTH_URL ? "configured" : "not_configured", detail: `Link nelle email verso ${appOrigin()}.` });
   return out;
 }
@@ -149,3 +160,4 @@ export async function diagnosticsCollection(request: Request, actor: Actor) {
   if (!["operations.read", "settings.manage", "integrations.manage"].some((p) => can(actor.grants, p as "operations.read"))) throw forbidden();
   return json({ checkedAt: new Date(), items: await diagnostics(), automation: await automationSnapshot() });
 }
+

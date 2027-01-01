@@ -405,7 +405,7 @@ describe("public requests, invitation lifecycle and operating failures", () => {
     const { storePrivate,readPrivate } = await import("@/lib/platform/storage");
     const sourceKey = await storePrivate("analysis",new TextEncoder().encode("Synthetic private excerpt"),"text/plain");
     const [job] = await db.insert(platform.analysisJobs).values({ userId:actors.authorA!.id,operationKey:randomUUID(),requestHash:"synthetic",filename:"fixture.txt",sourceKey,metrics:{parole:100},status:"completed",report:{sintesi:"Synthetic test report"},expiresAt:new Date(Date.now()-1000) }).returning();
-    expect((await analysisStatus(new Request(`${origin}/api/analisi?jobId=${job!.id}`,{headers:{cookie:actors.editorA!.cookie}})).catch(e=>({status:e.status}))).status).toBe(404);
+    expect((await analysisStatus(new Request(`${origin}/api/analisi?jobId=${job!.id}`,{headers:{cookie:actors.editorA!.cookie}})).catch(e=>({status:e.status}))).status).toBe(403);
     const { maintenance } = await import("@/lib/platform/operations"); await maintenance();
     const [deleted] = await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.id,job!.id));
     expect(deleted!.status).toBe("deleted"); expect(deleted!.report).toBeNull(); expect(deleted!.sourceKey).toBeNull();
@@ -459,9 +459,10 @@ describe("durable analysis jobs with an isolated provider boundary", () => {
     const before=keys.map(k=>process.env[k]);
     Object.assign(process.env,{ANALYSIS_ENABLED:"1",ANALYSIS_POLICY_APPROVED:"1",ANALYSIS_MAX_JOBS_PER_DAY:"20",ANALYSIS_PER_USER_DAILY_LIMIT:"5",MANUSCRIPT_RETENTION_DAYS:"2"});
     try {
-      const { submitAnalysis,runAnalysisJob,analysisStatus }=await import("@/lib/platform/analysis");
+      const { submitAnalysis,runAnalysisJob,analysisStatus,deleteAnalysis }=await import("@/lib/platform/analysis");
+      const { ANALYSIS_DISCLOSURE_VERSION }=await import("@/lib/analysis-disclosure");
       const operationKey=randomUUID();
-      const upload=()=>{const form=new FormData();form.set("file",new File(["Synthetic words for testing. ".repeat(100)],"job-fixture.txt"));form.set("nome","Synthetic author");form.set("email",actors.authorA!.email);form.set("consensoPrivacy","true");return new Request(`${origin}/api/analisi`,{method:"POST",headers:{origin,cookie:actors.authorA!.cookie,"idempotency-key":operationKey},body:form});};
+      const upload=()=>{const form=new FormData();form.set("file",new File(["Synthetic words for testing. ".repeat(100)],"job-fixture.txt"));form.set("nome","Synthetic author");form.set("email",actors.authorA!.email);form.set("consensoPrivacy","true");form.set("analysisRights","true");form.set("analysisDisclosureVersion",ANALYSIS_DISCLOSURE_VERSION);return new Request(`${origin}/api/analisi`,{method:"POST",headers:{origin,cookie:actors.authorA!.cookie,"idempotency-key":operationKey},body:form});};
       const job=await data(await submitAnalysis(upload()),202);
       expect((await data(await submitAnalysis(upload()),202)).jobId).toBe(job.jobId);
       await Promise.all([runAnalysisJob(job.jobId),runAnalysisJob(job.jobId)]);
@@ -474,7 +475,14 @@ describe("durable analysis jobs with an isolated provider boundary", () => {
       await runAnalysisJob(job.jobId);await runAnalysisJob(job.jobId);
       const completed=await data(await status());expect(completed.status).toBe("completed");expect(completed.report.sintesi).toContain("Synthetic provider result");
       expect(provider).toHaveBeenCalledTimes(2);
-      expect((await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.operationKey,operationKey)))).toHaveLength(1);
+      const stored=await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.operationKey,operationKey));
+      expect(stored).toHaveLength(1);expect(stored[0]!.sourceKey).toBeNull();
+      const otherAuthor=await createActor("analysisOtherAuthor","author");
+      await expect(analysisStatus(new Request(`${origin}/api/analisi?jobId=${job.jobId}`,{headers:{cookie:otherAuthor.cookie}}))).rejects.toMatchObject({status:404});
+      await expect(deleteAnalysis(new Request(`${origin}/api/analisi?jobId=${job.jobId}`,{method:"DELETE",headers:{cookie:otherAuthor.cookie}}))).rejects.toMatchObject({status:404});
+      expect(await data(await deleteAnalysis(new Request(`${origin}/api/analisi?jobId=${job.jobId}`,{method:"DELETE",headers:{cookie:actors.authorA!.cookie}})))).toMatchObject({deleted:true});
+      await expect(status()).rejects.toMatchObject({status:404});
+      const [removed]=await db.select().from(platform.analysisJobs).where(eq(platform.analysisJobs.id,job.jobId));expect(removed).toMatchObject({status:"deleted",sourceKey:null,report:null,metrics:{}});
     } finally {
       configured.mockRestore();provider.mockRestore();keys.forEach((k,i)=>{if(before[i]===undefined)delete process.env[k];else process.env[k]=before[i];});
     }
@@ -620,6 +628,12 @@ describe("automatic invoicing with Fatture in Cloud", () => {
       if (url === "https://fic.example.test/doc-501.pdf") return new Response(pdf, { headers: { "content-type": "application/pdf" } });
       return realFetch(input, init);
     });
+    // Credenziali caricate non equivalgono a via libera per fatture fiscali.
+    vi.stubEnv("VERCEL_ENV","production"); vi.stubEnv("FIC_ISSUANCE_ENABLED","0");
+    try {
+      expect(await issueQueuedInvoices(5)).toMatchObject({skipped:true});
+      expect(ficCalls).toHaveLength(0);
+    } finally { vi.unstubAllEnvs(); }
     // The author had no billing data when the payment was recorded: the row waits, nothing is sent.
     await db.delete(platform.billingProfiles).where(eq(platform.billingProfiles.userId, actors.authorA!.id));
     expect(await issueQueuedInvoices(5)).toMatchObject({ issued: 0, failed: 1 });
@@ -1283,6 +1297,25 @@ describe("preventivo: servizi aggiuntivi, lavorazione e percorso", () => {
     // Senza dettagli e sotto la soglia tutto resta com'era: il servizio a prezzo fisso è acquistabile.
     const plain = await data(await post({ input: cover, contatto: { nome: "Extra Plain", email: "extras-plain@example.test", consensoPrivacy: true, consensoMarketing: false } }), 201);
     expect(plain.commercialState).toBe("offer"); expect(plain.dettagli).toMatchObject({ extras: [], processing: "no_preference", journey: "direct" });
+    const optional = await data(await post({ input: cover, preferredTier: "essenziale", dettagli: { introCallRequested: true }, contatto: { nome: "Optional Call", email: "optional-call@example.test", consensoMarketing: false } }), 201);
+    expect(optional.preferredTier).toBe("essenziale");
+    expect(optional.commercialState).toBe("offer");
+    expect(optional.dettagli).toMatchObject({ introCallRequested: true, journey: "direct", totals: plain.dettagli.totals });
+    const [optionalQuote] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, optional.quoteId));
+    const [optionalRecord] = await db.select().from(platform.quoteRecords).where(eq(platform.quoteRecords.quoteId, optional.quoteId));
+    const [optionalLead] = await db.select().from(schema.leads).where(eq(schema.leads.id, optionalQuote!.leadId!));
+    expect(optionalRecord!.preferredTier).toBe("essenziale");
+    expect(optionalLead!.nextAction).toContain("breve colloquio conoscitivo");
+    expect((optionalLead!.contactPreferences as { phone?: boolean }).phone).toBe(false);
+    // A separate synthetic visitor in this isolated integration-test database.
+    // Reset only the local test rate-limit bucket; production limits stay intact.
+    await db.delete(platform.requestLimits);
+    const selected = await data(await post({ input: { ...priceInput, singleService: undefined, requestedServices: [] }, preferredTier: "essenziale", contatto: { nome: "Selected Path", email: "selected-path@example.test", consensoMarketing: false } }), 201);
+    expect(selected.preferredTier).toBe("essenziale");
+    expect(selected.dettagli.totals.baseCents).toBe(selected.preventivo.packages[0].total * 100);
+    const [selectedRow] = await db.select().from(schema.quotes).where(eq(schema.quotes.id, selected.quoteId));
+    expect(selectedRow!.prezzoTotale).toBe(selected.preventivo.packages[0].total);
+
   });
 });
 
@@ -1320,4 +1353,142 @@ describe("follow-up commerciale a giorni lavorativi", () => {
       delete process.env.QUOTE_FOLLOWUP_V2_FROM;
     }
   });
+});
+
+describe("pre-contract manuscript vault",()=>{
+ it("isolates the full document, requires review before an offer, and deletes the private copy",async()=>{
+  const {computeQuote}=await import("@/lib/pricing");
+  for(const [name,role] of Object.entries({vaultAuthor:"author",vaultOther:"author",vaultEditor:"editor",vaultOtherEditor:"editor",vaultSeller:"seller",vaultFinance:"finance"}) as [string,Role][]) await createActor(name,role);
+  const input={...priceInput, singleService:"proofreading" as const,requestedServices:[],wordCount:1000};
+  const packages=computeQuote(input as Parameters<typeof computeQuote>[0]).packages;
+  const [lead]=await db.insert(schema.leads).values({nome:"Synthetic manuscript owner",email:actors.vaultAuthor!.email,fonte:"preventivo",consensoPrivacy:true}).returning();
+  const [quote]=await db.insert(schema.quotes).values({leadId:lead!.id,input,pacchettiGenerati:packages,prezzoTotale:packages[0].total,acconto:packages[0].deposit,stato:"draft"}).returning();
+  const id=quote!.id;
+  await db.insert(platform.quoteRecords).values({quoteId:id,pricingVersion:"synthetic",commercialState:"estimate"});
+  await db.insert(platform.leadOwnership).values({leadId:lead!.id,authorId:actors.vaultAuthor!.id,assignedTo:actors.vaultSeller!.id});
+  const route=`quotes/${id}/materials`;
+  const prior=process.env.QUOTE_MATERIALS_ENABLED;
+  process.env.QUOTE_MATERIALS_ENABLED="1";
+  try{
+   const upload=async(actor:string)=>{const body=new FormData();body.append("rights","true");body.append("file",new File(["SYNTHETIC PRIVATE DOCUMENT"],"synthetic.txt",{type:"text/plain"}));return handler(new Request(`${origin}/api/platform/${route}`,{method:"POST",headers:{origin,cookie:actors[actor]!.cookie},body}));};
+   expect((await upload("vaultOther")).status).toBe(404);
+   await data(await upload("vaultAuthor"),201);
+   for(const forbiddenActor of ["vaultOther","vaultSeller","vaultFinance","vaultOtherEditor"])expect((await call(forbiddenActor,route)).status).toBe(404);
+   const meta=await data(await call("vaultAuthor",route));
+   expect(meta.material.size).toBeGreaterThan(0);
+   expect(meta.material.storageKey).toBeUndefined();
+   expect((await call("owner",`quotes/${id}/offer`,"POST",{})).status).toBe(409);
+   await data(await call("owner",route,"PATCH",{action:"assign",reviewerId:actors.vaultEditor!.id}));
+   expect(await (await call("vaultEditor",route+"?download=1")).text()).toBe("SYNTHETIC PRIVATE DOCUMENT");
+   await data(await call("vaultEditor",route,"PATCH",{action:"review",wordCount:1000}));
+   const [stored]=await db.select().from(platform.quoteMaterials).where(eq(platform.quoteMaterials.quoteId,id));
+   expect(stored?.wordCount).toBe(1000);
+   await data(await call("vaultAuthor",route,"DELETE"));
+   expect((await call("vaultEditor",route+"?download=1")).status).toBe(404);
+   expect(await db.select().from(platform.quoteMaterials).where(eq(platform.quoteMaterials.quoteId,id))).toHaveLength(0);
+  }finally{if(prior===undefined)delete process.env.QUOTE_MATERIALS_ENABLED;else process.env.QUOTE_MATERIALS_ENABLED=prior;}
+ });
+});
+
+describe("author PayPal sandbox checkout (synthetic provider)",()=>{
+ it("binds the signed order to the account, captures once and creates a non-fiscal invoice record",async()=>{
+  const {computeQuote}=await import("@/lib/pricing");
+  const {defaultPaymentPolicy}=await import("@/lib/platform/config");
+  const {PAYPAL_TERMS_VERSION}=await import("@/config/contract-terms");
+  const buyer=await createActor("paypalCheckoutBuyer","author");
+  const input={...priceInput, singleService:"cover" as const,requestedServices:[],wordCount:1000};
+  const packages=computeQuote(input as Parameters<typeof computeQuote>[0]).packages;
+  const [lead]=await db.insert(schema.leads).values({nome:"Synthetic checkout",email:buyer.email,fonte:"preventivo",consensoPrivacy:true}).returning();
+  const [quote]=await db.insert(schema.quotes).values({leadId:lead!.id,input,pacchettiGenerati:packages,prezzoTotale:packages[0].total,acconto:packages[0].deposit,stato:"draft"}).returning();
+  const id=quote!.id;
+  const policy={...defaultPaymentPolicy,checkoutMode:"paypal_full",version:"synthetic-paypal-full",termsVersion:PAYPAL_TERMS_VERSION};
+  await db.insert(platform.quoteRecords).values({quoteId:id,pricingVersion:"synthetic",commercialState:"offer",taxPolicy:policy,expiresAt:new Date(Date.now()+86400_000)});
+  await db.insert(platform.leadOwnership).values({leadId:lead!.id,authorId:buyer.id});
+  const env={PAYPAL_SANDBOX_CHECKOUT_ENABLED:"1",PAYPAL_AUTHOR_QA_ENABLED:"1",PAYPAL_SANDBOX_CLIENT_ID:"synthetic-author",PAYPAL_SANDBOX_CLIENT_SECRET:"synthetic-only",PAYPAL_SANDBOX_MERCHANT_ID:"SYNTHETIC-MERCHANT"};
+  for(const [k,v] of Object.entries(env))vi.stubEnv(k,v);
+  let unit: {reference_id:string;custom_id:string;amount:{currency_code:string;value:string};payee:{merchant_id:string}}, captured=false,captureCalls=0, mismatch=false;
+  const provider=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+    const endpoint=String(url);
+    if(endpoint.endsWith("/v1/oauth2/token"))return Response.json({access_token:"synthetic",expires_in:300});
+    if(endpoint.endsWith("/v2/checkout/orders")){unit=JSON.parse(String(init?.body)).purchase_units[0];return Response.json({id:"SYNTHETIC-ORDER",status:"CREATED",purchase_units:[unit],links:[{rel:"approve",href:"https://www.sandbox.paypal.com/checkoutnow?token=SYNTHETIC-ORDER"}]});}
+    if(endpoint.endsWith("/capture")){captureCalls++;captured=true;}
+    if(endpoint.includes("/v2/checkout/orders/SYNTHETIC-ORDER")){
+      const purchase_units=[{...unit,amount:mismatch?{currency_code:"EUR",value:"1.00"}:unit.amount,...(captured?{payments:{captures:[{id:"SYNTHETIC-CAPTURE",status:"COMPLETED",amount:unit.amount}]}}:{})}];
+      return Response.json({id:"SYNTHETIC-ORDER",status:captured?"COMPLETED":"APPROVED",purchase_units});
+    }
+    throw new Error("Unexpected external request in synthetic checkout");
+  });
+  vi.stubGlobal("fetch",provider);
+  try{
+   const detail=await data(await call("paypalCheckoutBuyer",`quotes/${id}`));
+   const tier=detail.packages[0].tier;
+   const before=await data(await call("paypalCheckoutBuyer",`quotes/${id}/payments`));
+   expect(before.schedule).toHaveLength(1);expect(before.schedule[0].kind).toBe("full");
+   const confirmed=await data(await call("paypalCheckoutBuyer",`quotes/${id}/confirm`,"POST",{tier,version:detail.record.version,policyVersion:policy.version,termsAccepted:true,orderSheetAccepted:true,billing:{kind:"private",name:"Synthetic Buyer",taxCode:"RSSMRA80A01H501U",street:"Via Prova 9",postcode:"00100",city:"Roma",province:"RM",country:"IT"}}));
+   expect(confirmed.url).toContain("sandbox.paypal.com");
+   const [order]=await db.select().from(platform.paymentOrders).where(eq(platform.paymentOrders.quoteId,id));
+   expect(order?.amountCents).toBe(detail.packages[0].money.grossCents);
+   const endpoint=`checkout/${order!.id}/capture`;
+   expect((await call("vaultOther",endpoint,"POST",{token:"SYNTHETIC-ORDER"})).status).toBe(404);
+   mismatch=true;expect((await call("paypalCheckoutBuyer",endpoint,"POST",{token:"SYNTHETIC-ORDER"})).status).toBe(409);mismatch=false;
+   await data(await call("paypalCheckoutBuyer",endpoint,"POST",{token:"SYNTHETIC-ORDER"}));
+   await data(await call("paypalCheckoutBuyer",endpoint,"POST",{token:"SYNTHETIC-ORDER"}));
+   expect(captureCalls).toBe(1);
+   const final=await data(await call("paypalCheckoutBuyer",`quotes/${id}/payments`));
+   expect(final.journey).toBe("paid");
+   const myQuotes=await data(await call("paypalCheckoutBuyer","quotes"));
+   expect(myQuotes.quotes.find((q:{id:string})=>q.id===id)).toMatchObject({depositPaid:true,balancePaid:true,journey:"paid"});
+   expect(final.invoices.map((i:{status:string})=>i.status)).toEqual(["sandbox"]);
+   expect(await db.select().from(platform.ledgerEntries).where(eq(platform.ledgerEntries.orderId,order!.id))).toHaveLength(1);
+   const createdProjects=await db.select().from(platform.projects).where(eq(platform.projects.quoteId,id));
+   expect(createdProjects).toHaveLength(1);
+   const {buildHandoff}=await import("@/lib/platform/crm-handoff");
+   const handoff=await buildHandoff(db as unknown as Parameters<typeof buildHandoff>[0],createdProjects[0]!.id);
+   expect(handoff?.conditions.depositVerified).toBe(true);
+   expect(handoff?.ready).toBe(true);
+   expect(handoff?.inconsistencies.some(x=>x.code==="no_verified_payment")).toBe(false);
+   const orderMail=await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,`order-created:${createdProjects[0]!.id}:author`));
+   expect(orderMail).toHaveLength(1);
+   expect(orderMail[0]).toMatchObject({recipient:buyer.email.toLowerCase(),subject:"Ordine di prova creato · Proemios"});
+   expect(await db.select().from(platform.emailOutbox).where(eq(platform.emailOutbox.eventKey,"receipt:paypal:SYNTHETIC-CAPTURE"))).toHaveLength(1);
+  }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
+ });
+});
+
+
+describe("full-payment invoice reconciliation (mocked fiscal provider)",()=>{
+ it("describes a full payment correctly and reuses the known fiscal document after a send error",async()=>{
+  const {computeQuote}=await import("@/lib/pricing");
+  const {issueQueuedInvoices}=await import("@/lib/platform/invoices");
+  const {defaultPaymentPolicy}=await import("@/lib/platform/config");
+  const buyer=await createActor("fullInvoiceBuyer","author");
+  const input={...priceInput,singleService:"cover" as const,requestedServices:[],wordCount:1000};
+  const packages=computeQuote(input as Parameters<typeof computeQuote>[0]).packages;
+  const [lead]=await db.insert(schema.leads).values({nome:"Synthetic full invoice",email:buyer.email,fonte:"preventivo",consensoPrivacy:true}).returning();
+  const [quote]=await db.insert(schema.quotes).values({leadId:lead!.id,input,pacchettiGenerati:packages,prezzoTotale:packages[0].total,acconto:packages[0].deposit,stato:"won"}).returning();
+  await db.insert(platform.quoteRecords).values({quoteId:quote!.id,pricingVersion:"synthetic",taxPolicy:defaultPaymentPolicy});
+  await data(await call("fullInvoiceBuyer","me/billing","PUT",{kind:"private",name:"Synthetic Buyer",taxCode:"RSSMRA80A01H501U",street:"Via Prova 9",postcode:"00100",city:"Roma",province:"RM",country:"IT"}));
+  const [order]=await db.insert(platform.paymentOrders).values({quoteId:quote!.id,authorId:buyer.id,tier:packages[0].tier,kind:"full",amountCents:122000,status:"paid",paymentProvider:"paypal_live",paymentMethod:"paypal",paypalCaptureId:"SYNTHETIC-FIC-CAPTURE"}).returning();
+  await db.insert(platform.ledgerEntries).values({orderId:order!.id,eventKey:"payment:paypal:SYNTHETIC-FIC-CAPTURE",kind:"payment",amountCents:122000,reference:"paypal:SYNTHETIC-FIC-CAPTURE"});
+  const [invoice]=await db.insert(platform.invoices).values({orderId:order!.id,quoteId:quote!.id,authorId:buyer.id,kind:"full",grossCents:122000,netCents:100000,taxCents:22000,paymentMethod:"paypal",availableAt:new Date(0),createdAt:new Date(0)}).returning();
+  vi.stubEnv("FIC_ACCESS_TOKEN","synthetic-only");vi.stubEnv("FIC_COMPANY_ID","4242");vi.stubEnv("FIC_SEND_TO_SDI","1");
+  let creations=0,sends=0,invoiceBody:Record<string,unknown>|null=null;
+  vi.stubGlobal("fetch",vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+   const endpoint=String(url);
+   if(endpoint.endsWith("/issued_documents")&&init?.method==="POST"){creations++;invoiceBody=JSON.parse(String(init.body)).data;return Response.json({data:{id:789,number:42,numeration:"/T",date:"2026-12-28"}});}
+   if(endpoint.endsWith("/issued_documents/789/e_invoice/send")){sends++;return sends===1?new Response("synthetic delivery error",{status:503}):Response.json({data:{}});}
+   throw new Error("Unexpected request in invoice fixture");
+  }));
+  try{
+   expect(await issueQueuedInvoices(1)).toMatchObject({failed:1});
+   const [retry]=await db.select().from(platform.invoices).where(eq(platform.invoices.id,invoice!.id));
+   expect(retry).toMatchObject({status:"retry",ficDocumentId:789,number:"42/T"});
+   expect(invoiceBody).toMatchObject({subject:expect.stringMatching(/^Pagamento integrale/),items_list:[expect.objectContaining({name:expect.stringMatching(/^Pagamento integrale/),gross_price:1220})]});
+   await db.update(platform.invoices).set({availableAt:new Date(0)}).where(eq(platform.invoices.id,invoice!.id));
+   expect(await issueQueuedInvoices(1)).toMatchObject({issued:1});
+   const [done]=await db.select().from(platform.invoices).where(eq(platform.invoices.id,invoice!.id));
+   expect(done).toMatchObject({status:"sent",ficDocumentId:789,number:"42/T"});
+   expect(creations).toBe(1);expect(sends).toBe(2);
+  }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
+ });
 });

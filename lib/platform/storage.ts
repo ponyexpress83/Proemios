@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { PlatformError, unavailable } from "./http";
+import { scannerEndpoint } from "./scanner-config";
 
 function testDirectory() {
   return process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL
@@ -134,15 +135,14 @@ export function inspectUpload(name: string, bytes: Uint8Array, maxBytes = 4 * 10
   throw new PlatformError(422, "INVALID_FILE_TYPE", "Carica un file TXT, DOCX o PDF valido.");
 }
 export async function scanUpload(bytes: Uint8Array): Promise<boolean> {
-  const endpoint = process.env.FILE_SCANNER_URL,
-    token = process.env.FILE_SCANNER_TOKEN;
+  const endpoint = scannerEndpoint(), token = process.env.FILE_SCANNER_TOKEN?.trim();
   if (!endpoint || !token) return false;
-  if (!endpoint.startsWith("https://")) throw unavailable();
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
     body: Buffer.from(bytes),
     signal: AbortSignal.timeout(20_000),
+    redirect: "error",
     cache: "no-store",
   });
   if (!response.ok) return false;

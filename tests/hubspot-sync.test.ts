@@ -15,6 +15,7 @@ import * as platform from "@/db/platform-schema";
 import * as crm from "@/db/crm-schema";
 import * as identity from "@/db/auth-schema";
 import { businessDue } from "@/lib/platform/hubspot";
+import { buildRequestDetails, quoteDetailsSchema, defaultServiceCatalog } from "@/lib/service-catalog";
 
 const shared = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/db", () => ({ getDb: () => shared.db, dbConfigurato: () => true }));
@@ -125,6 +126,36 @@ beforeEach(async () => { await db.delete(platform.platformSettings).where(eq(pla
 const emit = (type: string, key: string, payload: Record<string, unknown>, at: Date) => db.insert(crm.crmEvents).values({ type, eventKey: `${type}:${key}`, entityId: key, payload, createdAt: at });
 
 describe("HubSpot: from platform events to the sales CRM", () => {
+  it("uses at most ten compact custom properties and preserves attribution and operational context", async () => {
+    const t0 = new Date("2026-11-12T09:00:00Z");
+    await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);
+    const hs = fakeHubSpot();
+    vi.stubEnv("HUBSPOT_SCHEMA_MODE", "compact");
+    try {
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+      const names = [...hs.s.props.contacts!, ...hs.s.props.deals!].filter(n => n.startsWith("proemios_"));
+      expect(names).toHaveLength(10);
+      expect(hs.s.contacts.get("marta.rossi@example.test")!.properties).toMatchObject({ proemios_utm_source: "google", proemios_utm_campaign: "lancio-dicembre" });
+      const deal = [...hs.s.deals.values()][0]!;
+      expect(deal.properties).toMatchObject({ proemios_deal_id: dealId, proemios_priorita: "Priorità media" });
+      expect(hs.s.tasks.get(deal.tasks[0]!)!.hs_task_body).toContain("Campagna: lancio-dicembre");
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 0 });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("stops compact sync when an essential consent field cannot be created", async () => {
+    const t0 = new Date("2026-11-12T09:00:00Z");
+    await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);
+    const hs = fakeHubSpot();
+    hs.s.deniedProperty = "proemios_non_contattare";
+    vi.stubEnv("HUBSPOT_SCHEMA_MODE", "compact");
+    try {
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 0, failed: 0, waiting: 1 });
+      expect(hs.s.contacts.size).toBe(0);
+      expect(hs.s.props.contacts!.has("proemios_utm_campaign")).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("creates contact, deal and first-contact task; closes it as won on the deposit with lines and a production task; never duplicates", async () => {
     const t0 = new Date("2026-11-12T09:00:00Z");
     await emit("lead.created", leadId, { leadId, dealId, source: "preventivatore" }, t0);
@@ -321,6 +352,39 @@ describe("HubSpot: from platform events to the sales CRM", () => {
 });
 
 describe("HubSpot: dettagli del preventivo", () => {
+  it("keeps a sub-1000 written-only quote in CRM without assigning a sales task, but preserves requested calls", async () => {
+    const details = (call: boolean) => buildRequestDetails({ details: quoteDetailsSchema.parse({ introCallRequested: call }), catalog: defaultServiceCatalog, wordCount: 50000, baseCents: 45000, complex: false, vat: { vatMode: "excluded", vatRateBps: 2200 } });
+    const t0 = new Date("2026-12-13T09:00:00Z");
+    await db.update(schema.quotes).set({ requestDetails: details(false) }).where(eq(schema.quotes.id, quoteId));
+    try {
+      await emit("lead.created", "self-service-qa", { leadId, dealId, source: "preventivatore" }, t0);
+      const hs = fakeHubSpot();
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+      expect(hs.s.contacts.size).toBe(1);
+      const deal = [...hs.s.deals.values()][0]!;
+      expect(deal.properties.amount).toBe("450.00");
+      expect(deal.properties.hubspot_owner_id).toBeUndefined();
+      expect(deal.tasks).toHaveLength(0);
+      await db.update(schema.quotes).set({ requestDetails: details(true) }).where(eq(schema.quotes.id, quoteId));
+      await emit("lead.created", "optional-call-qa", { leadId, dealId, source: "preventivatore" }, new Date(t0.getTime()+1000));
+      expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+      expect(deal.tasks).toHaveLength(1);
+      expect(hs.s.tasks.get(deal.tasks[0]!)!.hubspot_owner_id).toBe("o-sales");
+    } finally { await db.update(schema.quotes).set({ requestDetails: null }).where(eq(schema.quotes.id, quoteId)); }
+  });
+  it("does not export sandbox revenue and recognizes a fully paid live PayPal order", async () => {
+    const t0 = new Date("2026-12-13T09:00:00Z");
+    const hs = fakeHubSpot();
+    await emit("payment.confirmed", "sandbox-payment-qa", { quoteId, kind: "full", amountCents: 220000, provider: "paypal_sandbox" }, t0);
+    expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+    expect(hs.s.deals.size).toBe(0);
+    await emit("payment.confirmed", "live-payment-simulated-qa", { quoteId, kind: "full", amountCents: 220000, provider: "paypal_live" }, new Date(t0.getTime()+1000));
+    expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
+    const deal = [...hs.s.deals.values()][0]!;
+    expect(deal.properties).toMatchObject({ dealstage: "closedwon", proemios_stato: "pagamento integrale incassato" });
+    expect(deal.properties.proemios_incassi).toContain("PayPal");
+    expect(hs.s.tasks.get(deal.tasks[0]!)!.hs_task_subject).toContain("Pagamento integrale");
+  });
   it("porta sulla trattativa servizi aggiuntivi, genere, lavorazione, percorso e il valore comprensivo degli extra a prezzo fisso", async () => {
     const requestDetails = { extras: ["copertina-cartacea", "traduzione"], genre: "narrativa", processing: "human_only", lengthUnit: "parole", journey: "consultation", vat: { vatMode: "excluded", vatRateBps: 2200 }, extrasSummary: { catalogVersion: "test", pricedCents: 12000, onRequest: ["Traduzione"], lines: [{ key: "copertina-cartacea", name: "Copertina per la stampa", unit: "flat", quantity: 1, unitPriceCents: 12000, amountCents: 12000 }, { key: "traduzione", name: "Traduzione", unit: "per_cartella", quantity: 173.4, unitPriceCents: null, amountCents: null }] }, totals: { baseCents: 220000, extrasCents: 12000, netCents: 232000, taxCents: 51040, grossCents: 283040 } };
     await db.update(schema.quotes).set({ requestDetails }).where(eq(schema.quotes.id, quoteId));
@@ -330,7 +394,7 @@ describe("HubSpot: dettagli del preventivo", () => {
       const hs = fakeHubSpot();
       expect(await syncHubSpot({ fetchImpl: hs.fetch, now: t0 })).toMatchObject({ processed: 1, failed: 0 });
       const deal = [...hs.s.deals.values()][0]!;
-      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_preventivo_totale: "2320.00", proemios_genere: "Narrativa", proemios_lavorazione: "Solo lavorazione umana, senza AI generativa", proemios_percorso: "Con un colloquio di approfondimento", proemios_prossima_azione: "Fissare il colloquio di approfondimento" });
+      expect(deal.properties).toMatchObject({ amount: "2320.00", proemios_preventivo_totale: "2320.00", proemios_genere: "Narrativa", proemios_lavorazione: "Solo lavorazione umana, senza AI generativa", proemios_percorso: "Con un colloquio di approfondimento", proemios_prossima_azione: "Qualificare per iscritto, poi un colloquio mirato; secondo incontro solo se serve per chiudere." });
       expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Traduzione (su preventivo)");
       expect(deal.properties.proemios_servizi_aggiuntivi).toContain("Copertina per la stampa (");
       const task = hs.s.tasks.get(deal.tasks[0]!)!;

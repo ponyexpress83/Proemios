@@ -1,3 +1,4 @@
+import { monthlyBudgetEstimate, BUDGET_MONTHS } from "@/lib/installment-estimate";
 import { euro, numero } from "@/lib/format";
 import type { QuoteResult } from "@/lib/pricing";
 import { euroCents, vatLabel, withVat, type QuoteRequestDetails, type VatPolicy } from "@/lib/service-catalog";
@@ -18,30 +19,31 @@ export function vociPacchetto(p: Pacchetto): { key: string; label: string; amoun
   return voci;
 }
 
-/**
- * Gli importi di un pacchetto come li paga il cliente: imponibile, IVA,
- * totale, acconto da pagare ora e saldo, tutti con l'IVA calcolata come al
- * checkout (stessa formula di `moneyBreakdown`), così la stima non mostra un
- * acconto senza IVA accanto a un totale con IVA.
+/** Stima pubblica: totale comprensivo di imposta e un riferimento di budget neutro.
+ * Non modifica le condizioni contrattuali, il deposito interno né gli ordini.
+ * Le offerte di credito e il messaggio Pay Later devono essere forniti dal provider.
  */
-export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
-  const tot = withVat(Math.round(p.total * 100), vat), acc = withVat(Math.round(p.deposit * 100), vat);
-  const iva = vat.vatMode === "exempt" ? "" : " IVA inclusa";
-  const righe: [string, string, boolean?][] = [
-    ...(vat.vatMode === "exempt" ? [] : ([["Imponibile", euroCents(tot.netCents)], [vatLabel(vat), euroCents(tot.taxCents)]] as [string, string][])),
-    [`Totale${iva}`, euroCents(tot.grossCents), true],
-    [`Acconto alla conferma${iva}`, euroCents(acc.grossCents), true],
-    [`Saldo alla consegna${iva}`, euroCents(tot.grossCents - acc.grossCents)],
-  ];
+export function Importi({ p, vat, extrasCents = 0, pendingExtras = false }: { p: Pacchetto; vat: VatPolicy; extrasCents?: number; pendingExtras?: boolean }) {
+  const tot = withVat(Math.round(p.total * 100) + extrasCents, vat);
+  const monthly = monthlyBudgetEstimate(tot.grossCents);
   return (
-    <dl className="mt-3 space-y-1 text-sm" data-testid="importi">
-      {righe.map(([k, v, forte]) => (
-        <div key={k} className="flex items-baseline justify-between gap-3">
-          <dt className={forte ? "font-ui text-inchiostro font-medium" : "font-lettura text-stampa"}>{k}</dt>
-          <dd className={(forte ? "text-inchiostro " : "text-stampa ") + "cifre whitespace-nowrap"}>{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="quote-price-block" data-testid="importi">
+      {monthly !== null ? (
+        <>
+          <div className="quote-monthly">
+            <div className="quote-monthly-label">Budget a partire da (stima)</div>
+            <div className="quote-monthly-value"><strong>{euroCents(monthly)}</strong><span> / mese</span></div>
+            <div className="quote-monthly-duration">Simulazione su {BUDGET_MONTHS} mesi</div>
+            <p>Rateizzazione fino a 24 mesi ove disponibile e previa approvazione. La cifra è il solo capitale diviso per 24, non una rata offerta: interessi, TAEG e condizioni effettive possono variare.</p>
+          </div>
+          <p className="quote-secondary-total">Totale {vat.vatMode === "exempt" ? "del progetto" : "IVA inclusa"}: <strong>{euroCents(tot.grossCents)}</strong></p>
+        </>
+      ) : <><div className="quote-price-total"><span className="quote-price-label">Totale {vat.vatMode === "exempt" ? "del progetto" : "IVA inclusa"}</span><strong className="quote-price-value">{euroCents(tot.grossCents)}</strong></div><p className="quote-payment-note">Chiedi al team le modalità di pagamento disponibili per questo importo.</p></>}
+      {pendingExtras && <p className="quote-payment-note">La simulazione considera solo gli importi già quantificati; gli eventuali servizi su preventivo si aggiungono dopo la verifica.</p>}
+      {vat.vatMode !== "exempt" && <details className="quote-tax-details"><summary>Dettaglio IVA</summary>
+        <dl><div><dt>Imponibile</dt><dd>{euroCents(tot.netCents)}</dd></div><div><dt>{vatLabel(vat)}</dt><dd>{euroCents(tot.taxCents)}</dd></div></dl>
+      </details>}
+    </div>
   );
 }
 
@@ -49,8 +51,9 @@ export function Importi({ p, vat }: { p: Pacchetto; vat: VatPolicy }) {
 export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails; consigliato: QuoteResult["packages"][number] }) {
   const t = dettagli.totals, righe = dettagli.extrasSummary.lines;
   return (
-    <div className="rounded-scheda border-filetto bg-carta-alta mt-6 border p-5" data-testid="riepilogo-costi">
-      <p className="apparato text-ottone">Riepilogo dei costi · percorso {consigliato.name}</p>
+    <div className="mt-6" data-testid="riepilogo-costi">
+    <details className="quote-cost-detail">
+      <summary>Voci e servizi inclusi · {consigliato.name}</summary>
       <table className="mt-3 w-full text-sm">
         <tbody>
           {vociPacchetto(consigliato).map((li) => <tr key={li.key}><th scope="row" className="font-lettura text-stampa py-1 pr-3 text-left font-normal">{li.label}</th><td className="cifre text-stampa py-1 text-right whitespace-nowrap">{euro(li.amount)}</td></tr>)}
@@ -63,7 +66,9 @@ export function Costi({ dettagli, consigliato }: { dettagli: QuoteRequestDetails
         </tfoot>
       </table>
       {dettagli.extrasSummary.onRequest.length > 0 && <p className="glossa text-stampa mt-3">Non compresi nel totale, perché su preventivo: {dettagli.extrasSummary.onRequest.join(", ")}.</p>}
-      <p className="font-lettura text-inchiostro mt-3 text-sm" data-testid="percorso">{dettagli.journey === "direct" ? "Per un progetto come questo non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento con il team, prima della proposta definitiva."}</p>
+
+    </details>
+      <p className="font-lettura text-inchiostro mt-3 text-sm" data-testid="percorso">{dettagli.journey === "direct" ? "Verifichiamo la fattibilità e ti scriviamo con la proposta. Puoi chiedere un breve colloquio conoscitivo, senza obbligo di prenotazione." : "Il commerciale verifica progetto, budget e tempi prima della proposta; un colloquio di approfondimento mirato aiuta a definire il percorso."}</p>
     </div>
   );
 }

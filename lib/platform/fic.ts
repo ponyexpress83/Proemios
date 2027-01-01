@@ -5,6 +5,7 @@
  * Variabili d'ambiente:
  * - FIC_ACCESS_TOKEN: token manuale o OAuth con ambiti "issued_documents.invoices:a".
  * - FIC_COMPANY_ID: id dell'azienda su Fatture in Cloud.
+ * - FIC_ISSUANCE_ENABLED: abilita l'emissione solo in produzione dopo il collaudo.
  * - FIC_SEND_TO_SDI: "1" invia subito la fattura allo SdI; altrimenti resta
  *   in Fatture in Cloud da inviare a mano (utile per i primi controlli).
  * - FIC_VAT_ID: id dell'aliquota in Fatture in Cloud (0 = 22% nei conti standard).
@@ -16,8 +17,17 @@ const BASE = "https://api-v2.fattureincloud.it";
 export function ficConfigured(): boolean {
   return Boolean(process.env.FIC_ACCESS_TOKEN && process.env.FIC_COMPANY_ID);
 }
+/** Le credenziali permettono la diagnostica, non autorizzano l'emissione.
+ * Le uniche prove di scrittura fuori produzione sono i test locali sintetici.
+ */
+export function ficIssuanceEnabled(): boolean {
+  if (!ficConfigured()) return false;
+  if (process.env.VERCEL_ENV === "production") return process.env.FIC_ISSUANCE_ENABLED === "1" && process.env.PROEMIOS_TEST_RUN !== "1";
+  return process.env.NODE_ENV === "test" && process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL &&
+    Boolean(process.env.FIC_ACCESS_TOKEN?.startsWith("fic-synthetic-") || process.env.FIC_ACCESS_TOKEN === "synthetic-only");
+}
 export function ficSendsToSdi(): boolean {
-  return process.env.FIC_SEND_TO_SDI === "1";
+  return ficIssuanceEnabled() && process.env.FIC_SEND_TO_SDI === "1";
 }
 async function call<T>(path: string, init: RequestInit & { raw?: boolean } = {}): Promise<T> {
   if (!ficConfigured()) throw new PlatformError(503, "FIC_NOT_CONFIGURED", "Fatturazione non configurata.");
@@ -113,6 +123,7 @@ export type FicInvoiceInput = {
 };
 export type FicDocument = { id: number; number?: number | string; numeration?: string; date?: string; url?: string };
 export async function ficCreateInvoice(input: FicInvoiceInput): Promise<FicDocument> {
+  if (!ficIssuanceEnabled()) throw new PlatformError(503, "FIC_ISSUANCE_DISABLED", "Emissione fiscale non abilitata.");
   const body = {
     data: {
       type: "invoice",
@@ -145,6 +156,7 @@ export async function ficCreateInvoice(input: FicInvoiceInput): Promise<FicDocum
   return result.data;
 }
 export async function ficSendInvoice(documentId: number): Promise<void> {
+  if (!ficSendsToSdi()) throw new PlatformError(503, "FIC_SDI_DISABLED", "Invio SdI non abilitato.");
   await call(`/issued_documents/${documentId}/e_invoice/send`, { method: "POST", body: JSON.stringify({ data: {} }) });
 }
 export async function ficInvoicePdf(documentId: number): Promise<Response> {

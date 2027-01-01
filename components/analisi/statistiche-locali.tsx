@@ -18,7 +18,7 @@ import { ReportEmail } from "./report-email";
 
 /** «8.000»: in italiano i numeri di quattro cifre non prendono il punto da soli. */
 const MAX = String(LOCAL_MAX_WORDS).replace(/\B(?=(\d{3})+$)/g, ".");
-export function StatisticheLocali({ reportReady = true }: { reportReady?: boolean }) {
+export function StatisticheLocali({ reportReady = true, allowFile = true }: { reportReady?: boolean; allowFile?: boolean }) {
   const [text, setText] = useState("");
   const [stats, setStats] = useState<LocalStats | null>(null);
   const [message, setMessage] = useState("");
@@ -46,10 +46,10 @@ export function StatisticheLocali({ reportReady = true }: { reportReady?: boolea
     <section className="rounded-scheda border-filetto bg-carta-alta border p-6 sm:p-8" aria-labelledby="stat-titolo">
       <p className="apparato text-ottone">Gratis · nel tuo browser</p>
       <h2 id="stat-titolo" className="font-display text-inchiostro mt-2 text-2xl font-medium">Le statistiche del tuo estratto</h2>
-      <p className="prosa text-stampa mt-2 text-sm">Incolla da {LOCAL_MIN_WORDS} a {MAX} parole, oppure scegli un file. Il calcolo avviene sul tuo dispositivo: il testo non viene inviato, non viene salvato e non lo legge nessuna intelligenza artificiale.</p>
+      <p className="prosa text-stampa mt-2 text-sm">Incolla da {LOCAL_MIN_WORDS} a {MAX} parole{allowFile ? ", oppure scegli un file" : " di un estratto privo di dati personali o riservati"}. Il calcolo avviene sul tuo dispositivo: il testo non viene inviato, non viene salvato e non lo legge nessuna intelligenza artificiale.</p>
       <div className="mt-5 space-y-4">
-        <Campo id="stat-testo" label="Il tuo estratto" hint={words ? (words < LOCAL_MIN_WORDS ? `${numero(words)} parole: ne servono almeno ${LOCAL_MIN_WORDS}` : `${numero(words)} parole`) : `Almeno ${LOCAL_MIN_WORDS} parole: un capitolo o qualche pagina bastano.`}>{(p) => <AreaTesto {...p} tono="carta" rows={8} value={text} onChange={(e) => { fileVersion.current++; setReading(false); setText(e.target.value); setStats(null); setWholeBook(false); setMessage(""); }} />}</Campo>
-        <Campo id="stat-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo. I PDF non si leggono qui: incolla il testo.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={leggi} />}</Campo>
+        <Campo id="stat-testo" label="Il tuo estratto" hint={words ? (words < LOCAL_MIN_WORDS ? `${numero(words)} parole: ne servono almeno ${LOCAL_MIN_WORDS}` : `${numero(words)} parole`) : `Almeno ${LOCAL_MIN_WORDS} parole: un capitolo o qualche pagina bastano.`}>{(p) => <AreaTesto {...p} tono="carta" rows={8} spellCheck={false} autoCorrect="off" autoComplete="off" value={text} onChange={(e) => { fileVersion.current++; setReading(false); setText(e.target.value); setStats(null); setWholeBook(false); setMessage(""); }} />}</Campo>
+        {allowFile && <Campo id="stat-file" label="Oppure scegli un file TXT o DOCX" hint="Il file resta sul tuo dispositivo. I PDF non si leggono qui: incolla il testo.">{(p) => <InputFile {...p} accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onFile={leggi} />}</Campo>}
         <Bottone variante="primario" onClick={() => calcola()} disabled={!text.trim() || reading}>Calcola le statistiche</Bottone>
         {message && <p className="glossa text-stampa" role="status">{message}</p>}
       </div>
@@ -74,7 +74,7 @@ export function StatisticheLocali({ reportReady = true }: { reportReady?: boolea
             <p className="font-lettura text-stampa mt-1 text-sm">Sono misure statistiche. Non sono una valutazione editoriale professionale: non giudicano trama, voce, struttura o qualità. E non permettono di stabilire in modo affidabile se un testo è stato scritto con l&rsquo;intelligenza artificiale: nessuna statistica di questo tipo può farlo.</p>
           </div>
           {reportReady && <ReportEmail stats={stats} />}
-          <label className="mt-6 flex items-start gap-2 text-sm"><input type="checkbox" checked={wholeBook} onChange={(e) => setWholeBook(e.target.checked)} /> Ho analizzato tutto il manoscritto, non soltanto un estratto. Usa il conteggio per la stima.</label>
+          {allowFile && <label className="mt-6 flex items-start gap-2 text-sm"><input type="checkbox" checked={wholeBook} onChange={(e) => setWholeBook(e.target.checked)} /> Ho analizzato tutto il manoscritto, non soltanto un estratto. Usa il conteggio per la stima.</label>}
           <div className="mt-6 flex flex-wrap gap-3">
             <BottoneLink href={(wholeBook && stats.paroleTotali <= 2_000_000 ? `/preventivo?parole=${stats.paroleTotali}` : "/preventivo") as Route}>Scopri il costo del tuo progetto →</BottoneLink>
             <BottoneLink href={"/contatti?motivo=consulenza&tipo=manoscritto" as Route} variante="secondario">Chiedi il parere di un editor</BottoneLink>

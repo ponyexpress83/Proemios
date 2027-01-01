@@ -3,16 +3,18 @@ import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { featureEnabled } from "./launch";
-import { analysisJobs, notifications } from "@/db/platform-schema";
+import { analysisJobs, notifications, auditEvents } from "@/db/platform-schema";
 import { user } from "@/db/auth-schema";
 import { analizza, aiConfigurata, estratto, paroleEstratto, AiError, type ReportCompleto } from "@/lib/ai";
 import { calcolaMetriche, type MetricheTesto } from "@/lib/metrics";
 import { costBandForAnalysis } from "@/lib/pricing";
 import { estraiTesto, estensioneDi } from "@/lib/extract";
 import { gateAnalisiSchema } from "@/lib/validation";
-import { json, PlatformError, unavailable, notFound } from "./http";
+import { json, PlatformError, unavailable, notFound, forbidden } from "./http";
 import { authConfigured, mailConfigured } from "./config";
-import { getActor } from "./access";
+import { getActor, type Actor } from "./access";
+import { realmFor } from "./realms";
+import { ANALYSIS_DISCLOSURE_VERSION, analysisRightsAccepted } from "@/lib/analysis-disclosure";
 import { inspectUpload, scanUpload, storePrivate, readPrivate, deletePrivate, storageConfigured } from "./storage";
 import { assertNoActiveContent, binaryUploadsAvailable, inspectedUploadsAllowed, scannerConfigured } from "./file-safety";
 import { limitRequest } from "./rate-limit";
@@ -27,12 +29,15 @@ export function analysisConfigured() {
     positiveSetting("ANALYSIS_MAX_JOBS_PER_DAY") > 0 && positiveSetting("ANALYSIS_PER_USER_DAILY_LIMIT") > 0 &&
     positiveSetting("MANUSCRIPT_RETENTION_DAYS") > 0;
 }
+export function requireAnalysisAuthor(actor: Pick<Actor,"roles">) { if (realmFor(actor.roles) !== "author" || !actor.roles.includes("author")) throw forbidden(); }
 export async function submitAnalysis(request: Request) {
   if (!analysisConfigured()) throw unavailable();
   const actor = await getActor(request);
+  requireAnalysisAuthor(actor);
   const operationKey = request.headers.get("idempotency-key");
   if (!operationKey || !z.string().uuid().safeParse(operationKey).success) throw new PlatformError(400, "IDEMPOTENCY_REQUIRED", "Aggiorna la pagina e riprova.");
   const form = await request.formData(), uploaded = form.get("file");
+  if (!analysisRightsAccepted(form)) throw new PlatformError(422, "ANALYSIS_RIGHTS_REQUIRED", "Conferma i diritti sull’estratto e le condizioni del trattamento automatico.");
   const gate = gateAnalisiSchema.safeParse({ nome: form.get("nome"), email: form.get("email"), consensoPrivacy: form.get("consensoPrivacy") === "true", consensoMarketing: form.get("consensoMarketing") === "true" });
   if (!gate.success) throw new PlatformError(422, "INVALID_FIELDS", "Controlla nome, email e informativa.");
   if (gate.data.email.toLowerCase() !== actor.email.toLowerCase()) throw new PlatformError(403, "ACCOUNT_EMAIL_REQUIRED", "Usa l'indirizzo verificato del tuo account.");
@@ -42,6 +47,7 @@ export async function submitAnalysis(request: Request) {
   const requestHash = createHash("sha256").update(actor.id).update(bytes).digest("hex");
   const [previous] = await getDb().select().from(analysisJobs).where(eq(analysisJobs.operationKey, operationKey));
   if (previous) {
+    if (previous.status === "deleted" || previous.expiresAt.getTime() <= Date.now()) throw notFound();
     if (previous.userId !== actor.id || previous.requestHash !== requestHash) throw new PlatformError(409, "REQUEST_CHANGED", "La richiesta è cambiata. Aggiorna e riprova.");
     return json({ jobId: previous.id, status: previous.status, report: previous.report }, previous.status === "completed" ? 200 : 202);
   }
@@ -58,6 +64,7 @@ export async function submitAnalysis(request: Request) {
   try { text = await estraiTesto(Buffer.from(bytes), extension); }
   catch { throw new PlatformError(422, "INVALID_DOCUMENT", "Non riusciamo a leggere il documento. Prova un file TXT UTF-8."); }
   const metrics = calcolaMetriche(text);
+  if (metrics.parole > paroleEstratto()) throw new PlatformError(422, "EXCERPT_TOO_LONG", `Usa soltanto un estratto di massimo ${paroleEstratto()} parole, non il manoscritto integrale.`);
   if (metrics.parole < 100) throw new PlatformError(422, "TEXT_TOO_SHORT", "Occorrono almeno 100 parole.");
   const sourceKey = await storePrivate("analysis", new TextEncoder().encode(estratto(text)), "text/plain; charset=utf-8");
   try {
@@ -65,6 +72,7 @@ export async function submitAnalysis(request: Request) {
       await tx.execute(sql`select pg_advisory_xact_lock(617821321)`);
       const [duplicate] = await tx.select().from(analysisJobs).where(eq(analysisJobs.operationKey, operationKey));
       if (duplicate) {
+        if (duplicate.status === "deleted" || duplicate.expiresAt.getTime() <= Date.now()) throw notFound();
         if (duplicate.userId !== actor.id || duplicate.requestHash !== requestHash) throw new PlatformError(409, "REQUEST_CHANGED", "La richiesta è cambiata.");
         return { ...duplicate, duplicate: true };
       }
@@ -73,7 +81,8 @@ export async function submitAnalysis(request: Request) {
       const active = await tx.select({ id: analysisJobs.id }).from(analysisJobs).where(inArray(analysisJobs.status, ["queued", "running"]));
       if (active.length) throw new PlatformError(429, "ANALYSIS_BUSY", "Un'analisi è già in corso. Riprova tra qualche minuto.");
       if (today.length >= positiveSetting("ANALYSIS_MAX_JOBS_PER_DAY") || today.filter(j => j.userId === actor.id).length >= positiveSetting("ANALYSIS_PER_USER_DAILY_LIMIT")) throw new PlatformError(429, "ANALYSIS_LIMIT", "È stato raggiunto il limite delle analisi disponibili oggi.");
-      const [saved] = await tx.insert(analysisJobs).values({ id: randomUUID(), userId: actor.id, operationKey, requestHash, filename: uploaded.name, sourceKey, metrics, expiresAt: new Date(Date.now() + positiveSetting("MANUSCRIPT_RETENTION_DAYS") * 86400_000) }).returning();
+      const [saved] = await tx.insert(analysisJobs).values({ id: randomUUID(), userId: actor.id, operationKey, requestHash, filename: `estratto.${extension}`, sourceKey, metrics, expiresAt: new Date(Date.now() + positiveSetting("MANUSCRIPT_RETENTION_DAYS") * 86400_000) }).returning();
+      await tx.insert(auditEvents).values({ actorId: actor.id, action: "analysis.disclosure.accepted", resourceType: "analysis", resourceId: saved!.id, detail: { version: ANALYSIS_DISCLOSURE_VERSION, rightsDeclared: true, automaticAnalysisRequested: true } });
       return { ...saved!, duplicate: false };
     });
     if (job.duplicate) await deletePrivate(sourceKey);
@@ -82,10 +91,28 @@ export async function submitAnalysis(request: Request) {
 }
 export async function analysisStatus(request: Request) {
   const actor = await getActor(request), id = new URL(request.url).searchParams.get("jobId");
+  requireAnalysisAuthor(actor);
   if (!z.string().uuid().safeParse(id).success) throw notFound();
-  const [job] = await getDb().select({ id: analysisJobs.id, status: analysisJobs.status, report: analysisJobs.report, errorCode: analysisJobs.errorCode }).from(analysisJobs).where(and(eq(analysisJobs.id, id!), eq(analysisJobs.userId, actor.id)));
+  const [job] = await getDb().select({ id: analysisJobs.id, status: analysisJobs.status, report: analysisJobs.report, errorCode: analysisJobs.errorCode }).from(analysisJobs).where(and(eq(analysisJobs.id, id!), eq(analysisJobs.userId, actor.id), sql`${analysisJobs.expiresAt} > now()`, sql`${analysisJobs.status} <> 'deleted'`));
   if (!job) throw notFound();
   return json({ jobId: job.id, status: job.status, report: job.report, errore: job.status === "failed" ? "L'analisi non è riuscita. Il team può verificare la richiesta senza perdere il riferimento." : undefined });
+}
+/** A user can remove their own result/source; an active job has to finish first. */
+export async function deleteAnalysis(request: Request) {
+  const actor = await getActor(request);
+  requireAnalysisAuthor(actor);
+  const id = new URL(request.url).searchParams.get("jobId");
+  if (!z.string().uuid().safeParse(id).success) throw notFound();
+  await getDb().transaction(async tx => {
+    const [job] = await tx.select().from(analysisJobs).where(and(eq(analysisJobs.id, id!), eq(analysisJobs.userId, actor.id))).for("update");
+    if (!job) throw notFound();
+    if (job.status === "running") throw new PlatformError(409, "ANALYSIS_RUNNING", "L’analisi è in corso. Riprova tra poco o contatta l’assistenza.");
+    if (job.status === "deleted") return;
+    if (job.sourceKey) await deletePrivate(job.sourceKey);
+    await tx.update(analysisJobs).set({ status:"deleted", sourceKey:null, report:null, metrics:{}, filename:"contenuto rimosso", requestHash:createHash("sha256").update(randomUUID()).digest("hex"), updatedAt:new Date() }).where(eq(analysisJobs.id, job.id));
+    await tx.insert(auditEvents).values({actorId:actor.id,action:"analysis.deleted",resourceType:"analysis",resourceId:job.id});
+  });
+  return json({deleted:true});
 }
 export async function runAnalysisJob(id: string) {
   if (!analysisConfigured()) return;
@@ -107,10 +134,12 @@ export async function runAnalysisJob(id: string) {
     const report: ReportCompleto = { ...result, ambito: { paroleAnalizzate: analysed, paroleTotali: metrics.parole, estratto: analysed < metrics.parole }, metriche: metrics, fasciaCosto: costBandForAnalysis(metrics.parole, result.livelloIntervento), generatoIl: new Date().toISOString() };
     await getDb().transaction(async tx => {
       await tx.update(analysisJobs).set({ report, status: "completed", errorCode: null, lockedUntil: null, updatedAt: new Date() }).where(eq(analysisJobs.id, id));
-      await tx.insert(notifications).values({ userId: job.userId, title: "Il report automatico è pronto", body: "Puoi consultarlo nello spazio delle analisi.", href: `/analisi-manoscritto?jobId=${id}` });
+      await tx.insert(notifications).values({ userId: job.userId, title: "Il report automatico è pronto", body: "Puoi consultarlo nello spazio delle analisi.", href: `/area-autore/analisi?jobId=${id}` });
     });
+    // Il report è già persistito: non serve trattenere l’estratto sorgente fino alla scadenza.
+    try { await deletePrivate(job.sourceKey); await getDb().update(analysisJobs).set({ sourceKey: null }).where(and(eq(analysisJobs.id, id), eq(analysisJobs.status, "completed"))); } catch { console.warn("analysis.source.cleanup_pending"); }
     const [person] = await getDb().select({ email: user.email }).from(user).where(eq(user.id, job.userId));
-    if (person) await enqueueMail(`analysis:${id}:ready`, { to: person.email, subject: "Il report automatico è pronto · Proemios", html: impaginaEmail("Il report è pronto", `<p>Accedi al tuo spazio per consultare il report. Le metriche riguardano il file completo; il giudizio automatico usa un estratto di massimo ${paroleEstratto().toLocaleString("it-IT")} parole.</p>`) });
+    if (person) await enqueueMail(`analysis:${id}:ready`, { to: person.email, subject: "Il report automatico è pronto · Proemios", html: impaginaEmail("Il report è pronto", `<p>Accedi al tuo spazio per consultare il report. Le metriche e il giudizio automatico riguardano esclusivamente l’estratto fornito, di massimo ${paroleEstratto().toLocaleString("it-IT")} parole.</p>`) });
   } catch (error) {
     const [current] = await getDb().select({ status: analysisJobs.status }).from(analysisJobs).where(eq(analysisJobs.id, id));
     if (current?.status === "completed") return;

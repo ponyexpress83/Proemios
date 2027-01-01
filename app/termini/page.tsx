@@ -1,3 +1,4 @@
+import {contractTerms,PAYPAL_TERMS_VERSION,PAYPAL_LIVE_TERMS_LEGACY_VERSION,PAYPAL_LIVE_TERMS_VERSION} from "@/config/contract-terms";
 import type { Metadata } from "next";
 import { DocumentoLegale, Dato } from "@/components/sezioni/documento-legale";
 import { BRAND } from "@/config/brand";
@@ -11,7 +12,10 @@ export const metadata: Metadata = metadatiPagina({
   path: "/termini",
 });
 
-export default function TerminiPage() {
+export default async function TerminiPage({searchParams}:{searchParams:Promise<{version?:string}>}) {
+  const sp=await searchParams;
+  if(sp.version===PAYPAL_TERMS_VERSION||sp.version===PAYPAL_LIVE_TERMS_LEGACY_VERSION||sp.version===PAYPAL_LIVE_TERMS_VERSION){const t=contractTerms(sp.version);return <DocumentoLegale titolo={sp.version===PAYPAL_TERMS_VERSION?"Condizioni di prova PayPal · non applicabili a clienti reali":t.status==="approved"?"Termini di servizio · pagamento PayPal":"Bozza condizioni PayPal · non applicabile a clienti reali"} aggiornamento={t.updated} premessa={<p>{t.sections[0]?.paragraphs[0]}</p>} sezioni={t.sections.slice(1).map(s=>({titolo:s.title,contenuto:<>{s.paragraphs.map((p,i)=><p key={i}>{p}</p>)}</>}))}/>;}
+
   const acconto = Math.round(DEPOSIT_RATE * 100);
   const saldo = 100 - acconto;
 

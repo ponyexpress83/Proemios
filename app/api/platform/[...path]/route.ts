@@ -1,3 +1,5 @@
+import {authorPayPalCapture} from "@/lib/platform/payments";
+import { quoteMaterial } from "@/lib/platform/quote-materials";
 import { z } from "zod";
 import { projectBrief } from "@/lib/platform/briefs";
 import { flushMailAfterResponse } from "@/lib/platform/mail";
@@ -144,6 +146,7 @@ const handler = route(async (request) => {
       if (!id) return quoteCollection(request, actor);
       if (!action) return quoteDetail(request, actor, id);
       if (action === "accept") return quoteAccept(request, actor, id);
+      if (action === "materials") return quoteMaterial(request, actor, id);
       if (action === "send") return quoteSend(request, actor, id);
       if (action === "pdf" && request.method === "GET") return quotePdf(actor, id);
       if (action === "payments") return quotePayments(request, actor, id);
@@ -167,6 +170,7 @@ const handler = route(async (request) => {
       break;
     case "checkout":
       if (!id && request.method === "POST") return checkout(request, actor);
+      if(id && action==="capture")return authorPayPalCapture(request,actor,id);
       break;
     case "overview":
       if (!id) return overviewCollection(request, actor);

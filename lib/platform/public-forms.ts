@@ -20,8 +20,10 @@ import {
 import { emitEvent } from "./crm-relations";
 import { user } from "@/db/auth-schema";
 import { preventivoSchema, contattoSchema, agenziaSchema, waitlistSchema } from "@/lib/validation";
+import { adsMeasurementMode, validAdsGrant, sendConfirmedConversion } from "./openai-ads";
+import { commercialFollowup } from "@/lib/quote-journey";
 import { computeQuote } from "@/lib/pricing";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatarioInterno, destinatariCommerciali } from "@/lib/email";
 import { json, readBody, checkMutationOrigin, hashToken, unavailable, PlatformError, afterResponse } from "./http";
 import { limitRequest, requestIdentity } from "./rate-limit";
 import {
@@ -34,7 +36,7 @@ import {
 } from "./config";
 import { getSetting, resolvePaymentPolicy, resolvePurchaseRule, resolveServiceCatalog } from "./crm";
 import { initialCommercialState, purchasePath } from "./commercial";
-import { buildRequestDetails, euroCents, quoteDetailsSchema, vatLabel, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, BUDGET_LABELS, TIMING_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
+import { buildRequestDetails, euroCents, withVat, quoteDetailsSchema, GENRES, PROCESSING, EDITING_LEVELS, JOURNEY_LABELS, COMMERCIAL_LANE_LABELS, BUDGET_LABELS, TIMING_LABELS, defaultServiceCatalog, type ServiceCatalog, type VatPolicy } from "@/lib/service-catalog";
 import { recordFunnel } from "./funnel";
 import { assignInboundLead } from "./inbound-routing";
 import { routeLead } from "./crm-routing";
@@ -53,19 +55,21 @@ const PROMO_LABELS = { pubblicato: "libro già pubblicato", "in-uscita": "libro 
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /** Il venditore assegnato lo sa subito: notifica nello spazio e email con il link. */
-async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, title: string, body: string) {
+async function notifySeller(tx: Tx, sellerId: string | null, leadId: string, title: string, body: string, recipients = destinatariCommerciali()) {
   if (!sellerId) return;
-  await notify(tx, sellerId, "lead_assigned", { title, body, href: `/spazio?lead=${leadId}`, key: leadId });
+  const [seller] = await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId));
+  const suppressEmail = !!seller && recipients.some(recipient => recipient.toLowerCase() === seller.email.toLowerCase());
+  await notify(tx, sellerId, "lead_assigned", { title, body, href: `/area-team?lead=${leadId}`, key: leadId, suppressEmail });
 }
 /** Copia di servizio al titolare, senza duplicare la notifica alla casella commerciale. */
-async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null) {
+async function notifyOwner(tx: Tx, leadId: string, sellerId: string | null, recipients = destinatariCommerciali()) {
   const owner = process.env.PROEMIOS_OWNER_EMAIL?.trim().toLowerCase();
-  if (!owner || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner) || owner === destinatarioInterno("commerciale").toLowerCase()) return;
+  if (!owner || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner) || recipients.some(recipient => recipient.toLowerCase() === owner)) return;
   const [seller] = sellerId ? await tx.select({ email: user.email }).from(user).where(eq(user.id, sellerId)) : [];
   if (seller?.email.toLowerCase() === owner) return;
   await tx.insert(emailOutbox).values({
     eventKey: `lead:${leadId}:owner`, recipient: owner, subject: "Nuova richiesta sul sito · Proemios",
-    html: await protectMailHtml(impaginaEmail("Nuova richiesta", `<p>Una nuova richiesta è stata acquisita. <a href="${esc(appOrigin())}/spazio?lead=${esc(leadId)}">Aprila nello spazio commerciale</a>.</p>`)),
+    html: await protectMailHtml(impaginaEmail("Nuova richiesta", `<p>Una nuova richiesta è stata acquisita. <a href="${esc(appOrigin())}/area-team?lead=${esc(leadId)}">Aprila nello spazio commerciale</a>.</p>`)),
   }).onConflictDoNothing();
 }
 /** Ricezione automatica anche durante le festività, senza promettere orari non verificati. */
@@ -113,13 +117,15 @@ export async function publicQuote(request: Request) {
   if (!key || !z.string().uuid().safeParse(key).success)
     throw new PlatformError(400, "IDEMPOTENCY_REQUIRED", "Aggiorna la pagina e riprova.");
   const result = computeQuote(body.input),
-    selected = result.packages.find((p) => p.recommended)!;
+    selected = (body.preferredTier ? result.packages.find(p => p.tier === body.preferredTier) : undefined) ?? result.packages.find((p) => p.recommended)!;
+  if (body.preferredTier && selected.tier !== body.preferredTier) throw new PlatformError(422, "INVALID_PACKAGE", "Seleziona un pacchetto valido.");
   const tax = await resolvePaymentPolicy(),
     rule = commissionRuleSchema.safeParse(await getSetting("commission-rule")),
     purchase = await resolvePurchaseRule();
   // Servizi aggiuntivi e percorso: prezzi dal catalogo approvato, mai dal browser.
   const catalog = await resolveServiceCatalog();
   const details = buildRequestDetails({ details: quoteDetailsSchema.parse(body.dettagli ?? {}), catalog, wordCount: result.wordCount, baseCents: Math.round(selected.total * 100), complex: purchasePath(body.input) === "complex", vat: tax });
+  const followup = commercialFollowup(details);
   // Stima o proposta acquistabile: lo decide la regola, mai il browser. Con servizi
   // aggiuntivi o un colloquio previsto resta una stima: la proposta la prepara il team.
   // Una proposta automatica non può avere un altro pacchetto sopra soglia:
@@ -129,11 +135,14 @@ export async function publicQuote(request: Request) {
   // Con un solo servizio il motore ripete lo stesso pacchetto tre volte: nelle email basta una riga.
   const stime = [...new Map(result.packages.map((p) => [p.name, p])).values()];
   const extrasText = details.extrasSummary.lines.map((l) => `${l.name}: ${l.amountCents === null ? "su preventivo" : euroCents(l.amountCents)}`);
-  const choicesText = [details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : "", details.budget ? `Budget indicato: ${BUDGET_LABELS[details.budget]}` : "", details.timing ? `Tempi: ${TIMING_LABELS[details.timing]}` : ""].filter(Boolean);
-  const totalsText = `${euroCents(details.totals.netCents)} + ${vatLabel(tax)} ${euroCents(details.totals.taxCents)} = ${euroCents(details.totals.grossCents)}`;
+  const choicesText = [details.introCallRequested ? "Richiede un breve colloquio conoscitivo" : "", details.genre ? `Genere: ${GENRES[details.genre]}` : "", details.editingLevel ? EDITING_LEVELS[details.editingLevel].split(":")[0]! : "", details.processing !== "no_preference" ? `Lavorazione: ${PROCESSING[details.processing].replace(/^./, (c) => c.toLowerCase())}` : "", details.budget ? `Budget indicato: ${BUDGET_LABELS[details.budget]}` : "", details.timing ? `Tempi: ${TIMING_LABELS[details.timing]}` : ""].filter(Boolean);
+  const totalsText = `${euroCents(details.totals.grossCents)}${tax.vatMode === "exempt" ? "" : " IVA inclusa"}`;
+  const priceText = (p: typeof selected) => euroCents(withVat(Math.round(p.total * 100) + details.extrasSummary.pricedCents, tax).grossCents);
+  const { adsMeasurement, ...quoteBody } = body;
+  const grant = adsMeasurementMode() !== "off" && request.headers.get("dnt") !== "1" && request.headers.get("sec-gpc") !== "1" && validAdsGrant(adsMeasurement) ? adsMeasurement : null;
   const token = randomBytes(32).toString("base64url"),
-    requestHash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
-  const response = await getDb().transaction(async (tx) => {
+    requestHash = createHash("sha256").update(JSON.stringify(quoteBody)).digest("hex");
+  const outcome = await getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`quote:${key}`}))`);
     const [previous] = await tx
       .select()
@@ -146,7 +155,7 @@ export async function publicQuote(request: Request) {
           "REQUEST_CHANGED",
           "Questa richiesta è cambiata. Aggiorna la pagina e riprova.",
         );
-      return previous.result;
+      return { response: previous.result, conversionKey: null };
     }
     const { ricontatto: askedCallback, marketingWhatsapp, canalePreferito, consensoPrivacy: _notice, ...contatto } = body.contatto;
     const hasPhone = Boolean(contatto.telefono);
@@ -168,9 +177,10 @@ export async function publicQuote(request: Request) {
         marketingConsentAt: contatto.consensoMarketing ? new Date() : null,
         contactPreferences: { email: true, phone: ricontatto && hasPhone, whatsapp: whatsappContact, sms: false, ...(canalePreferito ? { preferred: canalePreferito === "telefono" ? "phone" as const : canalePreferito } : {}) },
         sourceKind: sourceKindOf(attribution),
-        priority: body.input.urgency === "prioritaria" || details.commercialLane === "strategic" ? "high" : "normal",
+        priority: body.input.urgency === "prioritaria" ? "high" : followup.priority,
+        nextAction: followup.nextAction,
         requiredSkill: body.input.singleService ?? null,
-        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto, projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: details.totals.baseCents + details.totals.extrasCents }, await leadScoreRules(tx)),
+        ...scoreColumns({ hasPhone: Boolean(contatto.telefono), callbackRequested: ricontatto || Boolean(details.introCallRequested), projectComplete: true, wordCount: body.input.wordCount, services: body.input.requestedServices.length, urgent: body.input.urgency === "prioritaria", noteLength: contatto.note?.length ?? 0, quoteGenerated: true, quoteTotalCents: details.totals.grossCents, declaredBudgetCents: followup.budgetCeilingCents }, await leadScoreRules(tx)),
       })
       .returning();
     await recordChoices(tx, { email: lead!.email, leadId: lead!.id, source: "preventivo", choices: formChoices({ marketingEmail: contatto.consensoMarketing, marketingWhatsapp, phone: hasPhone, callback: ricontatto, whatsappContact }) });
@@ -194,13 +204,14 @@ export async function publicQuote(request: Request) {
         quoteId: quote!.id,
         dealId: routed.dealId,
         pricingVersion,
+        preferredTier: selected.tier,
         taxPolicy: tax,
         commissionPolicy: rule.success ? rule.data : null,
         commercialState,
         offeredAt: commercialState === "offer" ? new Date() : null,
         expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000) : null,
       });
-    await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full", journey: details.journey, lane: details.commercialLane, extras: details.extrasSummary.lines.length });
+    await recordFunnel(tx, "quote_saved", quote!.id, { state: commercialState, path: body.input.singleService ? "single" : "full", journey: details.journey, lane: details.commercialLane, extras: details.extrasSummary.lines.length, ...(grant ? { adsMeasurementConsent: grant.version, adsMeasurementConsentAt: grant.acceptedAt } : {}) });
     await tx
       .insert(quoteClaims)
       .values({
@@ -220,7 +231,7 @@ export async function publicQuote(request: Request) {
           .insert(affiliateConversions)
           .values({ affiliateId: referral.id, quoteId: quote!.id, ruleVersion: rule.data.version });
     }
-    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${stime.map((p) => `${p.name} € ${p.total.toLocaleString("it-IT")}`).join(", ")}. ${extrasText.length ? `Servizi aggiuntivi: ${extrasText.join(", ")}. ` : ""}${choicesText.length ? `${choicesText.join(" · ")}. ` : ""}Percorso: ${JOURNEY_LABELS[details.journey].toLowerCase()}. ${details.commercialLane ? COMMERCIAL_LANE_LABELS[details.commercialLane] + ". " : ""} ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
+    await notifySeller(tx, seller, lead!.id, "Nuovo preventivo da seguire", `${body.contatto.nome} (${body.contatto.email}) ha chiesto un preventivo: ${stime.map((p) => `${p.name} ${priceText(p)}`).join(", ")}. ${extrasText.length ? `Servizi aggiuntivi: ${extrasText.join(", ")}. ` : ""}${choicesText.length ? `${choicesText.join(" · ")}. ` : ""}Scelto: ${selected.name}. ${followup.nextAction} Percorso: ${JOURNEY_LABELS[details.journey].toLowerCase()}. ${details.commercialLane ? COMMERCIAL_LANE_LABELS[details.commercialLane] + ". " : ""} ${body.contatto.note ? `Nota: ${body.contatto.note}` : ""}`.trim());
     await notifyOwner(tx, lead!.id, seller);
     const link = `${appOrigin()}/collega-preventivo?token=${token}`;
     await tx.insert(emailOutbox).values(await Promise.all([
@@ -230,7 +241,7 @@ export async function publicQuote(request: Request) {
         subject: "Il tuo preventivo · Proemios",
         html: impaginaEmail(
           stime.length === 1 ? "Il tuo preventivo" : "Tre percorsi per il tuo libro",
-          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p>${holidayAcknowledgement()}<p>Le stime sono ${stime.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso consigliato${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Per questo progetto non serve una videocall: verifichiamo la fattibilità e ti scriviamo con la proposta da confermare." : "Per questo progetto prevediamo un colloquio di approfondimento prima della proposta: ti contattiamo per fissarlo."}</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
+          `<p>Ciao ${esc(body.contatto.nome)}, abbiamo ricevuto la tua richiesta.</p>${holidayAcknowledgement()}<p>Le stime sono ${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")}. Il team confermerà condizioni e servizi dopo aver esaminato il progetto.</p>${extrasText.length ? `<p>Servizi aggiuntivi richiesti: ${extrasText.map(esc).join(" · ")}.</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}.</p>` : ""}<p>Percorso scelto (${esc(selected.name)})${details.totals.extrasCents ? " con i servizi aggiuntivi a prezzo fisso" : ""}: ${esc(totalsText)}.${details.extrasSummary.onRequest.length ? " I servizi «su preventivo» non sono compresi: l’importo te lo indichiamo nella proposta." : ""}</p><p>${details.journey === "direct" ? "Verifichiamo la fattibilità e ti inviamo la proposta per iscritto. Se desideri un breve colloquio, possiamo concordarlo." : "Verifichiamo progetto, budget e tempi per iscritto e concordiamo un colloquio di approfondimento commerciale se utile."}</p><p>Il confronto operativo con l’editor verrà organizzato dopo la conferma e il pagamento concordato.</p><p><a href="${esc(link)}">Collega il preventivo al tuo account</a></p><p>Usa questo indirizzo verificato. Il collegamento vale 30 giorni. Se crei l’account con lo stesso indirizzo, il preventivo compare da solo nella tua area autore.</p>${preferencesFooter(lead!.id)}`,
         ),
       },
       {
@@ -239,11 +250,11 @@ export async function publicQuote(request: Request) {
         subject: "Nuova richiesta di preventivo · Proemios",
         html: impaginaEmail(
           "Nuova richiesta",
-          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: € ${p.total.toLocaleString("it-IT")}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso consigliato: ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/spazio?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
+          `<p>${esc(body.contatto.nome)} · ${esc(body.contatto.email)}${body.contatto.telefono ? ` · ${esc(body.contatto.telefono)}` : ""}</p><p>${esc(body.contatto.note ?? "")}</p><p>${stime.map((p) => `${esc(p.name)}: ${priceText(p)}`).join(" · ")} (prezzi di listino, ${result.wordCount.toLocaleString("it-IT")} parole).</p>${extrasText.length ? `<p>Servizi aggiuntivi: ${extrasText.map(esc).join(" · ")}</p>` : ""}${choicesText.length ? `<p>${choicesText.map(esc).join(" · ")}</p>` : ""}<p>Percorso scelto (${esc(selected.name)}): ${esc(totalsText)} · ${esc(JOURNEY_LABELS[details.journey])}</p><p>${esc(followup.nextAction)}</p><p>${seller ? "Assegnata a un venditore." : "Nessun venditore attivo: resta nella coda del team."} <a href="${esc(appOrigin())}/area-team?preventivo=${esc(quote!.id)}">Apri la proposta</a></p>`,
         ),
       },
-    ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
-    const saved = { quoteId: quote!.id, preventivo: result, dettagli: details, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
+    ].flatMap(m => m.eventKey.endsWith(":team") ? destinatariCommerciali().map((recipient, i) => ({ ...m, recipient, eventKey: i === 0 ? m.eventKey : `${m.eventKey}:copy:${i}` })) : [m]).map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
+    const saved = { quoteId: quote!.id, preventivo: result, dettagli: details, preferredTier: selected.tier, emailStatus: "queued", commercialState, expiresAt: commercialState === "offer" ? new Date(Date.now() + purchase.validityDays * 86400_000).toISOString() : null };
     await tx
       .insert(operationKeys)
       .values({
@@ -252,10 +263,14 @@ export async function publicQuote(request: Request) {
         result: saved,
         expiresAt: new Date(Date.now() + 86400_000),
       });
-    return saved;
+    return { response: saved, conversionKey: quote!.id };
   });
+  if (grant && outcome.conversionKey) {
+    const eventKey = outcome.conversionKey, at = Date.now();
+    afterResponse(() => sendConfirmedConversion({ kind: "lead_created", eventKey, at }, grant));
+  }
   if (body.contatto.consensoMarketing) afterResponse(() => getDb().select({ id: leads.id }).from(leads).where(eq(leads.email, body.contatto.email.toLowerCase())).then((rows) => Promise.all(rows.map((r) => syncBrevoContact(r.id)))).catch(() => undefined));
-  return json(response, 201);
+  return json(outcome.response, 201);
 }
 export async function publicContact(request: Request, agency = false) {
   checkMutationOrigin(request);
@@ -323,8 +338,8 @@ export async function publicContact(request: Request, agency = false) {
     const seller = await assignInboundLead(tx, lead!.id);
     if (agencyBody.success)
       await tx.insert(agencyLeads).values({ ...agencyBody.data, leadId: lead!.id });
-    await notifyOwner(tx, lead!.id, seller);
-    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : progetto ? "Nuovo progetto su misura" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`);
+    await notifyOwner(tx, lead!.id, seller, assistenza ? [destinatarioInterno("operativo")] : destinatariCommerciali());
+    await notifySeller(tx, seller, lead!.id, agency ? "Nuova richiesta da un'agenzia" : consulenza ? "Nuova richiesta di consulenza" : promozione ? "Nuova richiesta di promozione" : progetto ? "Nuovo progetto su misura" : stats ? "Report dell'analisi gratuita richiesto" : "Nuovo contatto da seguire", `${name} (${body.email}${body.telefono ? `, ${body.telefono}` : ""}): ${topic}${message}`, assistenza ? [destinatarioInterno("operativo")] : destinatariCommerciali());
     await tx.insert(emailOutbox).values(await Promise.all([
       {
         eventKey: `contact:${lead!.id}:author`,
@@ -344,10 +359,10 @@ export async function publicContact(request: Request, agency = false) {
         subject: consulenza ? `Richiesta di consulenza (${CONSULTATION_LABELS[consulenza]}) · Proemios` : stats ? "Report analisi gratuita · Proemios" : "Nuovo contatto · Proemios",
         html: impaginaEmail(
           consulenza ? "Richiesta di consulenza" : stats ? "Report dell'analisi gratuita" : "Nuovo contatto",
-          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/spazio?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
+          `<p>${esc(name)} · ${esc(body.email)}${body.telefono ? ` · ${esc(body.telefono)}` : ""}</p>${topic ? `<p>${esc(topic)}</p>` : ""}${stats ? statsTable(stats) : ""}${agencyBody.success ? `<p>Agenzia: ${esc(agencyBody.data.nomeAgenzia)}${agencyBody.data.sito ? ` · ${esc(agencyBody.data.sito)}` : ""}${agencyBody.data.volumeStimato ? ` · volume: ${esc(agencyBody.data.volumeStimato)}` : ""}</p>` : ""}<p>${esc(message)}</p><p><a href="${esc(appOrigin())}/area-team?lead=${esc(lead!.id)}">Apri il contatto</a></p>`,
         ),
       },
-    ].map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
+    ].flatMap(m => !assistenza && m.eventKey.endsWith(":team") ? destinatariCommerciali().map((recipient, i) => ({ ...m, recipient, eventKey: i === 0 ? m.eventKey : `${m.eventKey}:copy:${i}` })) : [m]).map(async m => ({ ...m, html: await protectMailHtml(m.html) }))));
     const saved = { ok: true, requestId: lead!.id, emailStatus: "queued" };
     await tx.insert(operationKeys).values({ key, requestHash, result: saved, expiresAt: new Date(Date.now() + 86400_000) });
     return saved;

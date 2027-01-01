@@ -19,7 +19,7 @@ import {
 import type { QuotePackage } from "@/lib/pricing";
 import { BRAND } from "@/config/brand";
 import { TITOLARE } from "@/config/legal";
-import { ORDER_SHEET_TEXTS } from "@/config/contract-terms";
+import { ORDER_SHEET_TEXTS, PAYPAL_LIVE_TERMS_VERSION } from "@/config/contract-terms";
 import { termsSnapshot, recordPurchase } from "./legal";
 import { moneyBreakdown, appOrigin, type PaymentPolicy } from "./config";
 import { quoteAccess } from "./crm";
@@ -28,7 +28,8 @@ import { readBody, json, notFound, PlatformError } from "./http";
 import { SimplePdf, euroCents } from "./pdf";
 import { storePrivate, readPrivate, deletePrivate, storageConfigured, inspectUpload } from "./storage";
 import { protectMailHtml } from "./mail";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatariCommerciali } from "@/lib/email";
+import { withdrawalReceipt } from "./withdrawal-receipt";
 import { installmentSchedule } from "./schedule";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -72,7 +73,7 @@ export function buildOrderSheet(input: {
   email: string;
 }): OrderSheet {
   const money = moneyBreakdown(input.pkg.total, input.policy), deposit = moneyBreakdown(input.pkg.deposit, input.policy).grossCents;
-  const schedule = installmentSchedule(money.grossCents, deposit, input.plan);
+  const schedule = installmentSchedule(money.grossCents, deposit, input.plan,input.policy.checkoutMode);
   const service = input.quoteInput.singleService ? serviceNames[input.quoteInput.singleService] ?? input.quoteInput.singleService : "Percorso editoriale";
   const extraRound = input.pkg.lineItems.some((li) => li.key === "extraRevisionRound");
   return {
@@ -89,12 +90,12 @@ export function buildOrderSheet(input: {
     lines: input.pkg.lineItems.map((li) => ({ key: li.key, label: li.label, amount: li.amount })),
     includes: input.pkg.includes,
     excludes: [...input.pkg.excludes, ...(input.workTerms?.exclusions ?? [])],
-    revisions: input.workTerms?.revisions ?? `I giri di revisione indicati nelle voci della fornitura${extraRound ? ", con un giro aggiuntivo" : ""}. Ogni consegna passa dall'approvazione del cliente nell'area riservata; senza riscontro entro 15 giorni la consegna si intende approvata.`,
+    revisions: input.workTerms?.revisions ?? `I giri di revisione indicati nelle voci della fornitura${extraRound ? ", con un giro aggiuntivo" : ""}. Ogni consegna passa dall'approvazione del cliente nell'area riservata; ${input.policy.termsVersion === PAYPAL_LIVE_TERMS_VERSION ? "in assenza di riscontro entro 15 giorni, il team può riprogrammare le fasi successive previo avviso, senza considerare approvata la consegna finale" : "senza riscontro entro 15 giorni la consegna si intende approvata"}.`,
     deliveries: input.workTerms?.deliveries ?? "File di consegna caricati nell'area riservata, con versioni e approvazioni tracciate. File sorgente consegnati al termine della lavorazione.",
-    deadlines: input.workTerms?.timing ?? `Tempi ${input.quoteInput.urgency === "prioritaria" ? "prioritari, con maggiorazione inclusa" : "standard"}: decorrono dalla conferma dell'acconto e dalla ricezione di tutti i materiali. Ritardi nei materiali o nei riscontri spostano di pari durata i termini successivi.`,
-    startConditions: ORDER_SHEET_TEXTS.startConditions,
+    deadlines: input.workTerms?.timing ?? `Tempi ${input.quoteInput.urgency === "prioritaria" ? "prioritari, con maggiorazione inclusa" : "standard"}: decorrono dalla conferma ${input.policy.checkoutMode === "paypal_full" ? "del pagamento integrale" : "dell\u0027acconto"} e dalla ricezione di tutti i materiali. Ritardi nei materiali o nei riscontri spostano di pari durata i termini successivi.`,
+    startConditions: input.policy.checkoutMode === "paypal_full" ? "La lavorazione parte dopo la conferma del pagamento integrale da parte del provider e la ricezione dei materiali necessari, nel rispetto delle condizioni di recesso." : ORDER_SHEET_TEXTS.startConditions,
     aiMode: { key: input.processing ?? "no_preference", label: AI_MODE_TEXT[input.processing ?? "no_preference"] },
-    amounts: { vatMode: input.policy.vatMode, vatRateBps: input.policy.vatRateBps, netCents: money.netCents, taxCents: money.taxCents, grossCents: money.grossCents, depositCents: deposit, balanceCents: money.grossCents - deposit },
+    amounts: { vatMode: input.policy.vatMode, vatRateBps: input.policy.vatRateBps, netCents: money.netCents, taxCents: money.taxCents, grossCents: money.grossCents, depositCents: input.policy.checkoutMode ? 0 : deposit, balanceCents: input.policy.checkoutMode ? 0 : money.grossCents - deposit },
     installments: schedule.map((s) => ({ kind: s.kind, sequence: s.sequence, amountCents: s.amountCents, label: s.label })),
     customer: input.customer ? { name: input.customer.name, kind: input.customer.kind, taxCode: input.customer.taxCode, vatNumber: input.customer.vatNumber, address: `${input.customer.street}, ${input.customer.postcode} ${input.customer.city}${input.customer.province ? ` (${input.customer.province})` : ""}, ${input.customer.country}`, email: input.email } : null,
     supplier: { name: TITOLARE.ragioneSociale, legalForm: TITOLARE.formaGiuridica, address: TITOLARE.sedeLegale, vat: TITOLARE.partitaIva, email: BRAND.email.general },
@@ -112,7 +113,7 @@ const WITHDRAWAL_FORM = [
 ];
 export async function renderContractPdf(sheet: OrderSheet, meta: { acceptedAt: Date; acceptedBy: string; acceptances: ContractAcceptances; consumer: boolean; ip: string | null; termsHash: string; sheetHash: string }) {
   const pdf = await SimplePdf.create();
-  const terms = termsSnapshot();
+  const terms = termsSnapshot(sheet.termsVersion);
   pdf.line("PROEMIOS · Contratto di fornitura di servizi editoriali", { heading: true });
   pdf.line(`Scheda d'ordine · riferimento ${sheet.reference} · versione proposta ${sheet.quoteVersion} · listino ${sheet.pricingVersion}`);
   pdf.line(`Condizioni generali versione ${terms.version} (aggiornate il ${terms.updated}) · condizioni economiche ${sheet.policyVersion}`);
@@ -172,7 +173,7 @@ export async function renderContractPdf(sheet: OrderSheet, meta: { acceptedAt: D
 export async function createContract(tx: Tx, input: {
   quoteId: string; version: number; tier: string; actor: Actor; sheet: OrderSheet; acceptances: ContractAcceptances; consumer: boolean; evidence: { ip: string | null; userAgent: string | null };
 }) {
-  const terms = termsSnapshot(), acceptedAt = new Date();
+  const terms = termsSnapshot(input.sheet.termsVersion), acceptedAt = new Date();
   const sheetHash = sha256(canonical(input.sheet));
   const bytes = await renderContractPdf(input.sheet, { acceptedAt, acceptedBy: input.actor.email, acceptances: input.acceptances, consumer: input.consumer, ip: input.evidence.ip, termsHash: terms.hash, sheetHash });
   const storageKey = storageConfigured() ? await storePrivate(`contracts-${input.quoteId}`, bytes, "application/pdf") : null;
@@ -183,7 +184,7 @@ export async function createContract(tx: Tx, input: {
     acceptedIp: input.evidence.ip, acceptedUserAgent: input.evidence.userAgent, consumer: input.consumer,
     withdrawalDeadline: input.consumer ? new Date(acceptedAt.getTime() + 14 * 86400_000) : null,
   }).returning();
-  await recordPurchase(tx, input.actor.id, contract!.id, input.sheet.lines.map((l) => l.key));
+  await recordPurchase(tx, input.actor.id, contract!.id, input.sheet.lines.map((l) => l.key),input.sheet.termsVersion);
   const link = `${appOrigin()}/api/platform/contracts/${contract!.id}/pdf`;
   await tx.insert(emailOutbox).values({
     eventKey: `contract:${contract!.id}:author`,
@@ -243,7 +244,7 @@ export async function contractPdf(actor: Actor, id: string) {
   } });
 }
 /**
- * Recesso online del consumatore (art. 54 Codice del Consumo: la funzione
+ * Recesso online del consumatore (art. 54-bis Codice del Consumo: la funzione
  * sul sito vale come modulo). Registra la richiesta, avvisa il team e blocca
  * la lavorazione; nessun rimborso parte da solo: lo prepara e autorizza Finance.
  */
@@ -256,16 +257,23 @@ export async function contractWithdraw(request: Request, actor: Actor, id: strin
     if (!contract.consumer || !contract.withdrawalDeadline) throw new PlatformError(409, "WITHDRAWAL_NOT_APPLICABLE", "Il diritto di recesso online vale per i clienti consumatori: scrivi al team per interrompere la lavorazione.");
     if (contract.withdrawalRequestedAt) return { contract, duplicate: true };
     if (contract.withdrawalDeadline.getTime() < Date.now()) throw new PlatformError(409, "WITHDRAWAL_EXPIRED", "I 14 giorni per il recesso sono passati. Puoi comunque interrompere la lavorazione scrivendo al team.");
-    const [updated] = await tx.update(contracts).set({ withdrawalRequestedAt: new Date(), withdrawalNote: body.note ?? null }).where(eq(contracts.id, id)).returning();
+    const requestedAt = new Date();
+    const [updated] = await tx.update(contracts).set({ withdrawalRequestedAt: requestedAt, withdrawalNote: body.note ?? null }).where(eq(contracts.id, id)).returning();
     await tx.update(projects).set({ remindersPausedAt: new Date(), updatedAt: new Date() }).where(eq(projects.quoteId, contract.quoteId));
     const [record] = await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId, contract.quoteId));
     const paid = await tx.select().from(paymentOrders).where(and(eq(paymentOrders.quoteId, contract.quoteId), eq(paymentOrders.status, "paid")));
     const collected = paid.reduce((n, o) => n + o.amountCents, 0);
     const seller = record?.acceptedSellerId ?? null;
     const detail = `${actor.name} ha esercitato il recesso sul contratto ${contract.quoteId.slice(0, 8)} (incassato ${euroCents(collected)}). ${collected > 0 ? "Finance deve preparare e autorizzare il rimborso entro 14 giorni, al netto del lavoro svolto se era stato chiesto l'avvio anticipato." : "Nessun incasso da rimborsare."}`;
-    if (seller) await tx.insert(notifications).values({ userId: seller, title: "Recesso del cliente", body: detail, href: `/spazio?preventivo=${contract.quoteId}` });
-    await tx.insert(emailOutbox).values({ eventKey: `contract:${contract.id}:withdrawal:team`, recipient: destinatarioInterno(), subject: "Recesso esercitato dal cliente · Proemios", html: await protectMailHtml(impaginaEmail("Recesso esercitato", `<p>${esc(detail)}</p>${body.note ? `<p>Nota del cliente: ${esc(body.note)}</p>` : ""}<p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(contract.quoteId)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
-    await tx.insert(emailOutbox).values({ eventKey: `contract:${contract.id}:withdrawal:author`, recipient: actor.email, subject: "Richiesta di recesso ricevuta · Proemios", html: await protectMailHtml(impaginaEmail("Recesso ricevuto", `<p>Abbiamo registrato la tua richiesta di recesso del ${esc(new Date().toLocaleDateString("it-IT"))}. ${collected > 0 ? "Il rimborso dovuto arriva entro 14 giorni con lo stesso mezzo di pagamento; ti scriviamo quando parte." : "Non risultano importi da rimborsare."}</p>`)) }).onConflictDoNothing();
+    if (seller) await tx.insert(notifications).values({ userId: seller, title: "Recesso del cliente", body: detail, href: `/area-team?preventivo=${contract.quoteId}` });
+    const staffHtml = await protectMailHtml(impaginaEmail("Recesso esercitato", `<p>È stato esercitato il diritto di recesso su un contratto. Apri la scheda riservata per i dettagli e per la gestione amministrativa.</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(contract.quoteId)}">Apri nello spazio del team</a></p>`));
+    const recipients = destinatariCommerciali();
+    if (recipients.length) await tx.insert(emailOutbox).values(recipients.map((recipient, index) => ({
+      eventKey: `contract:${contract.id}:withdrawal:team:${index}`, recipient, subject: "Recesso esercitato dal cliente · Proemios", html: staffHtml,
+    }))).onConflictDoNothing();
+    const receipt = withdrawalReceipt({ contractReference: contract.id, requestedAt, name: actor.name, note: body.note });
+    const authorHtml = await protectMailHtml(impaginaEmail("Recesso ricevuto", `<p>Abbiamo ricevuto la tua dichiarazione di recesso.</p><p>Contratto: ${esc(receipt.reference)}<br>Richiedente: ${esc(receipt.submittedBy)}<br>Data e ora di ricezione: ${esc(receipt.localDateTime)}<br>Riferimento temporale: ${esc(receipt.timestamp)}</p><p>Dichiarazione: ${esc(receipt.declaration)}</p>${receipt.note ? `<p>Nota da te trasmessa: ${esc(receipt.note)}</p>` : ""}<p>${collected > 0 ? "Il rimborso eventualmente dovuto sarà gestito nei termini di legge; ti aggiorneremo sullo stato." : "Al momento non risultano importi incassati per questo contratto."}</p>`));
+    await tx.insert(emailOutbox).values({ eventKey: `contract:${contract.id}:withdrawal:author`, recipient: actor.email, subject: "Ricevuta della dichiarazione di recesso · Proemios", html: authorHtml }).onConflictDoNothing();
     return { contract: updated!, duplicate: false };
   });
   await audit(actor, "contract.withdrawal-requested", "contract", id);

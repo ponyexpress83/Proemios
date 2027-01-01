@@ -5,8 +5,8 @@ import { UI } from "@/config/copy";
 import { SiteChrome } from "@/components/editorial/site-chrome";
 import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { SessionAttribution } from "@/components/marketing/session-attribution";
-import { Analytics } from "@/components/marketing/analytics";
-import { publicEnv } from "@/lib/env";
+import { AdsMeasurement } from "@/components/marketing/ads-measurement";
+import { adsMeasurementMode } from "@/lib/platform/openai-ads";
 
 import { FasciaDemo } from "@/components/layout/fascia-demo";
 import { analysisConfigured } from "@/lib/platform/analysis";
@@ -26,6 +26,7 @@ import "./area-autore.css";
 import "./identita.css";
 import "./arte.css";
 import "./pagine.css";
+import "./quote-v2.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(assoluto()),
@@ -96,7 +97,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <FasciaDemo />
         <SessionAttribution />
-        <Analytics measurementId={publicEnv.NEXT_PUBLIC_GA4_MEASUREMENT_ID} />
+        <AdsMeasurement enabled={adsMeasurementMode() !== "off"} />
+        {/* Script analytics esterni sospesi: le pagine manoscritti devono essere isolate prima di riattivarli. */}
         <SiteChrome analysisReady={analysisConfigured()} accountsReady={authConfigured() && mailConfigured()}>{children}</SiteChrome>
       </body>
     </html>

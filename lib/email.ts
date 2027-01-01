@@ -74,6 +74,12 @@ export function destinatarioInterno(area: AreaInterna = "generale"): string {
   return generale;
 }
 
+/** Caselle commerciali e generali, separate anche nell'outbox e senza duplicati. */
+export function destinatariCommerciali(): string[] {
+  const values = [destinatarioInterno("commerciale"), destinatarioInterno()];
+  return values.filter((recipient, index) => values.findIndex(v => v.toLowerCase() === recipient.toLowerCase()) === index);
+}
+
 /** Escape HTML per interpolare dati utente nei template. */
 export function esc(s: string): string {
   return s

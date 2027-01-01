@@ -11,10 +11,10 @@
  *   amministratore, titolare). Nessuna lavorazione AI parte senza fascicolo
  *   approvato; una modifica dopo l'approvazione lo rimette da approvare.
  */
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { projectBriefs, projects, type BriefStatus } from "@/db/platform-schema";
+import { leadActivities, projectBriefs, projects, notifications, type BriefStatus } from "@/db/platform-schema";
 import { quotes } from "@/db/schema";
 import { audit, projectAccess, type Actor } from "./access";
 import { can } from "./permissions";
@@ -27,6 +27,7 @@ export const BRIEF_FIELDS = {
   titoloProvvisorio: "Titolo provvisorio",
   genere: "Tipologia e genere",
   obiettivo: "Obiettivo del libro",
+  pianoConcordato: "Piano concordato con il team (puoi integrare o precisare)",
   pubblico: "Pubblico",
   materiali: "Materiali disponibili",
   riferimenti: "Riferimenti e libri modello",
@@ -40,7 +41,13 @@ export const BRIEF_FIELDS = {
   bozze: "Correzione di bozze: criteri editoriali e convenzioni",
   ghostwriting: "Ghostwriting: sinossi, scaletta, fonti e licenze",
   copertina: "Copertina: formati, genere, indicazioni di colore, immagini autorizzate",
+  flussoRevisioni: "Revisioni: editor riservato Proemios o documenti DOCX/PDF versionati nella piattaforma (da concordare con il team)",
+  impaginazione: "Impaginazione: font, indice, parti del libro, dedica e preferenze tipografiche",
+  quartaCopertina: "Quarta di copertina: testo, eventuale biografia e indicazioni",
   pubblicazione: "Pubblicazione: formati, metadati e permessi",
+  isbnPubblicazione: "KDP: ISBN gratuito se previsto per il formato cartaceo, oppure ISBN proprio",
+  modalitaPubblicazione: "KDP: pubblicazione autonoma o assistita (autorizzazione separata; non inserire password)",
+  provaFinale: "Prova finale: preferenze, controlli per cartaceo ed ebook, note per l’approvazione",
   promozione: "Promozione: obiettivi, budget e canali",
 } as const;
 type BriefKey = keyof typeof BRIEF_FIELDS;
@@ -57,9 +64,12 @@ export async function briefApproved(projectId: string) {
 }
 /** Prima bozza dal progetto e dal preventivo: titolo, genere, misure e note già date. */
 async function prefill(project: typeof projects.$inferSelect): Promise<Record<string, string>> {
-  const [quote] = project.quoteId ? await getDb().select({ details: quotes.requestDetails }).from(quotes).where(eq(quotes.id, project.quoteId)) : [];
+  const [quote] = project.quoteId ? await getDb().select({ details: quotes.requestDetails, leadId: quotes.leadId }).from(quotes).where(eq(quotes.id, project.quoteId)) : [];
   const d = (quote?.details ?? {}) as { genre?: string; note?: string; timing?: string };
-  return Object.fromEntries(Object.entries({ titoloProvvisorio: project.title, genere: d.genre, esigenze: d.note, scadenze: d.timing }).filter(([, v]) => typeof v === "string" && v.trim())) as Record<string, string>;
+  // Only explicitly customer-facing briefings for this quote’s lead, not general sales notes.
+  const [shared] = quote ? await getDb().select({ structured: leadActivities.structured }).from(leadActivities).where(and(eq(leadActivities.leadId, quote.leadId), sql`${leadActivities.structured}->>'sharedBrief' = 'true'`)).orderBy(desc(leadActivities.createdAt)).limit(1) : [];
+  const plan = shared?.structured ? [shared.structured.summary, ...(shared.structured.decisions ?? []), ...(shared.structured.nextSteps ?? [])].filter(Boolean).join("\n").slice(0,4000) : undefined;
+  return Object.fromEntries(Object.entries({ titoloProvvisorio: project.title, genere: d.genre, esigenze: d.note, scadenze: d.timing, pianoConcordato: plan }).filter(([, v]) => typeof v === "string" && v.trim())) as Record<string, string>;
 }
 async function contractFacts(project: typeof projects.$inferSelect) {
   const contract = await projectContract(project);
@@ -105,6 +115,11 @@ export async function projectBrief(request: Request, actor: Actor, projectId: st
   // L'indice unico (progetto, versione) chiude anche la corsa fra due salvataggi contemporanei.
   const inserted = await getDb().insert(projectBriefs).values({ projectId, version, status, data, note: body.note ?? null, createdBy: actor.id }).onConflictDoNothing().returning();
   if (!inserted.length) throw new PlatformError(409, "BRIEF_CONFLICT", "Il fascicolo è stato aggiornato da qualcun altro: ricarica e riprova.");
+  // Notify only the named coordinator or author, with a private link and no manuscript/brief contents.
+  if ((body.action === "submit" || status === "change_requested") && project.opsLeadId && project.opsLeadId !== actor.id)
+    await getDb().insert(notifications).values({ userId: project.opsLeadId, title: "Fascicolo da validare", body: "Il cliente ha inviato o aggiornato il briefing. Aprilo nello spazio operativo per validarlo.", href: `/area-team?progetto=${projectId}` });
+  if (reviewing && project.authorId !== actor.id)
+    await getDb().insert(notifications).values({ userId: project.authorId, title: body.action === "approve" ? "Fascicolo approvato" : "Il team ha chiesto un chiarimento", body: "Apri il fascicolo del tuo progetto per leggere lo stato e le indicazioni.", href: `/area-autore?progetto=${projectId}` });
   await audit(actor, `brief.${body.action}`, "project", projectId, { version, status });
   return json({ version, status });
 }

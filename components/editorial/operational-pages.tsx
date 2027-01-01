@@ -7,13 +7,10 @@ import type { QuotePrefill } from "@/lib/quote-brief";
 import { Eyebrow } from "./elements";
 import Link from "./link";
 import { Configuratore } from "@/components/preventivo/configuratore";
-import { FlussoAnalisi } from "@/components/analisi/flusso";
-import { StatisticheLocali } from "@/components/analisi/statistiche-locali";
 import { ModuloContatto } from "@/components/moduli/modulo-contatto";
 import { ModuloAgenzia } from "@/components/moduli/modulo-agenzia";
-import { publicEnv, env } from "@/lib/env";
+import { publicEnv } from "@/lib/env";
 import type { ServiceCatalog, VatPolicy } from "@/lib/service-catalog";
-import { analysisConfigured } from "@/lib/platform/analysis";
 import { authConfigured, mailConfigured } from "@/lib/platform/config";
 import { consultationPriceLabel, type ConsultationCatalog, type ConsultationKind } from "@/lib/consultations";
 import { BRAND } from "@/config/brand";
@@ -39,13 +36,11 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
           <Configuratore
             precompilato={precompilato}
             demoMode={demoAttiva()}
-            analysisReady={demoAttiva() || analysisConfigured()}
             accountsReady={demoAttiva() || (authConfigured() && mailConfigured())}
             purchaseReady={demoAttiva() || (checkoutAvailable() && featureEnabled("contracts"))}
             leadCaptureReady={demoAttiva() || publicFormReady()}
             calendarUrl={publicEnv.NEXT_PUBLIC_CALENDAR_URL ?? null}
             whatsappUrl={whatsapp ? whatsappHref(whatsapp, "/preventivo") : null}
-            retention={env.MANUSCRIPT_RETENTION_DAYS}
             catalog={catalog}
             vat={vat}
           />
@@ -55,34 +50,39 @@ export function QuotePage({ precompilato, catalog, vat }: { precompilato?: Quote
     </section>
   );
 }
-export function AnalysisPage({ retention }: { retention: number }) {
+export function AnalysisPage({ available }: { available: boolean }) {
   return (
     <section className="operative">
       <div className="container">
         <div className="operative-intro">
-          <Eyebrow>UN PRIMO SGUARDO SUL TESTO</Eyebrow>
-          <h1>
-            Il tuo manoscritto.
-            <br />
-            Un nuovo <em>sguardo.</em>
-          </h1>
-          <p>
-            Incolla un estratto e guarda subito leggibilità, ritmo e ripetizioni: le statistiche si
-            calcolano nel tuo browser, senza inviare il testo. Sono un punto di partenza: la
-            valutazione professionale resta un lavoro editoriale.
-          </p>
+          <h1>Scopri il potenziale del tuo <em>manoscritto.</em></h1>
+          <p>Un primo passo per capire come valorizzare il tuo libro e scegliere i servizi editoriali più adatti.</p>
         </div>
-        <div className="operative-surface">
-          <StatisticheLocali reportReady={demoAttiva() || publicFormReady()} />
-          <WhatsappInline pathname="/analisi-manoscritto" testo="Vuoi un parere sul tuo testo?" />
-          {(demoAttiva() || analysisConfigured()) && (
-            <>
-              <h2 className="font-display text-inchiostro mt-12 mb-2 text-2xl font-medium">Una prima lettura automatica</h2>
-              <p className="prosa text-stampa mb-6 text-sm">Facoltativa e distinta dalle statistiche qui sopra: il testo viene inviato al servizio di analisi secondo l&rsquo;informativa, e richiede nome ed email.</p>
-              <FormDemoNotice analysis />
-              <FlussoAnalisi giorniConservazione={retention} demoMode={demoAttiva()} />
-            </>
-          )}
+        <div className="mx-auto max-w-4xl space-y-8 pb-12">
+          <section aria-labelledby="analisi-riservata" className="rounded-scheda border-filetto bg-carta-alta border p-6 sm:p-10">
+            <h2 id="analisi-riservata" className="font-display text-inchiostro text-3xl leading-tight sm:text-4xl">Una valutazione per il tuo libro</h2>
+            <p className="text-stampa mt-4 max-w-2xl leading-relaxed">Accedi al tuo spazio personale per conoscere le modalità della valutazione. Potrai scegliere se condividere un estratto, dopo aver letto come viene elaborato, conservato e cancellato.</p>
+            <ul className="mt-6 grid gap-3 text-sm text-stampa sm:grid-cols-2">
+              <li>✓ Accesso al tuo spazio riservato</li>
+              <li>✓ Nessun testo nei moduli pubblici</li>
+              <li>✓ Condivisione sempre facoltativa</li>
+              <li>✓ Informazioni sul trattamento prima dell’invio</li>
+            </ul>
+            {!available && <p role="status" className="mt-6 text-sm leading-relaxed text-stampa">La valutazione automatica non è ancora disponibile. Puoi già consultare il preventivatore e scegliere i servizi.</p>}
+            <div className="mt-8">
+              <Link className={available ? "button" : "button secondary"} href="/area-autore/analisi">{available ? "Inizia la valutazione gratuita" : "Accedi allo spazio riservato"} →</Link>
+            </div>
+          </section>
+          <section aria-labelledby="stima-servizi" className="border-filetto border-t pt-8">
+            <h2 id="stima-servizi" className="font-display text-inchiostro text-2xl leading-tight">Sai già quali servizi ti interessano?</h2>
+            <p className="text-stampa mt-3 max-w-2xl leading-relaxed">Indica il genere, la lunghezza indicativa e i servizi desiderati per conoscere subito una stima del prezzo, senza registrarti né inviare il testo.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <Link className={available ? "button secondary" : "button"} href="/preventivo">Calcola il preventivo gratuito →</Link>
+              <Link className="text-alloro underline underline-offset-4" href="/area-autore">Ho già un preventivo</Link>
+            </div>
+          </section>
+          <p className="text-stampa text-sm leading-relaxed">Non inviare il manoscritto per email o WhatsApp. Usa esclusivamente lo spazio riservato quando il caricamento è disponibile.</p>
+          <WhatsappInline pathname="/analisi-manoscritto" testo="Hai una domanda sui servizi editoriali?" />
         </div>
       </div>
     </section>

@@ -1,14 +1,18 @@
 import { linkLeadsToAuthor } from "./lead-linking";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { PAYPAL_TERMS_VERSION, PAYPAL_LIVE_TERMS_VERSION, paypalLiveTermsApproved, contractTerms } from "@/config/contract-terms";
+import { paypalSandboxOrdersReady, paypalLiveReady } from "./paypal";
 import { randomBytes } from "node:crypto";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
 import { user } from "@/db/auth-schema";
 import {
   leadOwnership,
+  memberships,
   leadNotes,
   quoteRecords,
+  quoteMaterials,
   quoteClaims,
   platformSettings,
   quoteVersions,
@@ -34,7 +38,7 @@ import {
   defaultPaymentPolicy,
   type PaymentPolicy,
 } from "./config";
-import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
+import { impaginaEmail, esc, destinatariCommerciali } from "@/lib/email";
 import { enqueueMail, protectMailHtml } from "./mail";
 import { purchaseRuleSchema, defaultPurchaseRule, journeyStage, purchasePath, type PurchaseRule } from "./commercial";
 import { recordFunnel } from "./funnel";
@@ -95,13 +99,16 @@ async function notifyApprovers(approvalId: string, body: string) {
   const byUser = new Map<string, typeof rows>();
   for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
   await getDb().transaction(async (tx) => {
-    for (const [userId, list] of byUser) if (can(effectiveGrants(list), "quote.approve")) await notify(tx, userId, "approval_requested", { key: approvalId, title: "Eccezione da approvare", body, href: `/spazio?tab=approvals` });
+    for (const [userId, list] of byUser) if (can(effectiveGrants(list), "quote.approve")) await notify(tx, userId, "approval_requested", { key: approvalId, title: "Eccezione da approvare", body, href: `/area-team?tab=approvals` });
   });
 }
 /** La policy approvata dall'owner, oppure quella predefinita. */
 export async function resolvePaymentPolicy(): Promise<PaymentPolicy> {
   const saved = paymentPolicySchema.safeParse(await getSetting("payment-policy"));
-  return saved.success ? saved.data : defaultPaymentPolicy;
+  const base = saved.success ? saved.data : defaultPaymentPolicy;
+  if(paypalSandboxOrdersReady() && process.env.PAYPAL_AUTHOR_QA_ENABLED==="1") return {...base,checkoutMode:"paypal_full",version:base.version+"-paypal-sandbox-v1",termsVersion:PAYPAL_TERMS_VERSION};
+  if(paypalLiveReady() && paypalLiveTermsApproved()) return {...base,checkoutMode:"paypal_full",version:base.version+"-paypal-live-v1",termsVersion:PAYPAL_LIVE_TERMS_VERSION};
+  return base.checkoutMode ? defaultPaymentPolicy : base;
 }
 /** Il catalogo dei servizi aggiuntivi approvato, oppure la proposta iniziale (tutti «su preventivo»). */
 export async function resolveServiceCatalog(db: Db = getDb()): Promise<ServiceCatalog> {
@@ -123,7 +130,7 @@ export async function ensureQuotePolicy(
 ): Promise<PaymentPolicy> {
   const saved = paymentPolicySchema.safeParse(record.taxPolicy);
   if (saved.success) return saved.data;
-  const policy = await resolvePaymentPolicy();
+  const policy = record.acceptedAt ? defaultPaymentPolicy : await resolvePaymentPolicy();
   await getDb()
     .update(quoteRecords)
     .set({ taxPolicy: policy })
@@ -190,15 +197,31 @@ export async function leadCollection(request: Request, actor: Actor) {
         sourceDetail: z.string().trim().max(200).optional(),
         externalRef: z.string().trim().max(200).optional(),
         contactPreferences: contactPreferencesSchema.optional(),
+        registeredCustomer: z.boolean().default(false),
       })
       .strict(),
   );
   if (body.fonte !== "contatto") demand(actor, "crm.import");
   const email = body.email.toLowerCase();
+  // Only an exact, verified customer identity; never a directory of user accounts.
+  const registered = body.registeredCustomer ? (await getDb().select({ id: user.id }).from(user).innerJoin(memberships, eq(memberships.userId, user.id)).where(and(eq(sql`lower(${user.email})`, email), eq(user.emailVerified, true), eq(memberships.role, "author"), eq(memberships.active, true))).limit(1))[0] : null;
+  if (body.registeredCustomer && !registered) throw new PlatformError(404, "CUSTOMER_UNAVAILABLE", "Non possiamo collegare questo cliente. Verifica l’indirizzo registrato e confermato.");
   const lead = await getDb().transaction(async (tx) => {
     // Mai due contatti per la stessa email o lo stesso riferimento esterno: si apre quello esistente.
     const [duplicate] = await tx.select({ id: leads.id }).from(leads).where(or(eq(leads.email, email), body.externalRef ? eq(leads.externalRef, body.externalRef) : sql`false`)).limit(1);
-    if (duplicate) throw new PlatformError(409, "DUPLICATE_LEAD", "Esiste già un contatto con questa email o questo riferimento.", { leadId: duplicate.id });
+    if (duplicate) {
+      if (registered) {
+        // Never reassign existing contacts or expose another salesperson’s lead.
+        const [owner] = await tx.select().from(leadOwnership).where(eq(leadOwnership.leadId, duplicate.id));
+        if (!can(actor.grants, "quote.write", { own: owner?.authorId === actor.id, assigned: owner?.assignedTo === actor.id })) throw notFound();
+        if (owner?.authorId && owner.authorId !== registered.id) throw notFound();
+        await tx.insert(leadOwnership).values({ leadId: duplicate.id, authorId: registered.id }).onConflictDoUpdate({ target: leadOwnership.leadId, set: { authorId: registered.id, updatedAt: new Date() }, where: isNull(leadOwnership.authorId) });
+        const [existing] = await tx.select().from(leads).where(eq(leads.id, duplicate.id));
+        if (!existing) throw notFound();
+        return existing;
+      }
+      throw new PlatformError(409, "DUPLICATE_LEAD", "Esiste già un contatto con questa email o questo riferimento. Cerca tra i contatti autorizzati.");
+    }
     const [saved] = await tx
       .insert(leads)
       .values({
@@ -217,6 +240,7 @@ export async function leadCollection(request: Request, actor: Actor) {
     await tx.update(leads).set({ sourceKind: body.fonte === "marketplace" ? "marketplace" : actor.roles.includes("seller") ? "seller" : "manual", sourcedBy: actor.id, firstResponseAt: new Date() }).where(eq(leads.id, saved!.id));
     const linked = await attachLead(tx, saved!.id, { createdBy: actor.id });
     await setOwner(tx, { leadId: saved!.id, dealId: linked.deal.id, to: actor.id, method: "manual", reason: "seller_sourced", actorId: actor.id });
+    if (registered) await tx.insert(leadOwnership).values({ leadId: saved!.id, authorId: registered.id }).onConflictDoUpdate({ target: leadOwnership.leadId, set: { authorId: registered.id, updatedAt: new Date() }, where: isNull(leadOwnership.authorId) });
     await tx.insert(leadActivities).values({ leadId: saved!.id, actorId: actor.id, kind: "created", channel: body.fonte, body: body.sourceDetail ? `Inserito da ${body.sourceDetail}` : "Inserito dal team", direction: "inbound" });
     return saved!;
   });
@@ -306,7 +330,7 @@ export async function leadActivity(request: Request, actor: Actor, id: string) {
     nextAction: z.string().trim().max(300).optional(),
     nextActionAt: z.string().datetime().optional(),
     /** Telefonata strutturata: sintesi, decisioni e prossimi passi (base per il passaggio alla produzione). */
-    structured: z.object({ summary: z.string().trim().max(2000).optional(), decisions: z.array(z.string().trim().min(1).max(500)).max(20).optional(), nextSteps: z.array(z.string().trim().min(1).max(500)).max(20).optional() }).strict().optional(),
+    structured: z.object({ summary: z.string().trim().max(2000).optional(), decisions: z.array(z.string().trim().min(1).max(500)).max(20).optional(), nextSteps: z.array(z.string().trim().min(1).max(500)).max(20).optional(), sharedBrief: z.boolean().optional() }).strict().optional(),
   }).strict());
   const [lead] = await getDb().select().from(leads).where(eq(leads.id, id));
   if (!lead) throw notFound();
@@ -480,10 +504,8 @@ export async function createQuoteForLead(request: Request, actor: Actor, id: str
         pricingVersion,
         taxPolicy: tax,
         commissionPolicy: commissions.success ? commissions.data : null,
-        // Una proposta costruita dal team è già una proposta, non una stima.
-        commercialState: "offer",
-        offeredAt: new Date(),
-        offeredBy: actor.id,
+        // Editing in progress: author cannot accept until team explicitly offers/sends.
+        commercialState: "review",
         salesAssisted: true,
       });
     return saved!;
@@ -543,7 +565,7 @@ export async function quoteCollection(request: Request, actor: Actor) {
         selectedTier: record.selectedTier,
         reviewRequestedAt: record.reviewRequestedAt,
         journey: journeyStage(record, own),
-        depositPaid: own.some((o) => o.kind === "deposit" && o.status === "paid"),
+        depositPaid: own.some((o) => (o.kind === "deposit" || o.kind === "full") && o.status === "paid"),
         balancePaid: r.quote.stato === "won",
         paymentPending: own.some((o) => o.status === "pending"),
         name: r.name,
@@ -627,7 +649,7 @@ export async function quoteDetail(request: Request, actor: Actor, id: string) {
   return json({
     quote: access.quote,
     contract: contract ? { id: contract.id, version: contract.version, termsVersion: contract.termsVersion, acceptedAt: contract.acceptedAt, acceptances: contract.acceptances, consumer: contract.consumer, withdrawalDeadline: contract.withdrawalDeadline, withdrawalRequestedAt: contract.withdrawalRequestedAt, stableCopy: Boolean(contract.storageKey), pdfUrl: `/api/platform/contracts/${contract.id}/pdf` } : null,
-    terms: { version: termsSnapshot().version, updated: termsSnapshot().updated, status: termsSnapshot().status },
+    terms: { version: termsSnapshot(policy.data.termsVersion).version, updated: termsSnapshot(policy.data.termsVersion).updated, status: termsSnapshot(policy.data.termsVersion).status },
     attachment: access.record.attachmentName && access.record.attachmentHash ? { name: access.record.attachmentName, hash: access.record.attachmentHash, uploadedAt: access.record.attachmentUploadedAt } : null,
     history: await getDb().select({ version: quoteVersions.version, createdAt: quoteVersions.createdAt }).from(quoteVersions).where(eq(quoteVersions.quoteId, id)).orderBy(desc(quoteVersions.version)).limit(100),
     record: {
@@ -644,6 +666,8 @@ export async function quoteDetail(request: Request, actor: Actor, id: string) {
       preferredTier: access.record.preferredTier,
       remindersPausedAt: access.record.remindersPausedAt,
       paymentPlan: access.record.paymentPlan ?? null,
+      customLines: actor.staff ? access.record.customLines ?? [] : undefined,
+      workTerms: actor.staff ? access.record.workTerms ?? null : undefined,
     },
     journey: journeyStage(access.record, orders),
     purchasePath: purchasePath(access.quote.input as PricingInputLike),
@@ -660,6 +684,7 @@ export async function quoteDetail(request: Request, actor: Actor, id: string) {
           vatMode: policy.data.vatMode,
           vatRateBps: policy.data.vatRateBps,
           termsVersion: policy.data.termsVersion,
+          checkoutMode: policy.data.checkoutMode,
         }
       : null,
   });
@@ -710,6 +735,10 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
         : "Questa è una stima indicativa. Chiedi la proposta definitiva prima di confermare.",
     );
   const policy = { success: true as const, data: await ensureQuotePolicy(access.record) };
+  if (process.env.VERCEL_ENV === "production") {
+    const terms = contractTerms(policy.data.termsVersion);
+    if (terms.version !== policy.data.termsVersion || terms.status !== "approved" || (policy.data.checkoutMode === "paypal_full" && policy.data.termsVersion !== PAYPAL_LIVE_TERMS_VERSION)) throw new PlatformError(503, "FEATURE_OFF", FEATURE_OFF_MESSAGE);
+  }
   if (policy.data.version !== body.policyVersion)
     throw new PlatformError(
       409,
@@ -733,6 +762,7 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
         "La proposta è cambiata. Aggiorna prima di accettare.",
       );
     if (record.expiresAt && record.expiresAt.getTime() <= Date.now()) throw new PlatformError(409, "QUOTE_EXPIRED", "La proposta è scaduta. Chiedi al team una nuova versione.");
+    if (!record.acceptedAt && record.commercialState !== "offer") throw new PlatformError(409,"NOT_PURCHASABLE","La valutazione deve essere confermata prima del pagamento.");
     if (record.acceptedAt && record.selectedTier !== body.tier)
       throw new PlatformError(
         409,
@@ -783,30 +813,31 @@ export async function acceptQuote(actor: Actor, id: string, body: z.infer<typeof
       afterResponse(() => syncBrevoContact(access.quote.leadId).catch(() => undefined));
     }
     // Chi segue la vendita e il team: l'accettazione precede il pagamento.
-    const importo = `€ ${selected.total.toLocaleString("it-IT")}`;
+    const importo = `${(sheet.amounts.grossCents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" })} (${sheet.amounts.vatMode === "exempt" ? "esente IVA" : "IVA inclusa"})`;
     const seller = acceptedOwnership?.assignedTo ?? null;
     if (seller && seller !== actor.id) {
       await tx.insert(notifications).values({
         userId: seller,
         title: "Proposta accettata",
-        body: `${actor.name} ha accettato ${selected.name} (${importo}, IVA esclusa). In attesa dell'acconto.`,
-        href: `/spazio?preventivo=${id}`,
+        body: `${actor.name} ha accettato ${selected.name} per ${importo}. In attesa del pagamento previsto dal contratto.`,
+        href: `/area-team?preventivo=${id}`,
       });
       const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, seller));
-      if (person)
+      if (person && !destinatariCommerciali().some(recipient => recipient.toLowerCase() === person.email.toLowerCase()))
         await tx.insert(emailOutbox).values({
           eventKey: `quote:${id}:accepted:seller`,
           recipient: person.email,
           subject: "Proposta accettata · Proemios",
-          html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} ha accettato ${esc(selected.name)} (${esc(importo)}, IVA esclusa). Il pagamento dell'acconto arriverà con una notifica separata.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)),
+          html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} ha accettato ${esc(selected.name)} per ${esc(importo)}. La conferma del pagamento previsto dal contratto arriverà con una notifica separata.</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(id)}">Apri la proposta</a></p>`)),
         }).onConflictDoNothing();
     }
-    await tx.insert(emailOutbox).values({
-      eventKey: `quote:${id}:accepted:team`,
-      recipient: destinatarioInterno("commerciale"),
-      subject: `Proposta accettata · ${importo} · Proemios`,
-      html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} (${esc(actor.email)}) ha accettato ${esc(selected.name)} per ${esc(importo)}, IVA esclusa. In attesa dell'acconto.</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)),
-    }).onConflictDoNothing();
+    for (const [i, recipient] of destinatariCommerciali().entries()) {
+      await tx.insert(emailOutbox).values({
+        eventKey: i === 0 ? `quote:${id}:accepted:team` : `quote:${id}:accepted:team:copy:${i}`, recipient,
+        subject: `Proposta accettata · ${importo} · Proemios`,
+        html: await protectMailHtml(impaginaEmail("Proposta accettata", `<p>${esc(actor.name)} (${esc(actor.email)}) ha accettato ${esc(selected.name)} per ${esc(importo)}. In attesa del pagamento previsto dal contratto.</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)),
+      }).onConflictDoNothing();
+    }
     return created;
   });
   await audit(actor, "quote.accepted", "quote", id, { version: body.version, tier: body.tier, contractId: contract?.id ?? null, earlyStart: body.earlyStart, ip: evidence.ip });
@@ -828,11 +859,13 @@ export async function quoteReview(request: Request, actor: Actor, id: string) {
     const seller = ownership?.assignedTo ?? null;
     const summary = `${actor.name} chiede la proposta definitiva per ${access.quote.id.slice(0, 8)}${body.note ? `: "${body.note}"` : "."}`;
     if (seller && seller !== actor.id) {
-      await tx.insert(notifications).values({ userId: seller, title: "Richiesta di proposta definitiva", body: summary, href: `/spazio?preventivo=${id}` });
+      await tx.insert(notifications).values({ userId: seller, title: "Richiesta di proposta definitiva", body: summary, href: `/area-team?preventivo=${id}` });
       const [person] = await tx.select({ email: user.email }).from(user).where(eq(user.id, seller));
-      if (person) await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:seller`, recipient: person.email, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri la proposta</a></p>`)) }).onConflictDoNothing();
+      if (person && !destinatariCommerciali().some(recipient => recipient.toLowerCase() === person.email.toLowerCase())) await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:seller`, recipient: person.email, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(id)}">Apri la proposta</a></p>`)) }).onConflictDoNothing();
     }
-    await tx.insert(emailOutbox).values({ eventKey: `quote:${id}:review:team`, recipient: destinatarioInterno("commerciale"), subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p>${esc(actor.email)}</p><p><a href="${esc(appOrigin())}/spazio?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
+    for (const [i, recipient] of destinatariCommerciali().entries()) {
+      await tx.insert(emailOutbox).values({ eventKey: i === 0 ? `quote:${id}:review:team` : `quote:${id}:review:team:copy:${i}`, recipient, subject: "Richiesta di proposta definitiva · Proemios", html: await protectMailHtml(impaginaEmail("Proposta da definire", `<p>${esc(summary)}</p><p>${esc(actor.email)}</p><p><a href="${esc(appOrigin())}/area-team?preventivo=${esc(id)}">Apri nello spazio del team</a></p>`)) }).onConflictDoNothing();
+    }
     await tx.insert(notifications).values({ userId: actor.id, title: "Richiesta ricevuta", body: "Il team valuta il progetto e ti manda la proposta definitiva. Nel frattempo non devi fare nulla.", href: `/area-autore/conferma/${id}` });
     await recordFunnel(tx, "review_requested", id);
   });
@@ -849,6 +882,10 @@ export async function quoteOffer(request: Request, actor: Actor, id: string) {
   const expiresAt = body.expiresAt ? new Date(body.expiresAt) : new Date(Date.now() + (body.validityDays ?? rule.validityDays) * 86400_000);
   const [ownership] = await getDb().select().from(leadOwnership).where(eq(leadOwnership.leadId, access.quote.leadId));
   await getDb().transaction(async (tx) => {
+    const [fresh] = await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId,id)).for("update");
+    if (!fresh || fresh.acceptedAt || fresh.version !== access.record.version) throw new PlatformError(409,"STALE_QUOTE","Aggiorna la proposta prima di inviarla.");
+    const [material] = await tx.select().from(quoteMaterials).where(eq(quoteMaterials.quoteId,id));
+    if (material && (!material.reviewedAt || material.expiresAt <= new Date() || material.wordCount !== (access.quote.input as {wordCount?:number}).wordCount)) throw new PlatformError(409,"MATERIAL_REVIEW_REQUIRED","Il documento riservato deve essere valutato e il preventivo aggiornato alle quantità verificate.");
     await tx.update(quoteRecords).set({ commercialState: "offer", offeredAt: new Date(), offeredBy: actor.id, salesAssisted: true, expiresAt }).where(eq(quoteRecords.quoteId, id));
     if (ownership?.authorId) {
       await tx.insert(notifications).values({ userId: ownership.authorId, title: "La tua proposta definitiva è pronta", body: `Prezzo e condizioni sono confermati${body.message ? `: ${body.message}` : "."} Puoi confermare dalla tua area.`, href: `/area-autore/conferma/${id}` });
@@ -878,6 +915,8 @@ export async function quoteReminders(request: Request, actor: Actor, id: string)
 export async function quoteSend(request: Request, actor: Actor, id: string) {
   if (request.method !== "POST") throw notFound();
   const access = await quoteAccess(actor, id, "quote.send");
+  const [material] = await getDb().select().from(quoteMaterials).where(eq(quoteMaterials.quoteId,id));
+  if (material && !access.record.acceptedAt && access.record.commercialState !== "offer") throw new PlatformError(409,"MATERIAL_REVIEW_REQUIRED","Prima della condivisione definitiva, conferma la valutazione riservata e la proposta.");
   if (!mailConfigured())
     throw new PlatformError(
       503,
@@ -909,10 +948,12 @@ export async function quoteSend(request: Request, actor: Actor, id: string) {
     .where(eq(quotes.id, id));
   // Inviare una proposta è un atto commerciale: diventa acquistabile e l'intervento resta tracciato.
   if (!access.record.acceptedAt)
-    await getDb()
-      .update(quoteRecords)
-      .set({ salesAssisted: true, commercialState: "offer", offeredAt: access.record.offeredAt ?? new Date(), offeredBy: access.record.offeredBy ?? actor.id })
-      .where(eq(quoteRecords.quoteId, id));
+    await getDb().transaction(async tx => {
+      const [fresh] = await tx.select().from(quoteRecords).where(eq(quoteRecords.quoteId,id)).for("update");
+      const [material] = await tx.select().from(quoteMaterials).where(eq(quoteMaterials.quoteId,id));
+      if (!fresh || fresh.acceptedAt || (material && fresh.commercialState !== "offer")) return;
+      await tx.update(quoteRecords).set({salesAssisted:true,commercialState:"offer",offeredAt:fresh.offeredAt??new Date(),offeredBy:fresh.offeredBy??actor.id}).where(eq(quoteRecords.quoteId,id));
+    });
   await markFirstResponse(getDb(), access.quote.leadId, actor.id);
   await audit(actor, "quote.sent", "quote", id);
   return json({ ok: true, emailStatus: "queued" });

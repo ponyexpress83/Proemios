@@ -26,11 +26,10 @@ export default function CookiePage() {
       premessa={
         <p>
           Il sito {BRAND.domain} è progettato per funzionare{" "}
-          <strong>senza cookie di profilazione</strong> e senza strumenti di tracciamento
-          pubblicitario.{" "}
+          <strong>senza cookie di profilazione installati automaticamente</strong>. Le misurazioni facoltative dipendono dalle tue scelte.{" "}
           {ga4
             ? "Le statistiche di Google Analytics si attivano solo se le accetti dal banner, che ti permette di rifiutare con un clic; prima della tua scelta lo script non viene caricato e puoi cambiare idea qui sotto in ogni momento."
-            : "Per questo non trovi un banner che ti chiede di accettare: non c’è nulla per cui sia richiesto il tuo consenso."}{" "}
+            : "Google Analytics non è attivo."}{" "}
           Questa pagina spiega, in modo verificabile, cosa viene impostato sul tuo dispositivo e perché.
         </p>
       }
@@ -96,6 +95,15 @@ export default function CookiePage() {
               attivata, useremo una soluzione priva di cookie e di identificatori persistenti, e
               questa pagina verrà aggiornata prima dell&rsquo;attivazione.
             </p>
+          ),
+        },
+        {
+          titolo: "Attribuzione delle richieste e misurazione pubblicitaria facoltative",
+          contenuto: (
+            <>
+              <p>Con il tuo consenso, memorizziamo nella memoria di sessione del browser (sessionStorage) l’origine della visita, i parametri della campagna e un identificativo casuale della sessione per misurare le visite e gli abbandoni. Se invii una richiesta, la provenienza può essere registrata con il contatto nel CRM HubSpot. Non è necessario accettare per ottenere un preventivo.</p>
+              <p className="mt-3">Quando il collegamento ChatGPT Ads è attivo, chiediamo un consenso distinto per conservare il riferimento del clic e trasmettere a OpenAI l’avvenuta richiesta effettivamente ricevuta. La scelta Ads scade al massimo dopo 24 ore; la rilevazione dell’origine dura fino alla chiusura della scheda. Non trasmettiamo a OpenAI nome, email, testo o manoscritti per questa finalità. Puoi cambiare le preferenze tramite i controlli in questa pagina.</p>
+            </>
           ),
         },
         {

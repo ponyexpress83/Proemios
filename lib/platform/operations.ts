@@ -1,3 +1,4 @@
+import { cleanupQuoteMaterials } from "./quote-materials";
 import { eq, and, desc, lt, sql } from "drizzle-orm";
 import { runRetention } from "./retention";
 import { z } from "zod";
@@ -152,6 +153,7 @@ export async function maintenance() {
   const assignment = await runAssignmentJobs().catch((error) => ({ escalated: 0, routed: 0, released: 0, error: error instanceof Error ? error.message : "errore" }));
   const summaries = await runMorningSummaries().catch(() => ({ sent: 0 }));
   const webhooks = await deliverWebhooks(20).catch((error) => ({ delivered: 0, failed: 0, error: error instanceof Error ? error.message : "errore" }));
+  const quoteMaterialRetention = await cleanupQuoteMaterials().catch(() => ({pending:-1,deleted:0}));
   const retention = await runRetention().catch((error) => ({ skipped: "errore", error: error instanceof Error ? error.message : "errore" }));
   const mail = await flushMail(20);
   const quarantined = await getDb()
@@ -201,18 +203,31 @@ export async function maintenance() {
   await getDb()
     .delete(requestLimits)
     .where(lt(requestLimits.windowStart, Date.now() - 7 * 86400_000));
-  const expiredJobs = await getDb().select().from(analysisJobs).where(lt(analysisJobs.expiresAt, new Date())).limit(20);
+  const expiredJobs = await getDb().select().from(analysisJobs).where(and(lt(analysisJobs.expiresAt, new Date()), sql`${analysisJobs.status} <> 'deleted'`, sql`${analysisJobs.status} <> 'running'`)).orderBy(analysisJobs.expiresAt).limit(20);
   for (const job of expiredJobs) {
     if (job.sourceKey) await deletePrivate(job.sourceKey);
     await getDb().update(analysisJobs).set({ status: "deleted", sourceKey: null, report: null, metrics: {}, filename: "contenuto rimosso", updatedAt: new Date() }).where(eq(analysisJobs.id, job.id));
     deleted++;
   }
   await getDb().update(analysisJobs).set({ status: "failed", errorCode: "INTERRUPTED_REVIEW_REQUIRED", lockedUntil: null }).where(and(eq(analysisJobs.status, "running"), lt(analysisJobs.lockedUntil, new Date())));
+  // Ritenta le pulizie delle sorgenti concluse. Un errore consente una nuova
+  // elaborazione per al massimo 24 ore; oltre tale periodo resta solo il report.
+  const sourceCleanup = await getDb().select({ id: analysisJobs.id }).from(analysisJobs).where(sql`${analysisJobs.sourceKey} is not null and (${analysisJobs.status} = 'completed' or (${analysisJobs.status} = 'failed' and ${analysisJobs.updatedAt} < now() - interval '24 hours'))`).limit(20);
+  for (const candidate of sourceCleanup) {
+    try {
+      await getDb().transaction(async tx => {
+        const [job]=await tx.select().from(analysisJobs).where(eq(analysisJobs.id,candidate.id)).for("update");
+        if (!job?.sourceKey || (job.status !== "completed" && !(job.status === "failed" && job.updatedAt.getTime() < Date.now()-86400_000))) return;
+        await deletePrivate(job.sourceKey);
+        await tx.update(analysisJobs).set({sourceKey:null, updatedAt:new Date()}).where(eq(analysisJobs.id,job.id));
+      });
+    } catch { console.warn("analysis.source.cleanup_pending"); }
+  }
   const pending = await getDb().select({ id: analysisJobs.id }).from(analysisJobs).where(eq(analysisJobs.status, "queued")).limit(1);
   if (pending[0]) await runAnalysisJob(pending[0].id);
   await getDb().update(staffInvitations).set({ status: "expired" }).where(and(eq(staffInvitations.status, "pending"), lt(staffInvitations.expiresAt, new Date())));
   await getDb().delete(quoteClaims).where(lt(quoteClaims.expiresAt, new Date()));
-  return { ...mail, scanned, deleted, invoices: invoicing, reminders, recovery, assignment, summaries, webhooks, retention };
+  return { ...mail, scanned, deleted, invoices: invoicing, reminders, recovery, assignment, summaries, webhooks, retention, quoteMaterialRetention };
 }
 export async function mailRetry(request: Request, actor: Actor, id: string) {
   if (request.method !== "POST") throw notFound();
@@ -242,7 +257,7 @@ export async function analysisRetry(request: Request, actor: Actor, id: string) 
   await getDb().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(617821321)`);
     const [job] = await tx.select().from(analysisJobs).where(eq(analysisJobs.id, id)).for("update");
-    if (!job || job.status !== "failed" || !job.sourceKey || job.expiresAt.getTime() <= Date.now() || job.attempts >= 3) throw new PlatformError(409, "NOT_RETRYABLE", "La richiesta non può essere riprovata. Verifica errore, scadenza e tentativi.");
+    if (!job || job.status !== "failed" || !job.sourceKey || job.expiresAt.getTime() <= Date.now() || job.attempts >= 3 || job.updatedAt.getTime() < Date.now()-86400_000) throw new PlatformError(409, "NOT_RETRYABLE", "La richiesta non può essere riprovata. Verifica errore, scadenza e tentativi.");
     await tx.update(analysisJobs).set({ status: "queued", errorCode: null, lockedUntil: null, updatedAt: new Date() }).where(eq(analysisJobs.id, id));
   });
   await audit(actor, "analysis.retry-requested", "analysis", id);

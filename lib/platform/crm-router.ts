@@ -141,7 +141,7 @@ export async function crmRoute(request: Request, actor: Actor, parts: string[]):
       break;
     case "admin":
       if (!id) return adminDashboard(request, actor);
-      if (id === "margins" && !action) return adminDashboard(request, actor, "margins");
+      if ((id === "margins" || id === "projects") && !action) return adminDashboard(request, actor, id);
       break;
     case "automation":
       if (!id) return automationStatus(request, actor);

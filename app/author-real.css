@@ -86,3 +86,8 @@
 .proemios-author-real .author-action-line.unread strong::after{content:" •";color:#f16650}
 .proemios-author-real progress{width:100%;height:8px;accent-color:#f16650}
 .proemios-author-real .author-text-link:has(svg){display:inline-flex;align-items:center;gap:.4rem}
+
+/* Area autore: caricamento accessibile via trascinamento oppure selettore nativo. */
+.author-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem; padding: 1.25rem; border: 2px dashed currentColor; border-radius: 12px; text-align: center; cursor: pointer; }
+.author-dropzone input { max-width: 100%; }
+.author-dropzone:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }

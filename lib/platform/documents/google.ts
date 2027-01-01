@@ -40,11 +40,17 @@ export interface EditorProvider {
 const SCOPES = "openid email https://www.googleapis.com/auth/drive.file";
 type Fetch = typeof fetch;
 let fetcher: Fetch = (...args) => fetch(...args);
-/** Solo per i test: API Google simulate. */
+let simulatedTransport = false;
+/** Adattatore conservato per i soli test isolati: nessun invio di manoscritti a Google in anteprima o produzione. */
 export function setGoogleFetch(f: Fetch | null) {
+  simulatedTransport = Boolean(f);
   fetcher = f ?? ((...args) => fetch(...args));
 }
-export const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const googleTestOnly = () => process.env.NODE_ENV === "test" && process.env.PROEMIOS_TEST_RUN === "1" && !process.env.VERCEL && simulatedTransport;
+export const googleConfigured = () => googleTestOnly() && Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+function requireGoogleIntegration() {
+  if (!googleConfigured()) throw new PlatformError(503, "GOOGLE_DISABLED", "La collaborazione avviene nell’area riservata di Proemios. L’integrazione Google Docs è disattivata.");
+}
 const redirectUri = () => process.env.GOOGLE_REDIRECT_URI ?? `${appOrigin()}/api/integrations/google/callback`;
 function key() {
   if ((process.env.BETTER_AUTH_SECRET?.length ?? 0) < 32) throw unavailable();
@@ -56,7 +62,7 @@ const open = async (value: string) => new TextDecoder().decode((await compactDec
 /** Avvio del collegamento: solo chi gestisce integrazioni o impostazioni. Lo stato è legato a questa richiesta. */
 export async function googleConnect(actor: Actor) {
   if (!can(actor.grants, "integrations.manage") && !can(actor.grants, "settings.manage")) throw notFound();
-  if (!googleConfigured()) throw new PlatformError(503, "GOOGLE_NOT_CONFIGURED", "Imposta GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nell'ambiente.");
+  requireGoogleIntegration();
   const state = randomBytes(24).toString("base64url");
   const stateHash = createHash("sha256").update(state).digest("hex");
   await getDb().insert(externalConnections).values({ provider: "google", status: "pending", stateHash, connectedBy: actor.id }).onConflictDoUpdate({ target: externalConnections.provider, set: { stateHash, connectedBy: actor.id, updatedAt: new Date(), ...(await getDb().select().from(externalConnections).where(eq(externalConnections.provider, "google")))[0]?.status === "connected" ? {} : { status: "pending" } } });
@@ -67,6 +73,7 @@ export async function googleConnect(actor: Actor) {
 }
 /** Ritorno da Google: scambia il codice, cifra il token, registra l'account collegato. */
 export async function googleCallback(code: string, state: string) {
+  requireGoogleIntegration();
   const stateHash = createHash("sha256").update(state).digest("hex");
   const [conn] = await getDb().select().from(externalConnections).where(eq(externalConnections.provider, "google"));
   if (!conn || conn.stateHash !== stateHash) throw new PlatformError(400, "INVALID_STATE", "Richiesta di collegamento non riconosciuta.");
@@ -80,11 +87,13 @@ export async function googleCallback(code: string, state: string) {
   await getDb().update(externalConnections).set({ status: "connected", encryptedToken: await seal(token.refresh_token), scopes: token.scope ?? SCOPES, accountEmail: email, stateHash: null, lastError: null, connectedAt: new Date(), updatedAt: new Date() }).where(eq(externalConnections.provider, "google"));
 }
 export async function googleStatus() {
+  if (!googleConfigured()) return { configured: false, status: "disabled", accountEmail: null, connectedAt: null, lastError: null, suggestMode: "proemios" as const };
   const [conn] = await getDb().select().from(externalConnections).where(eq(externalConnections.provider, "google"));
   return { configured: googleConfigured(), status: conn?.status ?? "not_connected", accountEmail: conn?.accountEmail ?? null, connectedAt: conn?.connectedAt ?? null, lastError: conn?.lastError ?? null, suggestMode: "proemios" as const };
 }
 let cached: { token: string; until: number } | null = null;
 async function accessToken() {
+  requireGoogleIntegration();
   if (cached && cached.until > Date.now()) return cached.token;
   const [conn] = await getDb().select().from(externalConnections).where(eq(externalConnections.provider, "google"));
   if (conn?.status !== "connected" || !conn.encryptedToken) throw new PlatformError(409, "GOOGLE_NOT_CONNECTED", "Google Docs non è collegato.");
@@ -145,6 +154,7 @@ export const googleProvider: EditorProvider = {
 /** Collega il documento di lavoro a un nuovo documento Google con il testo corrente. */
 export async function linkGoogle(actor: Actor, documentId: string) {
   const { doc } = await staffAccess(actor, documentId, "project.assign");
+  requireGoogleIntegration();
   if (doc.externalId) throw new PlatformError(409, "ALREADY_LINKED", "Il documento è già collegato a Google Docs.");
   const rev = await currentRevision(doc);
   const created = await googleProvider.create(doc.title, rev.paragraphs);
@@ -159,6 +169,7 @@ export async function linkGoogle(actor: Actor, documentId: string) {
  */
 export async function pullGoogle(actor: Actor, documentId: string, expectedRevision: number) {
   const { doc } = await staffAccess(actor, documentId, "project.write");
+  requireGoogleIntegration();
   if (!doc.externalId) throw new PlatformError(409, "NOT_LINKED", "Documento non collegato a Google Docs.");
   const rev = await currentRevision(doc);
   if (rev.number !== expectedRevision) throw new PlatformError(409, "REVISION_CONFLICT", "Il documento in Proemios è cambiato: ricarica prima di sincronizzare.");
@@ -176,6 +187,7 @@ export async function pullGoogle(actor: Actor, documentId: string, expectedRevis
 /** Applica a Google i paragrafi cambiati in Proemios (proposte accettate), solo se Google non è cambiato nel frattempo. */
 export async function pushGoogle(actor: Actor, documentId: string) {
   const { doc } = await staffAccess(actor, documentId, "project.write");
+  requireGoogleIntegration();
   if (!doc.externalId || !doc.externalRevisionId) throw new PlatformError(409, "NOT_LINKED", "Documento non collegato a Google Docs.");
   const remote = await googleProvider.read(doc.externalId);
   if (remote.revisionId !== doc.externalRevisionId) throw new PlatformError(409, "GOOGLE_CONFLICT", "Il documento Google è cambiato: sincronizza prima di applicare.");
@@ -219,6 +231,7 @@ const shareInput = z.object({ mode: z.enum(["reader", "commenter"]) }).strict();
 /** Condivide il documento Google con il cliente: per impostazione commento, mai modifica diretta. Le note interne restano in Proemios. */
 export async function shareWithClient(actor: Actor, documentId: string, request: Request) {
   const { doc, project } = await staffAccess(actor, documentId, "project.assign");
+  requireGoogleIntegration();
   if (!doc.externalId) throw new PlatformError(409, "NOT_LINKED", "Documento non collegato a Google Docs.");
   const body = await readBody(request, shareInput);
   const { user } = await import("@/db/auth-schema");

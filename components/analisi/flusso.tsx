@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { CONSENT_TEXTS } from "@/config/consent-texts";
+import { ANALYSIS_DISCLOSURE_VERSION } from "@/lib/analysis-disclosure";
 import type { Route } from "next";
 import { Bottone } from "@/components/ui/bottone";
 import { Campo, Input, Consenso } from "@/components/ui/campi";
@@ -17,12 +18,16 @@ type Stato = "attesa" | "analisi" | "fatto" | "errore";
 export function FlussoAnalisi({
   giorniConservazione,
   demoMode = false,
+  account,
+  submissionEnabled = true,
   onComplete,
   onContinue,
   onBusyChange,
 }: {
   giorniConservazione: number;
   demoMode?: boolean;
+  account?: { name: string; email: string };
+  submissionEnabled?: boolean;
   onComplete?: (report: ReportCompleto) => void;
   onContinue?: () => void;
   onBusyChange?: (busy: boolean) => void;
@@ -39,15 +44,21 @@ export function FlussoAnalisi({
   const [stato, setStato] = useState<Stato>("attesa");
   const [errore, setErrore] = useState("");
   const [report, setReport] = useState<ReportCompleto | null>(null);
+  const [jobId,setJobId] = useState<string|null>(null);
+  const [confirmDelete,setConfirmDelete] = useState(false);
+  const [deleting,setDeleting] = useState(false);
+  const [deleted,setDeleted] = useState(false);
   const [demo, setDemo] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [nomeFile, setNomeFile] = useState("");
   const [consenso, setConsenso] = useState(false);
+  const [rights, setRights] = useState(false);
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("jobId");
     if (!id || demoMode) return;
+    setJobId(id);
     const abort = new AbortController();
     let cancelled = false;
     async function load() {
@@ -90,6 +101,9 @@ export function FlussoAnalisi({
       return;
     }
 
+    if (!demoMode && !rights) { setErrore("Conferma di essere autorizzato a condividere l’estratto."); return; }
+    fd.set("analysisDisclosureVersion", ANALYSIS_DISCLOSURE_VERSION);
+    fd.set("analysisRights", String(rights));
     fd.set("consensoPrivacy", String(consenso));
     fd.set("consensoMarketing", String(marketing));
 
@@ -116,6 +130,7 @@ export function FlussoAnalisi({
         demo?: boolean;
       };
       if (!res.ok) throw new Error(dati.errore ?? UI.erroreGenerico);
+      if (dati.jobId) setJobId(dati.jobId);
       for (let i = 0; !dati.report && dati.jobId && dati.status !== "failed" && i < 45; i++) {
         await new Promise(resolve => setTimeout(resolve, 2000));
         const polling = await fetch(`/api/analisi?jobId=${encodeURIComponent(dati.jobId)}`, { signal: controller.current.signal, cache: "no-store" });
@@ -137,10 +152,23 @@ export function FlussoAnalisi({
     }
   }
 
+  async function removeReport() {
+    if (!jobId || deleting) return;
+    setDeleting(true); setErrore("");
+    try {
+      const response = await fetch(`/api/analisi?jobId=${encodeURIComponent(jobId)}`,{method:"DELETE",cache:"no-store"});
+      const result = await response.json();
+      if (!response.ok || !result.deleted) throw new Error(result.errore ?? "Cancellazione non riuscita.");
+      setReport(null); setSelectedFile(null); setNomeFile(""); setJobId(null); setDeleted(true);
+    } catch (e) { setErrore(e instanceof Error ? e.message : "Cancellazione non riuscita."); }
+    finally { setDeleting(false); }
+  }
+  if (deleted) return <p className="platform-notice" role="status">La copia dell’analisi su Proemios è stata rimossa. Per eventuali richieste sui fornitori indicati nell’informativa, contatta il recapito privacy.</p>;
   if (stato === "fatto" && report) {
-    return <Report report={report} demo={demo} onContinue={onContinue} />;
+    return <><Report report={report} demo={demo} onContinue={onContinue} />{!demo && jobId && <section className="mt-6"><button type="button" className="button secondary" onClick={()=>setConfirmDelete(true)}>Elimina il report dalla mia area</button>{confirmDelete && <div role="group" aria-label="Conferma cancellazione"><p>Eliminare il report e l’eventuale estratto conservato su Proemios? L’operazione è definitiva.</p><button className="button" type="button" disabled={deleting} onClick={removeReport}>Conferma cancellazione</button> <button type="button" className="button secondary" disabled={deleting} onClick={()=>setConfirmDelete(false)}>Annulla</button></div>}{errore && <p role="alert">{errore}</p>}</section>}</>;
   }
 
+  if (!submissionEnabled) return <div className="platform-notice" role="status">{errore || "Le nuove analisi automatiche non sono attive. Puoi usare le statistiche locali o richiedere un preventivo."}</div>;
   const inCorso = stato === "analisi";
 
   return (
@@ -225,12 +253,12 @@ export function FlussoAnalisi({
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Campo id="an-nome" label="Nome" obbligatorio>
             {(p) => (
-              <Input {...p} tono="carta" name="nome" required minLength={2} autoComplete="name" />
+              <Input {...p} tono="carta" name="nome" required minLength={2} autoComplete="name" defaultValue={account?.name} readOnly={Boolean(account)} />
             )}
           </Campo>
           <Campo id="an-email" label="Email" obbligatorio>
             {(p) => (
-              <Input {...p} tono="carta" name="email" type="email" required autoComplete="email" />
+              <Input {...p} tono="carta" name="email" type="email" required autoComplete="email" defaultValue={account?.email} readOnly={Boolean(account)} />
             )}
           </Campo>
         </div>
@@ -249,6 +277,7 @@ export function FlussoAnalisi({
             </Link>{" "}
             sul trattamento dell&rsquo;estratto e chiedo di analizzarlo: un estratto di massimo 8.000 parole viene elaborato da un fornitore AI solo per preparare il report. *
           </Consenso>
+          {!demoMode && <Consenso id="an-rights" name="analysisRights" checked={rights} onChange={setRights} tono="carta">Dichiaro di avere il diritto o l’autorizzazione necessaria per condividere questo estratto. Ho rimosso dati personali di terzi e informazioni riservate non necessarie. Chiedo espressamente la lettura automatica dell’estratto. *</Consenso>}
           <Consenso
             id="an-marketing"
             name="consensoMarketing"
@@ -277,7 +306,7 @@ export function FlussoAnalisi({
         </Bottone>
 
         <p className="glossa text-stampa mt-5">
-          Solo DOCX, PDF o TXT, fino a 4 MB e almeno 100 parole. Il report non sostituisce una
+          Solo estratti DOCX, PDF o TXT, fino a 4 MB e da 100 a 8.000 parole. Non caricare il manoscritto integrale. Il report non sostituisce una
           lettura professionale.
         </p>
       </form>

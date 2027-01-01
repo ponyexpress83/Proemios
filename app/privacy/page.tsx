@@ -76,7 +76,7 @@ export default function PrivacyPage() {
           titolo: "Dati che raccogliamo",
           contenuto: (
             <>
-              <p>Trattiamo esclusivamente i dati che ci fornisci di tua iniziativa.</p>
+              <p>Trattiamo i dati che ci fornisci di tua iniziativa, quelli tecnici essenziali e, solo se acconsenti, quelli di misurazione descritti nella cookie policy.</p>
               <ul className="mt-3 list-disc pl-5">
                 <li>
                   <strong>Configuratore di preventivo</strong>: nome, indirizzo email, numero di
@@ -85,8 +85,7 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Analisi del manoscritto</strong>: nome, indirizzo email, nome del file
-                  caricato, conteggio delle parole, metriche calcolate e report generato. Il testo
-                  integrale del manoscritto non viene archiviato (vedi punto 5).
+                  caricato, conteggio delle parole, metriche calcolate e report generato. L’analisi automatica usa un estratto; l’eventuale copia completa condivisa in area riservata per la valutazione umana è trattata separatamente (vedi punto 5).
                 </li>
                 <li>
                   <strong>Modulo di contatto</strong>: nome, email, telefono (facoltativo) e
@@ -139,6 +138,9 @@ export default function PrivacyPage() {
                   consenso è facoltativo e il suo rifiuto non pregiudica l&rsquo;accesso ai servizi.
                 </li>
                 <li>
+                  <strong>Misurazione facoltativa della provenienza e delle campagne</strong>: consenso libero e revocabile, distinto dal consenso alle promozioni; l’opposizione non impedisce di ricevere i servizi. Con il consenso il riferimento della fonte può accompagnare la richiesta in HubSpot; se il collegamento Ads è attivo e autorizzato, il solo evento di richiesta ricevuta e il riferimento del clic possono essere comunicati a OpenAI.
+                </li>
+                <li>
                   <strong>Sicurezza del sito e prevenzione degli abusi</strong>: legittimo interesse
                   del titolare a garantire il funzionamento del servizio — art. 6, par. 1, lett. f)
                   GDPR.
@@ -163,21 +165,10 @@ export default function PrivacyPage() {
           contenuto: (
             <>
               <p>
-                Il report di analisi è prodotto in due passaggi. Le metriche quantitative (conteggio
-                delle parole, lunghezza media dei periodi, indice di leggibilità) sono calcolate sui
-                nostri sistemi. Il giudizio editoriale è generato da un sistema automatico di
-                elaborazione del linguaggio, al quale trasmettiamo un <strong>estratto</strong> del
-                testo, pari indicativamente alle prime 8.000 parole.
+                Il preventivo pubblico usa solo dati descrittivi del progetto e quantità dichiarate; non richiede il testo dell’opera. Non inserire brani del manoscritto nelle note o nelle richieste pubbliche. Se disponibile, nell’area autore puoi condividere volontariamente una copia completa per la valutazione precontrattuale richiesta. Il file è conservato in uno spazio privato, accessibile all’autore, al titolare autorizzato e all’editor incaricato, e non transita nel CRM o nei sistemi di analisi AI. Il file è sottoposto a verifiche di sicurezza; il documento può essere rimosso dall’autore ed è reso inaccessibile dopo 30 giorni, con cancellazione programmata. La copia di valutazione non sostituisce l’eventuale successiva consegna di materiali per la lavorazione. L’analisi editoriale automatica è riservata all’account verificato e facoltativa. Il cliente condivide esclusivamente un <strong>estratto</strong> di massimo 8.000 parole, non l’opera integrale. L’estratto viene elaborato per misurare le caratteristiche del testo e produrre il giudizio automatico.
               </p>
               <p className="mt-3">
-                Il testo integrale viene elaborato per estrarne metriche e un estratto; non viene
-                archiviato nel database applicativo. In produzione conserviamo contatti, nome file,
-                conteggio parole e report. L’estratto viene trasmesso ad Anthropic per il giudizio
-                automatico. In demo il giudizio è simulato e alcuni dati restano temporaneamente
-                nella memoria del server. Il codice assegna ai record una scadenza di {giorni}{" "}
-                giorni: questo campo non attesta una procedura di cancellazione automatica. Puoi
-                richiedere la cancellazione scrivendo al recapito privacy indicato in questa
-                informativa.
+                Durante l’elaborazione l’estratto è conservato in un archivio privato e trasmesso ad Anthropic per preparare il report. Proemios programma la rimozione della copia sorgente dopo il completamento; in caso di errore, la copia può essere mantenuta per consentire un nuovo tentativo entro 24 ore, poi viene programmata la rimozione; il report e le metriche restano associati all’account fino alla scadenza tecnica di {giorni} giorni. L’utente può rimuovere la copia su Proemios dalla propria area; eventuali copie presso fornitori, backup e cancellazioni effettive seguono le condizioni applicabili e le procedure del titolare. Puoi richiedere informazioni o cancellazione scrivendo al recapito privacy indicato in questa informativa. Non inserire dati personali di terzi o contenuti riservati non necessari. La condivisione non trasferisce la titolarità dell’opera a Proemios.
               </p>
               <p className="mt-3">
                 Il report non costituisce un processo decisionale automatizzato produttivo di
@@ -311,8 +302,7 @@ export default function PrivacyPage() {
           titolo: "Cookie",
           contenuto: (
             <p>
-              Il sito non utilizza cookie di profilazione né strumenti di tracciamento
-              pubblicitario. Il dettaglio è nella{" "}
+              Il sito non installa automaticamente cookie di profilazione. La misurazione facoltativa delle campagne e della provenienza è descritta, con i controlli per modificarne le preferenze, nella{" "}
               <a href="/cookie" className="text-alloro underline underline-offset-2">
                 cookie policy
               </a>

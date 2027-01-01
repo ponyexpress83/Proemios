@@ -5,6 +5,7 @@ import type { MaterialAmount } from "@/config/pricing";
 export type QuotePrefill = {
   tipo?: ProjectType;
   servizi?: ServiceKey[];
+  extras?: string[];
   parole?: number;
   statoTesto?: TextState;
   tempi?: "standard" | "prioritaria";
@@ -43,7 +44,9 @@ export function quotePrefill(sp: Record<string, string | undefined>): QuotePrefi
   const material = ["scarso", "parziale", "abbondante"].includes(sp.materiale ?? "")
     ? (sp.materiale as MaterialAmount)
     : undefined;
+  const extras = [...new Set((sp.extra ?? "").split(",").filter(k => /^[a-z0-9_-]{2,40}$/.test(k)))].slice(0,12);
   return {
+    ...(extras.length ? { extras } : {}),
     tipo: type.success ? type.data : undefined,
     statoTesto: state.success ? state.data : undefined,
     parole: Number.isInteger(n) && n > 0 && n <= 2_000_000 ? n : undefined,

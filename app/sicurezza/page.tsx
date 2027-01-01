@@ -1,5 +1,10 @@
 import { Security } from "@/components/platform/security";
 import { pageActor, PlatformUnavailable } from "@/lib/platform/page-access";
-export const dynamic="force-dynamic";
-export const metadata={title:"Sicurezza del tuo account",robots:{index:false,follow:false},referrer:"no-referrer" as const};
-export default async function Page(){const actor=await pageActor();return actor?<Security enabled={actor.mfaEnabled}/>:<PlatformUnavailable/>;}
+import { realmFor, securityRealm } from "@/lib/platform/realms";
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Sicurezza del tuo account", robots: { index: false, follow: false }, referrer: "no-referrer" as const };
+export default async function Page({ searchParams }: { searchParams: Promise<{ area?: string }> }) {
+  const { area } = await searchParams;
+  const actor = await pageActor(securityRealm(area));
+  return actor ? <Security enabled={actor.mfaEnabled} realm={realmFor(actor.roles)}/> : <PlatformUnavailable/>;
+}

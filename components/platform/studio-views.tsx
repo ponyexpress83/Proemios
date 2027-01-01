@@ -68,7 +68,7 @@ export function ControlRoomView({ user }: { user: Profile }) {
     </>
   );
 }
-function MarginsCard() {
+export function MarginsCard({ supervisory = false }: { supervisory?: boolean } = {}) {
   const m = useLoad<Margins>("crm/admin/margins");
   const [project, setProject] = useState("");
   const { run, busy, feedback } = useRun(m.reload);
@@ -84,7 +84,7 @@ function MarginsCard() {
           <tbody>
             {m.data.rows.map((r) => (
               <tr key={r.projectId}>
-                <td><a href={`/spazio?progetto=${r.projectId}`}>{r.title}</a><small>{OPS[r.opsStatus] ?? r.opsStatus}</small></td>
+                <td>{supervisory ? r.title : <a href={`/spazio?progetto=${r.projectId}`}>{r.title}</a>}<small>{OPS[r.opsStatus] ?? r.opsStatus}</small></td>
                 <td>{r.service ?? "—"}</td>
                 <td>{eur(r.priceCents)}</td>
                 <td>{eur(r.commissionCents)}</td>
@@ -167,7 +167,7 @@ function AiQueueCard() {
 }
 
 // ── Produzione ──────────────────────────────────────────────────────────────
-type ProdRow = { id: string; title: string; opsStatus: string; contractualDueAt: string | null; late: boolean; documents: Array<{ id: string; title: string; pending: number; job: { id: string; status: string; service: string; chunksDone: number; chunksTotal: number } | null }>; cycles: Array<{ id: string; documentId: string; number: number; status: string; kind: string }>; operators: string[]; handoff: string | null };
+type ProdRow = { brief?: string | null; id: string; title: string; opsStatus: string; contractualDueAt: string | null; late: boolean; documents: Array<{ id: string; title: string; pending: number; job: { id: string; status: string; service: string; chunksDone: number; chunksTotal: number } | null }>; cycles: Array<{ id: string; documentId: string; number: number; status: string; kind: string }>; operators: string[]; handoff: string | null };
 type Prod = { projects: ProdRow[]; sections: Record<string, string[]>; load: Array<{ name: string; open: number }>; problems: Array<{ kind: string; projectId: string; documentId: string | null; detail: string }>; canAssign?: boolean };
 const PROD_SECTIONS: Array<[string, string]> = [["all", "Tutti"], ["newOrders", "Nuovi ordini"], ["briefToValidate", "Fascicolo da validare"], ["withdrawalWait", "Attesa termine di recesso"], ["toAssign", "Da assegnare"], ["missingMaterials", "Materiali mancanti"], ["aiRunning", "AI in corso"], ["aiDone", "AI completata"], ["toReview", "Proposte da controllare"], ["clientRevisions", "Revisioni del cliente"], ["qualityCheck", "Controllo qualità"], ["dueSoon", "In scadenza"], ["late", "In ritardo"]];
 export function ProductionView() {
@@ -194,6 +194,7 @@ export function ProductionView() {
             <span>
               <strong><a href={`/spazio?progetto=${r.id}`}>{r.title}</a></strong>
               <small>{OPS[r.opsStatus] ?? r.opsStatus}{r.contractualDueAt ? ` · consegna contrattuale ${day(r.contractualDueAt)}` : ""}{r.operators.length ? ` · ${r.operators.join(", ")}` : " · nessun operatore assegnato"}</small>
+              <small>Fascicolo: {BRIEF_STATUS[r.brief ?? ""] ?? "Da compilare"} · <a href={`/area-team?progetto=${r.id}#brief-${r.id}`}>Apri briefing</a></small>
               {r.documents.map((d) => <small key={d.id}>Documento <a href={`/spazio?tab=studio&doc=${d.id}`}>{d.title}</a>{d.pending ? ` · ${d.pending} proposte da controllare` : ""}{d.job ? ` · AI: ${JOB[d.job.status]?.[0] ?? d.job.status} (${d.job.chunksDone}/${d.job.chunksTotal})` : ""}</small>)}
               {r.cycles.map((c) => <small key={c.id}>Revisione n. {c.number} ({KIND[c.kind] ?? c.kind}): {CYCLE[c.status] ?? c.status}</small>)}
             </span>
@@ -284,7 +285,7 @@ function DocumentStudio({ id, user, onBack }: { id: string; user: Profile; onBac
     <>
       <button className="platform-text-button" onClick={onBack}>← Documenti</button>
       <Card title={s.document.title} action={<Tag>{`Revisione ${rev}`}</Tag>}>
-        <p><a href={`/spazio?progetto=${s.project.id}`}>{s.project.title}</a> · {OPS[s.project.opsStatus] ?? s.project.opsStatus} · {s.document.words.toLocaleString("it-IT")} parole · impronta <code>{s.revision.hash.slice(0, 12)}</code>{s.document.externalId ? " · collegato a Google Docs" : ""}</p>
+        <p><a href={`/spazio?progetto=${s.project.id}`}>{s.project.title}</a> · {OPS[s.project.opsStatus] ?? s.project.opsStatus} · {s.document.words.toLocaleString("it-IT")} parole · impronta <code>{s.revision.hash.slice(0, 12)}</code>{s.document.externalId ? " · collegamento esterno storico (sincronizzazione disattivata)" : ""}</p>
         {openJob ? <p className="platform-notice"><JobTag s={openJob.status} /> {SERVICES.find(([k]) => k === openJob.service)?.[1]}: {openJob.chunksDone}/{openJob.chunksTotal} porzioni{openJob.statusReason ? ` — ${openJob.statusReason}` : ""}</p> : null}
         {s.jobs[0]?.status === "needs_review" && s.proposals.some((p) => p.origin === "ai") ? <p className="platform-notice" role="status"><strong>Revisione AI completata — Controllo umano richiesto.</strong> Accetta, rifiuta o modifica le proposte; poi invia al controllo qualità o approva la versione.</p> : null}
         {feedback}
@@ -440,7 +441,6 @@ function DeliveryCard({ s, id, user, after, openCycles }: { s: StudioDoc; id: st
 }
 function ClientSharing({ s, id, after }: { s: StudioDoc; id: string; after: () => void }) {
   const { run, busy, feedback } = useRun(after);
-  const google = useLoad<{ configured: boolean; status: string; accountEmail: string | null }>("studio/google");
   const ACCESS: Record<string, string> = { read: "Solo lettura", comment: "Commenti", suggest: "Commenti e proposte di modifica", edit: "Proposte di modifica (mai scrittura diretta sul testo approvato)" };
   return (
     <Card title="Cliente e condivisione">
@@ -454,19 +454,82 @@ function ClientSharing({ s, id, after }: { s: StudioDoc; id: string; after: () =
         <label>Motivazione<input name="reason" required minLength={3} placeholder="Come risulta dal contratto" /></label>
         <button className="platform-text-button" disabled={busy}>Registra</button>
       </form>
-      <h3>Google Docs</h3>
-      {google.data && !google.data.configured ? <p><small>Non configurato: si lavora nell&apos;editor di Proemios.</small></p> : null}
-      {google.data?.configured && google.data.status !== "connected" ? <p><small>Account Google da collegare in Impostazioni CRM → Diagnostica.</small></p> : null}
-      {google.data?.status === "connected" ? (
-        s.document.externalId ? (
-          <span className="crm-toolbar">
-            <a className="platform-text-button" href={`https://docs.google.com/document/d/${s.document.externalId}/edit`} target="_blank" rel="noreferrer">Apri in Google Docs</a>
-            <button className="platform-text-button" disabled={busy} onClick={() => run(() => api(`studio/documents/${id}/google-pull`, "POST", { expectedRevision: s.revision.number }), "Sincronizzato da Google.")}>Porta qui le modifiche di Google</button>
-            <button className="platform-text-button" disabled={busy} onClick={() => run(() => api(`studio/documents/${id}/google-push`, "POST", {}), "Testo approvato applicato a Google.")}>Applica a Google il testo approvato</button>
-            <button className="platform-text-button" disabled={busy} onClick={() => { if (window.confirm("Condividere il documento Google con il cliente in sola lettura con commenti?")) run(() => api(`studio/documents/${id}/google-share`, "POST", { mode: "commenter" }), "Condiviso con il cliente (commenti)."); }}>Condividi con il cliente (commenti)</button>
-          </span>
-        ) : <button className="platform-text-button" disabled={busy} onClick={() => run(() => api(`studio/documents/${id}/google-link`, "POST", {}), "Collegato a un nuovo documento Google.")}>Crea il documento Google di lavoro</button>
-      ) : null}
+      <h3>Collaborazione riservata</h3>
+      <p>Il testo, le osservazioni e le proposte di modifica si gestiscono qui. Le consegne DOCX e PDF rimangono nella scheda del progetto; non vengono creati o sincronizzati documenti Google.</p>
     </Card>
   );
 }
+
+const BRIEF_STATUS: Record<string, string> = { draft: "In compilazione", submitted: "Da validare", needs_clarification: "In attesa di chiarimento", approved: "Approvato", change_requested: "Da riapprovare" };
+const CEO_TILES: Array<{ key: string; title: string; keys: string[]; tab: string; description: string }> = [
+  { key: "sales", title: "Commerciale", keys: ["new_leads","open_deals","purchases","pipeline_value"], tab: "ceo-sales", description: "Richieste, preventivi e vendite" },
+  { key: "finance", title: "Finance", keys: ["collected","refunded","invoices","direct_costs"], tab: "finance", description: "Incassi, costi e fatture" },
+  { key: "production", title: "Produzione", keys: ["open_projects","missing_materials","late","human_review"], tab: "production", description: "Avanzamento, scadenze e carico" },
+  { key: "marketing", title: "Marketing", keys: [], tab: "ceo-sales", description: "Fonti e conversioni; dettaglio in HubSpot" },
+  { key: "technology", title: "Servizi e tecnologia", keys: ["job_errors","failures","ai_month","ernesto_month"], tab: "ceo-settings", description: "Integrazioni, costi AI e anomalie" },
+];
+export function CeoControlView({ navigate }: { navigate: (tab: string) => void }) {
+  const [days, setDays] = useState(30);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const admin = useLoad<Admin>(`crm/admin?giorni=${days}`);
+  const chosen = CEO_TILES.find(t => t.key === expanded);
+  return <>
+    <div className="ceo-intro">
+      <div><h2>Panoramica aziendale</h2><p>Le informazioni essenziali, poi il dettaglio quando serve.</p></div>
+      <div className="crm-toolbar" role="group" aria-label="Periodo">{[7,30,90].map(d => <button key={d} className={days === d ? "platform-button" : "platform-text-button"} aria-pressed={days === d} onClick={() => setDays(d)}>{d} giorni</button>)}</div>
+    </div>
+    {admin.error ? <p className="platform-error">{admin.error}</p> : !admin.data ? <p role="status">Caricamento indicatori…</p> : <>
+      <div className="ceo-grid">
+        {CEO_TILES.filter(t => admin.data!.sections[t.key]).map(t => {
+          const list = admin.data!.sections[t.key] ?? [];
+          const featured = t.keys.length ? list.filter(i => t.keys.includes(i.key)).slice(0,4) : list.slice(0,4);
+          return <button key={t.key} className="ceo-tile" aria-expanded={expanded === t.key} onClick={() => setExpanded(expanded === t.key ? null : t.key)}>
+            <strong>{t.title}</strong><small>{t.description}</small>
+            <div className="ceo-kpi">{featured.map(i => <div key={i.key}><span>{i.label}</span><b>{value(i)}</b></div>)}</div>
+            <span className="ceo-link">Dettaglio →</span>
+          </button>;
+        })}
+        <button className="ceo-tile" onClick={() => navigate("work")}><strong>Le mie attività</strong><small>Task assegnati a te e prossime azioni</small><span className="ceo-link">Apri →</span></button>
+        <button className="ceo-tile" onClick={() => navigate("affiliates")}><strong>Affiliazioni</strong><small>Link e conversioni dei partner</small><span className="ceo-link">Apri →</span></button>
+        <button className="ceo-tile" onClick={() => navigate("ceo-settings")}><strong>Impostazioni</strong><small>Accessi, regole, integrazioni, notifiche</small><span className="ceo-link">Apri →</span></button>
+      </div>
+      <p className="ceo-caption">Dati della piattaforma aggiornati {when(admin.data.generatedAt)}. n.d. = dato non disponibile. I report pubblicitari di HubSpot restano la fonte per campagne e attribuzione CRM.</p>
+      {chosen && <Card title={chosen.title} action={<button className="platform-text-button" onClick={() => setExpanded(null)}>Chiudi</button>}>
+        <div className="studio-indicators">{(admin.data.sections[chosen.key] ?? []).map(i => <div key={i.key} className="studio-indicator"><span>{i.label}</span><strong>{value(i)}</strong><small>{i.status === "ok" ? i.source : i.reason}</small></div>)}</div>
+        <div className="platform-actions"><button className="platform-button" onClick={() => navigate(chosen.tab)}>Apri sezione →</button>{chosen.key === "marketing" && <a className="platform-text-button" href="https://app.hubspot.com/" target="_blank" rel="noreferrer">Apri HubSpot →</a>}</div>
+      </Card>}
+    </>}
+  </>;
+}
+type CeoProjects = { coordinators: Array<{id: string; name: string}>; projects: Array<{ opsLeadId: string | null; id: string; title: string; opsStatus: string; contractualDueAt: string | null; updatedAt: string; brief: string | null; late: boolean; external?: boolean }> };
+export function CeoProductionView() {
+  const p = useLoad<CeoProjects>("crm/admin/projects");
+  const [filter,setFilter] = useState("all");
+  const { run, busy, feedback } = useRun(p.reload);
+  if (p.error) return <p className="platform-error">{p.error}</p>;
+  if (!p.data) return <p role="status">Caricamento avanzamenti…</p>;
+  const rows = p.data.projects.filter(r => filter === "all" || (filter === "late" ? r.late : filter === r.opsStatus));
+  return <Card title="Avanzamento degli ordini">
+    <p>Vista di supervisione: stato, fascicolo e consegne. I materiali e le lavorazioni restano nello spazio operativo autorizzato.</p>{feedback}
+    <details className="platform-card">
+      <summary>Importa un lavoro già acquisito</summary>
+      <p>Per ordini concordati e incassati fuori da Proemios. Il cliente deve avere un account Writer verificato e il coordinatore un account attivo. Lavorazione umana; eventuale AI richiede un accordo separato. Non vengono creati pagamenti, fatture o provvigioni.</p>
+      {!p.data.coordinators.length ? <p>Prima attiva il coordinatore editoriale in Impostazioni → Persone e accessi.</p> :
+      <form className="platform-form" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const d=String(f.get("due") || ""); run(() => api("crm/admin/projects", "POST", {clientEmail:String(f.get("email")), title:String(f.get("title")), type:String(f.get("type")), coordinatorId:String(f.get("coordinator")), brief:String(f.get("brief")), externalReference:String(f.get("reference")), ...(d ? {contractualDueAt: new Date(d + "T12:00:00Z").toISOString()} : {}), agreementVerified:f.get("agreement")==="on", externalPaymentVerified:f.get("payment")==="on"}), "Progetto importato e assegnato. Il cliente può integrare il briefing nella propria area."); }}>
+        <label>Email del cliente <input type="email" name="email" required maxLength={254}/></label>
+        <label>Titolo del progetto <input name="title" required minLength={3} maxLength={180}/></label>
+        <label>Tipologia <select name="type"><option value="romanzo">Romanzo</option><option value="saggio">Saggio</option><option value="memoir">Memoir</option><option value="libro-professionale">Libro professionale</option><option value="solo-grafica">Solo grafica</option></select></label>
+        <label>Coordinatore <select name="coordinator" required><option value="">Seleziona…</option>{p.data.coordinators.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Briefing condiviso con il cliente <textarea name="brief" required minLength={10} maxLength={4000} rows={5}/></label>
+        <label>Riferimento univoco al lavoro esterno (es. ID trattativa HubSpot) <input name="reference" required minLength={3} maxLength={100}/></label>
+        <label>Scadenza concordata (facoltativa) <input type="date" name="due"/></label>
+        <label><input type="checkbox" name="agreement" required/> Ho verificato l’accordo con il cliente.</label>
+        <label><input type="checkbox" name="payment" required/> Ho verificato l’incasso che autorizza l’avvio del lavoro.</label>
+        <button className="platform-button" disabled={busy}>Importa e assegna</button>
+      </form>}
+    </details>
+    <div className="crm-toolbar"><label>Stato <select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">Tutti</option>{Object.entries(OPS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}<option value="late">In ritardo</option></select></label></div>
+    {rows.length ? rows.map(r => <div key={r.id} className="platform-row"><span><strong>{r.title}</strong><small>{r.external ? "Acquisito fuori piattaforma · " : ""}Fascicolo: {BRIEF_STATUS[r.brief ?? ""] ?? "Da compilare"} · aggiornato {day(r.updatedAt)}</small></span><Tag tone={r.late ? "warn" : undefined}>{OPS[r.opsStatus] ?? r.opsStatus}</Tag><span>{r.contractualDueAt ? day(r.contractualDueAt) : "Consegna da definire"}</span>{r.late && <Tag tone="warn">In ritardo</Tag>}{r.opsLeadId ? <small>Responsabile già assegnato: {p.data!.coordinators.find(c => c.id === r.opsLeadId)?.name ?? "Team"}</small> : p.data!.coordinators.length ? <form className="platform-inline" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); const opsLeadId=String(f.get("coordinator")); run(() => api(`crm/projects/${r.id}/ops`, "PATCH", {opsLeadId}), "Responsabile operativo assegnato."); }}><label>Responsabile <select required name="coordinator"><option value="">Scegli…</option>{p.data!.coordinators.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button disabled={busy}>Assegna</button></form> : <small>Nessun coordinatore verificato. Configura il team.</small>}</div>) : <p className="platform-empty">Nessun ordine in questa vista.</p>}
+  </Card>;
+}
+

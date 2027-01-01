@@ -502,6 +502,24 @@ describe("Google Docs adapter (simulated Google APIs)", () => {
     const remote = google.docs.get(linked.externalId)!;
     const view = await data(await call("editor", `studio/documents/${documentId}`));
     expect(remote.paragraphs).toEqual(view.revision.paragraphs.map((p: { text: string }) => p.text));
+    // Anche con credenziali, connessione e token già memorizzati, un deployment
+    // non può esportare, sincronizzare o condividere manoscritti su Google.
+    const beforeRemote = JSON.stringify(remote);
+    const beforeShares = google.shares.length;
+    const beforeDocs = google.docs.size;
+    process.env.VERCEL = "1";
+    try {
+      expect(await data(await call("editor", "studio/google"))).toMatchObject({ configured: false, status: "disabled", accountEmail: null });
+      expect((await call("owner", "studio/google/connect", "POST", {})).status).toBe(503);
+      await expect(googleCallback("code", state)).rejects.toMatchObject({ code: "GOOGLE_DISABLED" });
+      expect((await call("coord", `studio/documents/${documentId}/google-link`, "POST", {})).status).toBe(503);
+      expect((await call("editor", `studio/documents/${documentId}/google-pull`, "POST", { expectedRevision: view.revision.number })).status).toBe(503);
+      expect((await call("editor", `studio/documents/${documentId}/google-push`, "POST", {})).status).toBe(503);
+      expect((await call("coord", `studio/documents/${documentId}/google-share`, "POST", { mode: "commenter" })).status).toBe(503);
+      expect(JSON.stringify(remote)).toBe(beforeRemote);
+      expect(google.docs.size).toBe(beforeDocs);
+      expect(google.shares).toHaveLength(beforeShares);
+    } finally { delete process.env.VERCEL; }
     // Modifica fatta in Google: rientra come revisione con gli stessi id di paragrafo.
     remote.paragraphs[4] = "La mattina seguente il treno fu in perfetto orario."; remote.revision++;
     expect((await call("editor", `studio/documents/${documentId}/google-pull`, "POST", { expectedRevision: view.revision.number - 1 })).status).toBe(409);

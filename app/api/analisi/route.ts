@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { route, json, checkMutationOrigin } from "@/lib/platform/http";
-import { submitAnalysis, analysisStatus, runAnalysisJob } from "@/lib/platform/analysis";
+import { submitAnalysis, analysisStatus, runAnalysisJob, deleteAnalysis } from "@/lib/platform/analysis";
 import { demoAttiva, reportDemo, registraAnalisi } from "@/lib/demo";
 import { gateAnalisiSchema, primoErrore } from "@/lib/validation";
 import { estraiTesto, estensioneDi, MAX_BYTES } from "@/lib/extract";
@@ -9,8 +9,10 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 export const GET = route(analysisStatus);
+export const DELETE = route(async request => { checkMutationOrigin(request); return deleteAnalysis(request); });
 export const POST = route(async request => {
-  if (!demoAttiva()) {
+  // La simulazione anonima serve unicamente ai test automatici, non alle anteprime esposte.
+  if (!demoAttiva() || process.env.NODE_ENV !== "test") {
     checkMutationOrigin(request);
     const response = await submitAnalysis(request);
     const data = await response.clone().json();

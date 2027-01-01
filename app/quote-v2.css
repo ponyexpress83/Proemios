@@ -1,0 +1,63 @@
+/* Proemios / preventivo - hierarchy, affordability and accessible small screen layout */
+.proemios-public .quote-operative { background: #f5f6fa; }
+.proemios-public .quote-operative .operative-intro { max-width: 760px; padding-block: 0 1.6rem; }
+.proemios-public .quote-operative .operative-intro h1 { font-size: clamp(2.1rem, 3.7vw, 3.25rem); color: #141d36; line-height: 1.12; }
+.proemios-public .quote-operative .operative-surface { border: 1px solid #e0e4eb; border-radius: 22px; background: #fff; padding: clamp(16px, 3vw, 36px); box-shadow: 0 15px 48px rgb(21 30 55 / 7%); }
+.proemios-public .quote-proposal-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.proemios-public .quote-main { min-width: 0; }
+@media (min-width: 1024px) { .proemios-public .quote-proposal-layout { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 2rem; } }
+.proemios-public .quote-wizard .wizard-question { color: #141d36; font-size: clamp(1.7rem, 2.8vw, 2.35rem); line-height: 1.15; margin-bottom: 1rem; text-wrap: balance; }
+.proemios-public .quote-wizard .glossa, .proemios-public .quote-proposal-intro, .proemios-public .quote-proposal-footnote { font-family: var(--sans, system-ui, sans-serif); font-style: normal; font-size: .94rem; line-height: 1.55; color: #526078; }
+.proemios-public .quote-proposal-intro { margin: 0 0 1.25rem; }
+.proemios-public .quote-proposal-footnote { font-size: .84rem; margin-top: 1rem; }
+.proemios-public .quote-proposal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr)); gap: 14px; align-items: stretch; }
+.proemios-public .quote-proposal-single { grid-template-columns: minmax(0, 1fr); }
+.proemios-public .quote-proposal-card { display: flex; flex-direction: column; min-width: 0; gap: .75rem; background: #fff; border: 1px solid #dfe4eb; border-radius: 18px; padding: clamp(16px, 2.6vw, 25px); box-shadow: 0 7px 22px rgb(20 29 54 / 5%); }
+.proemios-public .quote-proposal-card.is-selected { border: 2px solid #253a60; background: #fff; box-shadow: 0 8px 26px rgb(20 29 54 / 8%); padding: calc(clamp(16px, 2.6vw, 25px) - 1px); }
+.proemios-public .quote-card-title { margin: 0; font-family: var(--sans, system-ui, sans-serif); font-weight: 720; font-size: clamp(1.13rem, 2vw, 1.55rem); letter-spacing: -.025em; color: #141d36; line-height: 1.25; }
+.proemios-public .quote-price-block { min-width: 0; display: grid; gap: .85rem; }
+.proemios-public .quote-price-total { display: flex; flex-direction: column; gap: .25rem; color: #141d36; min-width: 0; }
+.proemios-public .quote-price-label, .proemios-public .quote-monthly-label { font-family: var(--sans, system-ui, sans-serif); color: #526078; font-weight: 650; font-size: .8rem; }
+.proemios-public .quote-price-value { color: #141d36; font: 760 clamp(1.6rem, 2.7vw, 2.45rem)/1.15 var(--sans, system-ui, sans-serif); letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.proemios-public .quote-monthly { display: grid; gap: .4rem; border-radius: 13px; padding: .95rem; background: #edf2fb; border: 1px solid #d9e3f3; color: #213a64; }
+.proemios-public .quote-monthly-label { color: #2f4d77; }
+.proemios-public .quote-monthly-value { color: #20365b; font-family: var(--sans, system-ui, sans-serif); font-weight: 600; font-variant-numeric: tabular-nums; font-size: .88rem; line-height: 1.25; }
+.proemios-public .quote-monthly-value strong { font-weight: 760; font-size: clamp(1.35rem, 2.3vw, 1.85rem); letter-spacing: -.035em; }
+.proemios-public .quote-monthly p, .proemios-public .quote-payment-note { font: 400 .76rem/1.5 var(--sans, system-ui, sans-serif); color: #4c5a70; margin: 0; }
+.proemios-public .quote-tax-details { border-top: 1px solid #e3e7ed; padding-top: .65rem; }
+.proemios-public .quote-tax-details summary, .proemios-public .quote-cost-detail summary { cursor: pointer; font-family: var(--sans, system-ui, sans-serif); font-size: .86rem; font-weight: 650; color: #253a60; }
+.proemios-public .quote-tax-details dl { margin-top: .6rem; display: grid; gap: .3rem; font-size: .84rem; color: #526078; }
+.proemios-public .quote-tax-details dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.proemios-public .quote-included-list { list-style: none; padding: .6rem 0 0; margin: 0; border-top: 1px solid #e7eaf0; display: grid; gap: .5rem; font: 500 .86rem/1.45 var(--sans, system-ui, sans-serif); color: #37445d; }
+.proemios-public .quote-included-list li::before { content: "✓"; color: #256c53; font-weight: 800; margin-right: .55rem; }
+.proemios-public .quote-wizard button.quote-choice-button, .proemios-public button.quote-choice-button { background: #fff; border: 1px solid #20365b; color: #20365b; border-radius: 10px; padding: .65rem .8rem; min-height: 44px; margin-top: auto; font-size: .84rem; font-weight: 650; }
+.proemios-public button.quote-choice-button[aria-pressed="true"], .proemios-public .quote-wizard button.quote-choice-button[aria-pressed="true"] { background: #20365b; color: #fff; }
+.proemios-public .quote-cost-detail, .proemios-public .quote-sidebar { border: 1px solid #dfe4eb; border-radius: 15px; padding: 1.1rem; background: #fafbfe; }
+.proemios-public .quote-sidebar-title { color: #141d36; font: 740 1.25rem/1.3 var(--sans, system-ui, sans-serif); margin: 0 0 .45rem; }
+.proemios-public .quote-wizard .quote-chips { gap: .35rem; }
+.proemios-public .quote-wizard .quote-chips button { min-height: 34px; padding: .3rem .6rem; font-size: .76rem; background: #f5f7fb; border-color: #e0e4eb; }
+.proemios-public .quote-wizard button[aria-pressed].garbo:not(.rounded-scheda) { min-height: 42px; padding: .55rem .85rem; }
+.proemios-public .quote-wizard button.rounded-scheda { min-height: 72px; border-radius: 12px; box-shadow: none; }
+.proemios-public .quote-wizard button.rounded-scheda[aria-pressed="true"] { border-color: #253a60; background: #edf2fb; box-shadow: 0 0 0 2px #dce5f4; }
+.proemios-public .quote-wizard button.rounded-scheda[aria-pressed="true"] > span:first-child { border-color: #253a60; background: #253a60; color: #fff; }
+.proemios-public .quote-wizard-actions { gap: .8rem; flex-wrap: wrap; }
+.proemios-public .quote-wizard .quote-wizard-actions .editorial-button { min-height: 48px; padding: .8rem 1.2rem; border-radius: 11px; font-size: .9rem; }
+.proemios-public .quote-proposal-card :focus-visible, .proemios-public .quote-cost-detail summary:focus-visible { outline: 2px solid #3b5f9a; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .proemios-public .quote-wizard-actions .editorial-button { flex: 1 1 auto; }
+  .proemios-public .quote-moments { flex-wrap: nowrap; gap: .35rem; }
+  .proemios-public .quote-moments li { font-size: .68rem; padding: .4rem; gap: .25rem; flex: 1; min-width: 0; white-space: normal; }
+  .proemios-public .quote-moments li span { flex-shrink: 0; width: 1.2rem; height: 1.2rem; font-size: .68rem; }
+  .proemios-public .quote-proposal-card { padding: 16px; }
+  .proemios-public .quote-proposal-card.is-selected { padding: 15px; }
+  .proemios-public .quote-proposal-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Monthly affordability is the main visual anchor; the full gross amount remains legible. */
+.proemios-public .quote-monthly { gap: .45rem; padding: 1.15rem; }
+.proemios-public .quote-monthly-label { font-size: .83rem; font-weight: 690; }
+.proemios-public .quote-monthly-value strong { font-size: clamp(1.9rem, 3.8vw, 3.1rem); line-height: 1.15; }
+.proemios-public .quote-monthly-duration { font: 650 .85rem/1.35 var(--sans, system-ui, sans-serif); }
+.proemios-public .quote-secondary-total { font: 400 .86rem/1.5 var(--sans, system-ui, sans-serif); color: #526078; margin: 0; }
+.proemios-public .quote-secondary-total strong { color: #243654; font-weight: 650; }
+.proemios-public .quote-sidebar-monthly { font: 690 .86rem/1.4 var(--sans, system-ui, sans-serif); color: #20365b; text-align: right; }

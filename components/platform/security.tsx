@@ -3,7 +3,9 @@ import { useState, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { authClient } from "@/lib/auth-client";
-export function Security({ enabled }: { enabled: boolean }) {
+import { REALM_HOME, REALM_LOGIN, type Realm } from "@/lib/platform/realms";
+import type { Route } from "next";
+export function Security({ enabled, realm }: { enabled: boolean; realm: Realm }) {
   const [uri, setUri] = useState(""),
     [codes, setCodes] = useState<string[]>([]),
     [error, setError] = useState(""),
@@ -47,7 +49,7 @@ export function Security({ enabled }: { enabled: boolean }) {
       trustDevice: false,
     });
     if (r.error) setError("Il codice non è valido. Riprova.");
-    else window.location.assign("/spazio");
+    else window.location.assign(REALM_HOME[realm]);
     } catch { setError("Il servizio non risponde. Riprova."); } finally { setBusy(false); }
   }
   return (
@@ -111,7 +113,7 @@ export function Security({ enabled }: { enabled: boolean }) {
       {enabled ? <p className="platform-notice">Verifica in due passaggi attiva.</p> : null}
       <h2>Sessioni del tuo account</h2>
       <button className="platform-text-button" disabled={busy} onClick={async () => {
-        setBusy(true); try { const result = await authClient.revokeSessions(); if (result.error) setError("Revoca non riuscita."); else location.assign("/accedi"); } catch { setError("Il servizio non risponde."); } finally { setBusy(false); }
+        setBusy(true); try { const result = await authClient.revokeSessions(); if (result.error) setError("Revoca non riuscita."); else location.assign(REALM_LOGIN[realm]); } catch { setError("Il servizio non risponde."); } finally { setBusy(false); }
       }}>Esci da tutti i dispositivi</button>
       {sessions.map((s) => (
         <div className="platform-row" key={s.token}>
@@ -125,7 +127,7 @@ export function Security({ enabled }: { enabled: boolean }) {
               const r = await authClient.revokeSession({ token: s.token });
               if (!r.error) {
                 setSessions((all) => all.filter((x) => x.token !== s.token));
-                window.location.assign("/accedi");
+                window.location.assign(REALM_LOGIN[realm]);
               } else setError("Revoca non riuscita.");
             }}
           >
@@ -133,7 +135,7 @@ export function Security({ enabled }: { enabled: boolean }) {
           </button>
         </div>
       ))}
-      <Link className="platform-button" href="/spazio">
+      <Link className="platform-button" href={REALM_HOME[realm] as Route}>
         Torna al tuo spazio →
       </Link>
     </section>

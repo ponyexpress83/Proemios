@@ -1,13 +1,12 @@
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import type Stripe from "stripe";
 import { getDb } from "@/db";
 import { quotes } from "@/db/schema";
-import { invoices, paymentOrders, billingProfiles, notifications, quoteRecords } from "@/db/platform-schema";
+import { invoices, paymentOrders, billingProfiles, notifications, quoteRecords, ledgerEntries } from "@/db/platform-schema";
 import { user } from "@/db/auth-schema";
 import { stripe, stripeConfigurato } from "@/lib/stripe";
 import { impaginaEmail, esc, destinatarioInterno } from "@/lib/email";
 import { paymentPolicySchema, appOrigin, type PaymentPolicy } from "./config";
-import { ficConfigured, ficCreateInvoice, ficInvoicePdf, ficProbe, ficSendInvoice, ficSendsToSdi, type FicEntity } from "./fic";
+import { ficConfigured, ficIssuanceEnabled, ficCreateInvoice, ficInvoicePdf, ficProbe, ficSendInvoice, ficSendsToSdi, type FicEntity } from "./fic";
 import { enqueueMail } from "./mail";
 import { json, notFound, PlatformError } from "./http";
 import { demand, demandRecent, audit, type Actor } from "./access";
@@ -29,7 +28,7 @@ const SDI_METHOD: Record<string, string> = { card: "MP08", sepa_debit: "MP19", c
  * transazione del webhook: nessuna chiamata esterna, solo la riga che il
  * cron (o la risposta stessa, subito dopo) trasformerà in fattura.
  */
-export async function queueInvoice(tx: Tx, order: Order, session: Stripe.Checkout.Session, policy: PaymentPolicy | null) {
+export async function queueInvoice(tx: Tx, order: Order, session: {payment_method_types?:string[]}, policy: PaymentPolicy | null) {
   const gross = order.amountCents;
   const net = !policy || policy.vatMode === "exempt" ? gross : Math.round((gross * 10000) / (10000 + policy.vatRateBps));
   await tx
@@ -43,6 +42,7 @@ export async function queueInvoice(tx: Tx, order: Order, session: Stripe.Checkou
       netCents: net,
       taxCents: gross - net,
       paymentMethod: session.payment_method_types?.[0] ?? null,
+      ...(order.paymentProvider==="paypal_sandbox"?{status:"sandbox"}:{}),
     })
     .onConflictDoNothing();
 }
@@ -83,6 +83,17 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   const [person] = await getDb().select({ email: user.email, name: user.name }).from(user).where(eq(user.id, row.authorId));
   const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, row.quoteId));
   if (!order || !person || !quote) throw new PlatformError(409, "INVOICE_CONTEXT", "Ordine o proposta non trovati.");
+  // Il ledger conserva la prova dell'incasso originale anche dopo un rimborso
+  // o una contestazione. Lo stato corrente non può sostituire quella prova.
+  // La regolarizzazione di rimborsi e note di credito resta a Finance.
+  const referenceProof = order.paymentProvider === "stripe" ? order.stripePaymentIntentId :
+    order.paymentProvider === "paypal_live" && order.paypalCaptureId ? `paypal:${order.paypalCaptureId}` : null;
+  const [verified] = referenceProof ? await getDb().select({ id: ledgerEntries.id }).from(ledgerEntries).where(and(
+    eq(ledgerEntries.orderId, order.id), eq(ledgerEntries.kind, "payment"), eq(ledgerEntries.reference, referenceProof),
+    eq(ledgerEntries.amountCents, order.amountCents), eq(ledgerEntries.currency, order.currency),
+  )).limit(1) : [];
+  if (!verified || !["paid","partially_refunded","refunded","disputed"].includes(order.status) || order.authorId !== row.authorId || order.quoteId !== row.quoteId || order.amountCents !== row.grossCents || order.currency !== "eur")
+    throw new PlatformError(409, "INVOICE_REVIEW", "Incasso non fiscale, non confermato o incoerente: verifica Finance.");
   if (!profile) throw new PlatformError(409, "BILLING_REQUIRED", "Dati di fatturazione mancanti: l'autore deve completarli nella sua area.");
   const [policyRow] = await getDb().select({ taxPolicy: quoteRecords.taxPolicy }).from(quoteRecords).where(eq(quoteRecords.quoteId, row.quoteId));
   const policy = paymentPolicySchema.safeParse(policyRow?.taxPolicy);
@@ -93,8 +104,12 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   const tierName = pkg?.name ?? order.tier;
   const reference = `proposta ${short(order.quoteId)} del ${dateIt(quote.createdAt.toISOString())}`;
   const method = await paidWith(order, row.paymentMethod);
+  const kindLabel = row.kind === "full" ? "Pagamento integrale" : row.kind === "deposit" ? "Acconto" : "Saldo";
   let name: string, description: string;
-  if (row.kind === "deposit") {
+  if (row.kind === "full") {
+    name = `Pagamento integrale · ${tierName}`;
+    description = `Corrispettivo integrale del percorso editoriale "${tierName}" (${reference}).`;
+  } else if (row.kind === "deposit") {
     name = `Acconto · ${tierName}`;
     description = `Acconto sul percorso editoriale "${tierName}" (${reference}). Saldo alla consegna.`;
   } else {
@@ -105,15 +120,17 @@ async function issueOne(row: typeof invoices.$inferSelect) {
     name = `Saldo · ${tierName}`;
     description = `Saldo del percorso editoriale "${tierName}" (${reference})${deposit?.number ? `, al netto dell'acconto di € ${euros(deposit.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })} fatturato con fattura n. ${deposit.number}${deposit.issuedOn ? ` del ${dateIt(deposit.issuedOn)}` : ""}` : ""}.`;
   }
-  const document = await ficCreateInvoice({
+  // Se una fattura è già stata creata, un errore successivo (ad esempio SdI)
+  // non deve produrre un secondo documento fiscale per lo stesso incasso.
+  const document: { id: number; number?: number | string | null; numeration?: string; date?: string | null } = row.ficDocumentId ? { id: row.ficDocumentId, number: row.number, date: row.issuedOn } : await ficCreateInvoice({
     entity: entityFor(profile, person.email),
     date: today(),
-    subject: `${row.kind === "deposit" ? "Acconto" : "Saldo"} percorso editoriale · ${reference}`,
+    subject: `${kindLabel} percorso editoriale · ${reference}`,
     item: { name, description, grossEuros: euros(row.grossCents), vatId: Number(vatId) },
     payment: { grossEuros: euros(row.grossCents), paidOn: today(), accountId: process.env.FIC_PAYMENT_ACCOUNT_ID ? Number(process.env.FIC_PAYMENT_ACCOUNT_ID) : undefined },
     eiPaymentMethod: SDI_METHOD[method] ?? "MP08",
   });
-  const number = document.number !== undefined && document.number !== null ? `${document.number}${document.numeration ?? ""}` : null;
+  const number = row.ficDocumentId ? row.number : document.number !== undefined && document.number !== null ? `${document.number}${document.numeration ?? ""}` : null;
   await getDb()
     .update(invoices)
     .set({ ficDocumentId: document.id, number, issuedOn: document.date ?? today(), paymentMethod: method, status: "created", error: null, updatedAt: new Date() })
@@ -128,18 +145,18 @@ async function issueOne(row: typeof invoices.$inferSelect) {
   await getDb().insert(notifications).values({
     userId: row.authorId,
     title: `${label} è disponibile`,
-    body: `${row.kind === "deposit" ? "Acconto" : "Saldo"} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })}: la fattura è nella sezione Pagamenti.`,
+    body: `${kindLabel} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })}: la fattura è nella sezione Pagamenti.`,
     href: `/area-autore?preventivo=${row.quoteId}&vista=pagamenti`,
   });
   await enqueueMail(`invoice:${row.id}`, {
     to: person.email,
     subject: `${label} · Proemios`,
-    html: impaginaEmail(label, `<p>Ciao ${esc(person.name)}, la fattura per ${row.kind === "deposit" ? "l'acconto" : "il saldo"} del tuo percorso editoriale è pronta${status === "sent" ? " ed è stata trasmessa al Sistema di Interscambio" : ""}.</p><p><a href="${esc(appOrigin())}/area-autore?preventivo=${esc(row.quoteId)}&vista=pagamenti">Scaricala dalla tua area</a>.</p>`),
+    html: impaginaEmail(label, `<p>Ciao ${esc(person.name)}, la fattura per ${row.kind === "full" ? "il pagamento integrale" : row.kind === "deposit" ? "l'acconto" : "il saldo"} del tuo percorso editoriale è pronta${status === "sent" ? " ed è stata trasmessa al Sistema di Interscambio" : ""}.</p><p><a href="${esc(appOrigin())}/area-autore?preventivo=${esc(row.quoteId)}&vista=pagamenti">Scaricala dalla tua area</a>.</p>`),
   });
   await enqueueMail(`invoice:${row.id}:team`, {
     to: destinatarioInterno(),
     subject: `${label} emessa${status === "sent" ? " e inviata allo SdI" : " (da inviare allo SdI)"} · Proemios`,
-    html: impaginaEmail(label, `<p>${esc(person.name)} · ${row.kind === "deposit" ? "acconto" : "saldo"} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })} · ${esc(reference)}.</p><p>Documento Fatture in Cloud ${document.id}${status === "sent" ? "" : ": non ancora trasmesso allo SdI, invialo da Fatture in Cloud o attiva FIC_SEND_TO_SDI"}.</p>`),
+    html: impaginaEmail(label, `<p>${esc(person.name)} · ${kindLabel.toLowerCase()} di € ${euros(row.grossCents).toLocaleString("it-IT", { minimumFractionDigits: 2 })} · ${esc(reference)}.</p><p>Documento Fatture in Cloud ${document.id}${status === "sent" ? "" : ": non ancora trasmesso allo SdI, invialo da Fatture in Cloud o attiva FIC_SEND_TO_SDI"}.</p>`),
   });
   return status;
 }
@@ -149,7 +166,7 @@ async function issueOne(row: typeof invoices.$inferSelect) {
  * dopo otto tentativi la riga resta "failed" e la vede Finance.
  */
 export async function issueQueuedInvoices(limit = 5) {
-  if (!ficConfigured()) return { issued: 0, failed: 0, skipped: true };
+  if (!ficIssuanceEnabled()) return { issued: 0, failed: 0, skipped: true };
   let issued = 0, failed = 0;
   for (let i = 0; i < limit; i++) {
     const [row] = await getDb()
@@ -225,6 +242,7 @@ export async function invoiceStatus(request: Request, actor: Actor) {
   const queue = Object.fromEntries(counts.map((c) => [c.status, c.count])) as Record<string, number>;
   return json({
     configured: ficConfigured(),
+    issuanceEnabled: ficIssuanceEnabled(),
     sendsToSdi: ficSendsToSdi(),
     env: {
       token: Boolean(process.env.FIC_ACCESS_TOKEN),

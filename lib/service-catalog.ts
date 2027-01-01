@@ -45,7 +45,7 @@ export type ServiceCatalog = z.infer<typeof serviceCatalogSchema>;
  * Nessun prezzo è inventato: gli importi si inseriscono nelle impostazioni.
  */
 export const defaultServiceCatalog: ServiceCatalog = {
-  version: "servizi-proposta-v1",
+  version: "servizi-proposta-v2",
   consultationThresholdCents: 200_000,
   items: [
     { key: "valutazione-editoriale", name: "Valutazione editoriale", description: "Lettura professionale con una relazione su punti di forza e interventi consigliati.", category: "testo", priceCents: null, unit: "flat", active: true },
@@ -57,6 +57,9 @@ export const defaultServiceCatalog: ServiceCatalog = {
     { key: "logo-stemma", name: "Logo o stemma", description: "Un marchio per la collana, l'autore o la casa editrice.", category: "grafica", priceCents: null, unit: "flat", active: true },
     { key: "sito-autore", name: "Sito dell'autore", description: "Un sito per presentare te e i tuoi libri, realizzato con ProntoSito.", category: "promozione", priceCents: null, unit: "flat", active: true },
     { key: "promozione", name: "Servizi promozionali", description: "Materiali e attività per far conoscere il libro. Non garantiscono vendite.", category: "promozione", priceCents: null, unit: "flat", active: true },
+    { key: "sinossi-quarta", name: "Sinossi e testo di quarta", description: "Testi per presentare il libro, distinti dalla grafica della copertina; solo se non già inclusi.", category: "testo", priceCents: null, unit: "flat", active: true },
+    { key: "lancio-amazon-ads", name: "Avvio campagne Amazon Ads", description: "Impostazione e gestione iniziale da concordare. Budget pubblicitario separato, nessuna garanzia di vendite.", category: "promozione", priceCents: null, unit: "flat", active: true },
+    { key: "kit-social-lancio", name: "Kit contenuti social per il libro", description: "Visual e testi per il lancio, da concordare solo se non già inclusi nel pacchetto.", category: "promozione", priceCents: null, unit: "flat", active: true },
   ],
 };
 
@@ -80,6 +83,8 @@ export const quoteDetailsSchema = z.object({
   /** Facoltativi, indicati dalla persona: orientano la proposta, non cambiano il prezzo calcolato. */
   budget: z.enum(["fino-500", "500-1500", "1500-3000", "oltre-3000", "da-definire"]).optional(),
   timing: z.enum(["subito", "entro-3-mesi", "entro-6-mesi", "senza-fretta"]).optional(),
+  /** Colloquio commerciale facoltativo: non modifica il prezzo o l'acquistabilità. */
+  introCallRequested: z.boolean().optional(),
 }).strict();
 export const BUDGET_LABELS = { "fino-500": "fino a 500 €", "500-1500": "500–1.500 €", "1500-3000": "1.500–3.000 €", "oltre-3000": "oltre 3.000 €", "da-definire": "da definire" } as const;
 export const TIMING_LABELS = { subito: "il prima possibile", "entro-3-mesi": "entro 3 mesi", "entro-6-mesi": "entro 6 mesi", "senza-fretta": "senza fretta" } as const;
@@ -151,7 +156,7 @@ export const COMMERCIAL_LANE_LABELS: Record<CommercialLane, string> = {
   sales: "Consulenza commerciale",
   strategic: "Progetto strategico: valutazione con il responsabile",
 };
-export const JOURNEY_LABELS: Record<QuoteJourney, string> = { direct: "Senza videocall, dopo la verifica di fattibilità", consultation: "Con un colloquio di approfondimento" };
+export const JOURNEY_LABELS: Record<QuoteJourney, string> = { direct: "Verifica scritta, colloquio facoltativo", consultation: "Con un colloquio di approfondimento" };
 
 /** Ciò che resta salvato con il preventivo: scelte del cliente, righe con i prezzi di quel momento, percorso. */
 export type QuoteRequestDetails = QuoteDetails & {

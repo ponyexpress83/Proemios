@@ -148,20 +148,39 @@ export class HubSpotSchemaError extends HubSpotError {
   }
 }
 
+/** Il piano gratuito ha un numero limitato di proprietà personalizzate.
+ * In modo compatto, i dati completi restano in Proemios e il brief commerciale
+ * conserva le informazioni operative. Nessun campo già esistente viene rimosso. */
+const COMPACT_REQUIRED = {
+  contacts: ["proemios_stato_consensi", "proemios_non_contattare", "proemios_consenso_marketing"],
+  deals: ["proemios_deal_id"],
+} as const;
+const COMPACT_OPTIONAL = {
+  contacts: ["proemios_utm_source", "proemios_utm_campaign"],
+  deals: ["proemios_quote_id", "proemios_priorita", "proemios_prossima_azione", "proemios_checkout_stato"],
+} as const;
+
 /** Proprietà disponibili per contatti e trattative, creando le «proemios_*» mancanti. */
-export async function ensureHubSpotProperties(client: HubSpotClient) {
+export async function ensureHubSpotProperties(client: HubSpotClient, mode = process.env.HUBSPOT_SCHEMA_MODE === "compact" ? "compact" : "full") {
   const available: Record<"contacts" | "deals", Set<string>> = { contacts: new Set(), deals: new Set() };
-  for (const object of ["contacts", "deals"] as const) {
+  const objects = ["contacts", "deals"] as const;
+  const groups = new Set<string>();
+  type Property = { name: string; label: string };
+  for (const object of objects) {
     const list = await client.call<{ results: Array<{ name: string }> }>("GET", `/crm/v3/properties/${object}`);
     for (const p of list.results ?? []) available[object].add(p.name);
-    const missing = CUSTOM_PROPERTIES[object].filter((p) => !available[object].has(p.name));
-    if (!missing.length) continue;
-    try {
-      await client.call("POST", `/crm/v3/properties/${object}/groups`, { name: "proemios", label: "Proemios", displayOrder: -1 });
-    } catch (error) {
-      if (!(error instanceof HubSpotError && error.status === 409)) console.warn("[HubSpot] gruppo proprietà non creato:", (error as Error).message);
-    }
-    for (const p of missing) {
+  }
+  async function createMissing(object: (typeof objects)[number], wanted: Property[]) {
+    for (const p of wanted) {
+      if (available[object].has(p.name)) continue;
+      if (!groups.has(object)) {
+        groups.add(object);
+        try {
+          await client.call("POST", `/crm/v3/properties/${object}/groups`, { name: "proemios", label: "Proemios", displayOrder: -1 });
+        } catch (error) {
+          if (!(error instanceof HubSpotError && error.status === 409)) console.warn("[HubSpot] gruppo proprietà non creato:", (error as Error).message);
+        }
+      }
       try {
         await client.call("POST", `/crm/v3/properties/${object}`, { name: p.name, label: p.label, groupName: "proemios", type: "string", fieldType: "text" });
         available[object].add(p.name);
@@ -171,9 +190,16 @@ export async function ensureHubSpotProperties(client: HubSpotClient) {
       }
     }
   }
-  const missing = (["contacts", "deals"] as const).flatMap(object =>
-    CUSTOM_PROPERTIES[object].filter(p => !available[object].has(p.name)).map(p => `${object}.${p.name}`));
+  const required = (object: (typeof objects)[number]) => mode === "compact"
+    ? CUSTOM_PROPERTIES[object].filter(p => (COMPACT_REQUIRED[object] as readonly string[]).includes(p.name))
+    : CUSTOM_PROPERTIES[object];
+  // Prima idempotenza e consensi, su entrambi gli oggetti; mai consumare
+  // capacità con campi opzionali se i campi essenziali non sono disponibili.
+  for (const object of objects) await createMissing(object, required(object));
+  const missing = objects.flatMap(object => required(object).filter(p => !available[object].has(p.name)).map(p => `${object}.${p.name}`));
   if (missing.length) throw new HubSpotSchemaError(missing);
+  if (mode === "compact") for (const object of objects) await createMissing(object,
+    CUSTOM_PROPERTIES[object].filter(p => (COMPACT_OPTIONAL[object] as readonly string[]).includes(p.name)));
   return available;
 }
 

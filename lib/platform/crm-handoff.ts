@@ -5,6 +5,7 @@
  * approvate e segnala incongruenze e informazioni mancanti. «Trattativa
  * vinta» non vale come prova di pagamento: conta l'incasso registrato.
  */
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -56,7 +57,8 @@ export async function buildHandoff(db: Reader, projectId: string) {
   const changes = leadIds.length ? await db.select().from(leadActivities).where(and(inArray(leadActivities.leadId, leadIds), eq(leadActivities.kind, "change_request"))) : [];
   const rules = await opsRules(db);
   const sheet = contract?.orderSheet;
-  const depositPaid = orders.some((o) => o.kind === "deposit" && PAID_STATUSES.includes(o.status));
+  // Il nuovo pagamento integrale PayPal soddisfa il requisito d’incasso come l’acconto legacy.
+  const depositPaid = orders.some((o) => (o.kind === "deposit" || o.kind === "full") && PAID_STATUSES.includes(o.status));
   const conditions = { contractAccepted: Boolean(contract), orderConfirmed: Boolean(record?.acceptedAt), depositVerified: depositPaid, billingProfile: !rules.requireBillingProfile || Boolean(billing) };
   const missing: string[] = [];
   if (!manuscripts.some((m) => m.status === "ready")) missing.push("materials");
@@ -104,11 +106,16 @@ export async function createHandoff(tx: Tx, projectId: string) {
   const handoff = await buildHandoff(tx, projectId);
   if (!handoff) return null;
   const opsStatus: OpsStatus = handoff.missing.includes("materials") ? "waiting_materials" : "ready_for_assignment";
-  await tx.update(projects).set({ opsStatus, dealId: handoff.dealId, updatedAt: new Date() }).where(eq(projects.id, projectId));
+  // Route to the sole active, verified production coordinator, if unambiguous. Never assign to an arbitrary editor or seller.
+  const coordinators = await tx.select({ m: memberships, verified: user.emailVerified, deactivatedAt: teamProfiles.deactivatedAt }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).leftJoin(teamProfiles, eq(teamProfiles.userId, memberships.userId)).where(and(eq(memberships.role, "coordinator"), eq(memberships.active, true)));
+  const candidates = [...new Set(coordinators.filter(c => c.verified && !c.deactivatedAt && can(effectiveGrants([c.m]), "project.assign", { assigned: true })).map(c => c.m.userId))];
+  const opsLeadId = handoff.project.opsLeadId ?? (candidates.length === 1 ? candidates[0]! : null);
+  await tx.update(projects).set({ opsStatus, dealId: handoff.dealId, ...(opsLeadId ? { opsLeadId } : {}), updatedAt: new Date() }).where(eq(projects.id, projectId));
+  if (opsLeadId) await tx.insert(projectMembers).values({ projectId, userId: opsLeadId }).onConflictDoNothing();
   const [saved] = await tx.insert(crmHandoffs).values({ projectId, quoteId: handoff.project.quoteId!, dealId: handoff.dealId, contractId: handoff.contractId, sellerId: handoff.sellerId, package: handoff.package as Record<string, unknown>, inconsistencies: handoff.inconsistencies, missing: handoff.missing, status: handoff.ready ? "open" : "blocked" }).onConflictDoNothing().returning();
   if (!saved) return null;
   await emitEvent(tx, "project.handoff_ready", projectId, projectId, { projectId, quoteId: handoff.project.quoteId, dealId: handoff.dealId, ready: handoff.ready, missing: handoff.missing, opsStatus });
-  for (const lead of await opsLeads(tx)) await notify(tx, lead, "handoff_ready", { key: projectId, title: "Nuovo progetto per la produzione", body: `${handoff.package.service ?? "Progetto"}: ${opsStatus === "waiting_materials" ? "in attesa dei materiali" : "pronto per l'assegnazione"}${handoff.inconsistencies.length ? ` · ${handoff.inconsistencies.length} punti da verificare` : ""}.`, href: `/spazio?progetto=${projectId}` });
+  for (const lead of new Set([...(await opsLeads(tx)), ...(opsLeadId ? [opsLeadId] : [])])) await notify(tx, lead, "handoff_ready", { key: projectId, title: "Nuovo progetto per la produzione", body: `${handoff.package.service ?? "Progetto"}: ${opsStatus === "waiting_materials" ? "in attesa dei materiali" : "pronto per l'assegnazione"}${handoff.inconsistencies.length ? ` · ${handoff.inconsistencies.length} punti da verificare` : ""}.`, href: `/area-team?progetto=${projectId}` });
   return saved;
 }
 async function opsLeads(db: Reader) {
@@ -206,6 +213,11 @@ export async function projectOps(request: Request, actor: Actor, projectId: stri
   }
   await getDb().transaction(async (tx) => {
     await tx.update(projects).set({ ...(body.opsStatus ? { opsStatus: body.opsStatus } : {}), ...(body.opsLeadId !== undefined ? { opsLeadId: body.opsLeadId } : {}), ...(body.qaOwnerId !== undefined ? { qaOwnerId: body.qaOwnerId } : {}), ...(body.contractualDueAt !== undefined ? { contractualDueAt: body.contractualDueAt ? new Date(body.contractualDueAt) : null } : {}), updatedAt: new Date() }).where(eq(projects.id, projectId));
+    // Registro transazionale: ogni avanzamento viene ripreso dal sync HubSpot.
+    if (project.quoteId && body.opsStatus && body.opsStatus !== project.opsStatus) {
+      await emitEvent(tx, "project.ops_updated", `${projectId}:${randomUUID()}`, projectId, { projectId, quoteId: project.quoteId });
+    }
+    if (body.opsLeadId && body.opsLeadId !== project.opsLeadId) await notify(tx, body.opsLeadId, "handoff_ready", { key: `${projectId}:assigned:${body.opsLeadId}`, title: "Progetto assegnato", body: "Apri lo spazio operativo per leggere il briefing e organizzare il progetto.", href: `/area-team?progetto=${projectId}` });
     for (const who of [body.opsLeadId, body.qaOwnerId].filter(Boolean) as string[]) {
       await tx.insert(projectMembers).values({ projectId, userId: who }).onConflictDoNothing();
       await recordAssignment(tx, { entityType: "project", entityId: projectId, fromUser: null, toUser: who, method: "manual", reason: who === body.qaOwnerId ? "qa_owner" : "ops_lead", actorId: actor.id });

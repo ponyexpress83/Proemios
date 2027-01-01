@@ -572,7 +572,7 @@ function AutomationSection() {
       <h3>In attesa</h3>
       <ul>{Object.entries(st.data?.pending ?? {}).map(([k, n]) => <li key={k}>{n} {PENDING[k] ?? k}</li>)}</ul>
       <h3>Come attivare la manutenzione frequente</h3>
-      <p>Il cron di Vercel su piano Hobby gira al massimo una volta al giorno: copre le attività giornaliere (<code>/api/cron</code>). Per scadenze, code, prenotazioni e webhook serve una chiamata a <code>/api/cron/frequent</code> ogni 10–15 minuti, con l&apos;intestazione <code>Authorization: Bearer CRON_SECRET</code>. Opzioni senza costi: il workflow GitHub già incluso nel repository (pubblico, quindi gratuito; parte solo dal ramo predefinito, ogni 5 minuti al massimo e senza garanzie di puntualità) oppure cron-job.org (gratuito). Vercel Pro permette cron al minuto ma è a pagamento: non attivato.</p>
+      <p>La configurazione del progetto prevede le attività giornaliere (<code>/api/cron</code>) e la manutenzione frequente (<code>/api/cron/frequent</code>) ogni 15 minuti, sul piano Vercel Pro. Il pianificatore chiama gli endpoint in produzione con <code>Authorization: Bearer CRON_SECRET</code>. Una configurazione presente non prova l&apos;esecuzione: consulta il registro per verificare l&apos;ultima riuscita.</p>
     </Card>
   );
 }
@@ -586,7 +586,7 @@ function DiagnosticsSection() {
         <div className="platform-row" key={i.key}>
           <span><strong>{i.label}</strong>{i.optional ? <small> (facoltativa)</small> : null}<small>{i.detail}</small>{i.action ? <small>Da fare: {i.action}</small> : null}</span>
           <StateTag s={i.state} />
-          {i.key === "google" && !/non impostato/.test(i.detail) ? <GoogleConnect /> : null}
+          {i.key === "google" && i.action ? <GoogleConnect /> : null}
         </div>
       ))}
     </Card>
