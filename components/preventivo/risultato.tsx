@@ -18,7 +18,7 @@ import { Costi, Importi, vociPacchetto } from "./costi";
  * riproposto dopo registrazione o accesso; il percorso interno di ritorno
  * porta alla pagina di conferma con la scelta ancora presente.
  */
-export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true, purchaseReady = true, calendarUrl = null, consultationThresholdCents = defaultServiceCatalog.consultationThresholdCents, complexProject, initialTier, whatsappUrl = null }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean; purchaseReady?: boolean; calendarUrl?: string | null; consultationThresholdCents?: number; complexProject?: boolean; initialTier?: PackageTier; whatsappUrl?: string | null }) {
+export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimate", expiresAt = null, demo = false, dettagli = null, accountsReady = true, purchaseReady = true, calendarUrl = null, consultationThresholdCents = defaultServiceCatalog.consultationThresholdCents, complexProject, initialTier, whatsappUrl = null, writerSignedIn = false }: { esito: QuoteResult; quoteId: string; commercialState?: "estimate" | "offer"; expiresAt?: string | null; demo?: boolean; dettagli?: QuoteRequestDetails | null; accountsReady?: boolean; purchaseReady?: boolean; calendarUrl?: string | null; consultationThresholdCents?: number; complexProject?: boolean; initialTier?: PackageTier; whatsappUrl?: string | null; writerSignedIn?: boolean }) {
   const [chosen, setChosen] = useState<string | null>(initialTier ?? esito.packages.find((p) => p.recommended)?.tier ?? null);
   // Senza area autore attiva la vendita è assistita: niente account né pagamento online.
   // Acquisto diretto solo se pagamento e accettazione sono attivi sul server; altrimenti si chiede la proposta.
@@ -38,7 +38,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
   const offer = offerReady && !aboveThreshold;
   const pacchetti = esito.packages.filter((p, i, all) => all.findIndex((o) => o.tier === p.tier) === i);
   const ritorno = (tier: string) => `/area-autore/conferma/${quoteId}?pacchetto=${tier}`;
-  const registration = (tier: string) => `/registrati?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
+  const registration = (tier: string) => (writerSignedIn ? ritorno(tier) : `/registrati?ritorno=${encodeURIComponent(ritorno(tier))}`) as Route;
   const login = (tier: string) => `/accedi?ritorno=${encodeURIComponent(ritorno(tier))}` as Route;
   function choose(tier: string) {
     setChosen(tier);
@@ -59,8 +59,8 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
           </p>
         </div>
         <div className="mt-5 flex shrink-0 flex-col gap-3 sm:mt-0">
-          <BottoneLink href={(`/contatti?${direct ? "" : "motivo=consulenza&tipo=conoscitivo&"}quote=${encodeURIComponent(quoteId)}`) as Route} variante={offer || direct ? "secondario" : "primario"}>{direct ? "Scrivi al team" : "Richiedi un colloquio"}</BottoneLink>
-          {direct && !demo && <BottoneLink href={(`/contatti?motivo=consulenza&tipo=conoscitivo&quote=${encodeURIComponent(quoteId)}`) as Route} variante="secondario">Richiedi breve colloquio</BottoneLink>}
+          <BottoneLink href={(writerSignedIn ? "/area-autore?vista=messaggi" : `/contatti?${direct ? "" : "motivo=consulenza&tipo=conoscitivo&"}quote=${encodeURIComponent(quoteId)}`) as Route} variante={offer || direct ? "secondario" : "primario"}>{direct ? "Scrivi al team" : "Richiedi un colloquio"}</BottoneLink>
+          {direct && !demo && !writerSignedIn && <BottoneLink href={(`/contatti?motivo=consulenza&tipo=conoscitivo&quote=${encodeURIComponent(quoteId)}`) as Route} variante="secondario">Richiedi breve colloquio</BottoneLink>}
           {aboveThreshold && calendarUrl && !demo && <a className="text-sm underline" href={calendarUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent("consultation_clicked")}>Prenota una call gratuita</a>}
           {whatsappUrl && !demo && <a className="text-sm underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent("whatsapp_clicked")}>Scrivi su WhatsApp Business</a>}
           {!demo && <a className="text-sm underline" href="mailto:info@proemios.io">Scrivi via email</a>}
@@ -84,7 +84,7 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
               <><p className="apparato text-stampa mt-5">{PREVENTIVO.escluso}</p><ul className="mt-3 flex-1 space-y-1.5">{p.excludes.map((v, i) => <li key={i} className="font-lettura text-stampa text-sm">{v}</li>)}</ul></>
             ) : <div className="flex-1" />}
             <button type="button" className="quote-choice-button mt-6" aria-pressed={chosen === p.tier} onClick={() => choose(p.tier)}>{chosen === p.tier ? "Pacchetto scelto" : "Scegli questo pacchetto"}</button>
-            {accountsReady && <BottoneLink href={registration(p.tier)} className="mt-3 w-full" onClick={() => choose(p.tier)}>{offer ? "Crea l’account e conferma →" : "Crea l’account e chiedi la proposta →"}</BottoneLink>}
+            {accountsReady && <BottoneLink href={registration(p.tier)} className="mt-3 w-full" onClick={() => choose(p.tier)}>{writerSignedIn ? (offer ? "Conferma dalla tua area →" : "Apri la proposta nella tua area →") : offer ? "Crea l’account e conferma →" : "Crea l’account e chiedi la proposta →"}</BottoneLink>}
           </div>
         ))}
       </div>
@@ -93,7 +93,9 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
 
       <MotivoFeedback quoteId={quoteId} demo={demo} />
 
-      {accountsReady ? (
+      {accountsReady && writerSignedIn ? (
+        <p className="prosa mt-6">La richiesta è registrata nel tuo account. <Link href={chosen ? ritorno(chosen) as Route : "/area-autore"} className="hover:text-ottone underline">Torna alla tua area riservata.</Link></p>
+      ) : accountsReady ? (
         <p className="prosa mt-6">
           Abbiamo registrato la richiesta: la conferma arriva all’indirizzo email indicato. Crea l’account con lo stesso indirizzo: appena lo verifichi, ritrovi questa proposta con il pacchetto scelto.{" "}
           <Link href={chosen ? login(chosen) : ("/accedi" as Route)} className="hover:text-ottone underline">Hai già un account? Accedi.</Link>
@@ -116,3 +118,4 @@ export function RisultatoPreventivo({ esito, quoteId, commercialState = "estimat
     </div>
   );
 }
+

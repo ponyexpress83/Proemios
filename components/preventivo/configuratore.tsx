@@ -5,6 +5,7 @@ import { trackEvent, type ConversionEvent } from "@/lib/analytics";
 
 import { contattoPreventivoSchema } from "@/lib/validation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { authClient } from "@/lib/auth-client";
 import { Bottone } from "@/components/ui/bottone";
 import { Campo, Input, AreaTesto } from "@/components/ui/campi";
 import { Filetto, cx } from "@/components/ui/primitivi";
@@ -135,6 +136,14 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
     tempiProgetto: "",
     contatti: sceltaIniziale,
   });
+  const { data: session } = authClient.useSession();
+  const [writerEntry, setWriterEntry] = useState(false);
+  useEffect(() => { setWriterEntry(new URLSearchParams(window.location.search).get("da") === "writer"); }, []);
+  const account = writerEntry && session?.user.emailVerified ? session.user : null;
+  useEffect(() => {
+    if (account) setS(prev => ({ ...prev, nome: prev.nome || account.name, email: prev.email || account.email }));
+  }, [account?.email, account?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const writerSignedIn = Boolean(account && s.email.trim().toLowerCase() === account.email.toLowerCase());
   function agg<K extends keyof Stato>(k: K, v: Stato[K]) {
     setS((prec) => ({ ...prec, [k]: v }));
     setFieldErrors((e) => ({ ...e, [k]: "" }));
@@ -352,13 +361,13 @@ export function Configuratore({ precompilato, demoMode = false, accountsReady = 
             {risultato.demo
               ? "Questo è un preventivo dimostrativo: nessuna email è stata inviata e nessun pagamento viene addebitato."
               : risultato.commercialState === "offer"
-                ? accountsReady && purchaseReady ? "Prezzo e condizioni sono quelli di listino per questo servizio: puoi confermare e verificare le modalità di pagamento dopo aver creato l’account." : "Prezzo e condizioni sono quelli di listino per questo servizio: il nostro consulente ti contatta per la conferma."
+                ? accountsReady && purchaseReady ? (writerSignedIn ? "Prezzo e condizioni sono quelli di listino: puoi confermare dalla tua area riservata." : "Prezzo e condizioni sono quelli di listino per questo servizio: puoi confermare e verificare le modalità di pagamento dopo aver creato l’account.") : "Prezzo e condizioni sono quelli di listino per questo servizio: il nostro consulente ti contatta per la conferma."
                 : accountsReady
-                  ? "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto: lo chiedi con un clic dalla tua area, dopo aver creato l'account."
+                  ? (writerSignedIn ? "È una stima dal listino: chiedi la verifica definitiva direttamente dalla tua area." : "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto: lo chiedi con un clic dalla tua area, dopo aver creato l'account.")
                   : "È una stima dal listino sui dati inseriti. Per renderla definitiva il team verifica il progetto e ti ricontatta."}
           </p>
         </div>
-        <RisultatoPreventivo esito={risultato.esito} quoteId={risultato.quoteId} commercialState={risultato.commercialState} expiresAt={risultato.expiresAt} demo={risultato.demo} dettagli={risultato.dettagli} accountsReady={accountsReady} purchaseReady={purchaseReady} initialTier={risultato.preferredTier} calendarUrl={calendarUrl} whatsappUrl={whatsappUrl} consultationThresholdCents={catalog.consultationThresholdCents} complexProject={pathKind === "complex"} />
+        <RisultatoPreventivo esito={risultato.esito} quoteId={risultato.quoteId} commercialState={risultato.commercialState} expiresAt={risultato.expiresAt} demo={risultato.demo} dettagli={risultato.dettagli} accountsReady={accountsReady} purchaseReady={purchaseReady} initialTier={risultato.preferredTier} calendarUrl={calendarUrl} whatsappUrl={whatsappUrl} consultationThresholdCents={catalog.consultationThresholdCents} complexProject={pathKind === "complex"} writerSignedIn={writerSignedIn} />
       </div>
     );
   }
@@ -625,3 +634,4 @@ function Opzione({ scelta, label, nota, onClick, casella = false }: { scelta: bo
     </button>
   );
 }
+
