@@ -5,7 +5,7 @@
  * (trattativa, compito, progetto), non una copia. Riepilogo del mattino,
  * attività personali, richieste di assistenza e report.
  */
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { leads, quotes } from "@/db/schema";
@@ -24,6 +24,7 @@ import { notify } from "./crm-notify";
 import { assignmentRules } from "./crm-routing";
 import { lossReasons } from "./crm-deals";
 import { PAID_STATUSES } from "./pipeline";
+import { limitRequest } from "./rate-limit";
 
 type WorkItem = { type: "lead" | "deal" | "task" | "project" | "approval" | "question" | "support"; id: string; title: string; ownerId: string | null; dueAt: Date | null; priority: string; status: string; column: string; href: string; source: { type: string; id: string }; movable: boolean };
 const TASK_COLUMNS = ["todo", "in_progress", "blocked", "done"];
@@ -147,6 +148,7 @@ export async function runMorningSummaries(now = new Date()) {
 // ── Assistenza ──────────────────────────────────────────────────────────────
 export async function supportCollection(request: Request, actor: Actor, id?: string) {
   if (request.method === "POST" && !id) {
+    await limitRequest("support-request", actor.id, 10, 3600);
     const body = await readBody(request, z.object({ subject: z.string().trim().min(3).max(200), body: z.string().trim().min(5).max(5000), projectId: z.string().uuid().optional(), quoteId: z.string().uuid().optional(), priority: z.enum(PRIORITIES).default("normal") }).strict());
     let assignee: string | null = null, contactId: string | null = null, orderId: string | null = null;
     if (body.projectId) {
@@ -164,9 +166,16 @@ export async function supportCollection(request: Request, actor: Actor, id?: str
     }
     const [contact] = await getDb().select({ id: crmContacts.id }).from(crmContacts).where(and(eq(crmContacts.userId, actor.id), isNull(crmContacts.mergedIntoId)));
     contactId = contact?.id ?? null;
+    // General questions (before an order) must not disappear in an unassigned queue.
+    if (!assignee) {
+      const [owner] = await getDb().select({ userId: memberships.userId }).from(memberships)
+        .where(and(eq(memberships.role, "owner"), eq(memberships.active, true)))
+        .orderBy(memberships.userId).limit(1);
+      assignee = owner?.userId ?? null;
+    }
     const [saved] = await getDb().transaction(async (tx) => {
       const rows = await tx.insert(supportRequests).values({ ...body, authorId: actor.id, contactId, orderId, assignedTo: assignee }).returning();
-      if (assignee) await notify(tx, assignee, "support_request", { key: rows[0]!.id, title: "Nuova richiesta di assistenza", body: body.subject, href: `/spazio?tab=support&id=${rows[0]!.id}` });
+      if (assignee) await notify(tx, assignee, "support_request", { key: rows[0]!.id, title: "Nuova richiesta di assistenza", body: "È disponibile una nuova richiesta nell’area team.", href: `/spazio?tab=support&id=${rows[0]!.id}` });
       return rows;
     });
     return json({ request: { id: saved!.id, status: saved!.status } }, 201);
@@ -174,7 +183,7 @@ export async function supportCollection(request: Request, actor: Actor, id?: str
   if (request.method === "GET" && !id) {
     if (!actor.staff) return json({ requests: await getDb().select({ id: supportRequests.id, subject: supportRequests.subject, status: supportRequests.status, createdAt: supportRequests.createdAt, projectId: supportRequests.projectId }).from(supportRequests).where(eq(supportRequests.authorId, actor.id)).orderBy(desc(supportRequests.createdAt)) });
     demandAvailable(actor, "support.read");
-    return json({ requests: await getDb().select().from(supportRequests).where(can(actor.grants, "support.read") ? sql`true` : eq(supportRequests.assignedTo, actor.id)).orderBy(desc(supportRequests.createdAt)).limit(200) });
+    return json({ requests: await getDb().select({ ...getTableColumns(supportRequests), authorEmail: user.email, authorName: user.name }).from(supportRequests).leftJoin(user, eq(supportRequests.authorId, user.id)).where(can(actor.grants, "support.read") ? sql`true` : eq(supportRequests.assignedTo, actor.id)).orderBy(desc(supportRequests.createdAt)).limit(200) });
   }
   if (request.method === "PATCH" && id) {
     demandAvailable(actor, "support.write");
@@ -237,3 +246,4 @@ export async function crmReports(request: Request, actor: Actor) {
     method: "Conteggi sui dati registrati, senza punteggi automatici: ogni numero si ricostruisce dai record.",
   });
 }
+

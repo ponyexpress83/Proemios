@@ -15,7 +15,7 @@ import { workspacePersona, workspaceNavigation, navigationGroup } from "@/lib/pl
 import { crmMode, HUBSPOT_TABS } from "@/lib/crm-mode";
 import { LEAD_BAND_LABELS } from "@/lib/crm-core/lead-score";
 import { ProjectBrief } from "@/components/platform/project-brief";
-const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home", "ceo-sales", "ceo-settings", "ceo-margins"];
+const CRM_TABS = ["work", "deals", "contacts", "pool", "approvals", "people", "crm-setup", "crm-settings", "control", "production", "studio", "sales-home", "ceo-sales", "ceo-settings", "ceo-margins", "support"];
 import {
   can,
   hasPermission,
@@ -315,6 +315,7 @@ const tabRules: Array<{ id: string; label: string; permission?: Permission; anyO
   { id: "crm-settings", label: "Impostazioni CRM", permission: "crm.read" },
   { id: "settings", label: "Regole economiche", permission: "settings.manage" },
   { id: "operations", label: "Operazioni", permission: "operations.read" },
+  { id: "support", label: "Assistenza", permission: "support.read", staffOnly: true },
   { id: "notifications", label: "Notifiche" },
   { id: "preferences", label: "Preferenze" },
 ];
@@ -670,6 +671,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             ) : null}
             {tab === "marketing" ? <MarketingView user={user} /> : null}
             {tab === "work" ? <WorkView /> : null}
+            {tab === "support" ? <StaffSupportQueue /> : null}
             {tab === "deals" ? <DealsView user={user} /> : null}
             {tab === "contacts" ? <ContactsView user={user} /> : null}
             {tab === "pool" ? <PoolView /> : null}
@@ -682,7 +684,7 @@ export function PlatformWorkspace({ user }: { user: Profile }) {
             {tab === "production" ? ceo ? <CeoProductionView /> : <ProductionView /> : null}
             {tab === "ceo-margins" ? <MarginsCard supervisory /> : null}
             {tab === "ceo-sales" ? <><div className="ceo-grid"><button className="ceo-tile" onClick={() => changeTab("leads")}><strong>Richieste e clienti</strong><small>Contatti, follow-up, nuove proposte</small></button><button className="ceo-tile" onClick={() => changeTab("quotes")}><strong>Preventivi</strong><small>Proposte personalizzate e acquisti</small></button><button className="ceo-tile" onClick={() => changeTab("work")}><strong>Le mie attività</strong><small>Decisioni e prossime azioni</small></button><a className="ceo-tile" href="https://app.hubspot.com/" target="_blank" rel="noreferrer"><strong>HubSpot</strong><small>CRM, marketing e campagne</small></a></div><ErnestoToday /></> : null}
-            {tab === "ceo-settings" ? <div className="ceo-grid">{([["team","Persone e accessi"],["people","Team e carichi"],["crm-setup","Configurazione CRM"],["crm-settings","Regole CRM"],["settings","Regole economiche"],["approvals","Eccezioni e approvazioni"],["operations","Operazioni e diagnosi"],["notifications","Notifiche"],["preferences","Preferenze"]] as const).filter(([id]) => navigation.allowed.includes(id)).map(([id,label]) => <button key={id} className="ceo-tile" onClick={() => changeTab(id)}><strong>{label}</strong><small>Apri impostazioni →</small></button>)}<Link className="ceo-tile" href="/sicurezza"><strong>Sicurezza e sessioni</strong></Link><Link className="ceo-tile" href="/contatti"><strong>Assistenza</strong></Link></div> : null}
+            {tab === "ceo-settings" ? <div className="ceo-grid">{([["support","Richieste di assistenza"],["team","Persone e accessi"],["people","Team e carichi"],["crm-setup","Configurazione CRM"],["crm-settings","Regole CRM"],["settings","Regole economiche"],["approvals","Eccezioni e approvazioni"],["operations","Operazioni e diagnosi"],["notifications","Notifiche"],["preferences","Preferenze"]] as const).filter(([id]) => navigation.allowed.includes(id)).map(([id,label]) => <button key={id} className="ceo-tile" onClick={() => changeTab(id)}><strong>{label}</strong><small>Apri impostazioni →</small></button>)}<Link className="ceo-tile" href="/sicurezza"><strong>Sicurezza e sessioni</strong></Link><Link className="ceo-tile" href="/contatti"><strong>Assistenza</strong></Link></div> : null}
             {tab === "studio" ? <StudioView user={user} /> : null}
             {tab === "quotes" ? (
               <div className="platform-card">
@@ -2430,4 +2432,20 @@ function SettingsView({
       ))}
     </>
   );
+}
+
+
+/** Authenticated queue. The API scopes results to assigned staff/organization. */
+function StaffSupportQueue() {
+  type Ticket = { id: string; subject: string; body: string; status: string; createdAt: string; authorName: string | null; authorEmail: string | null };
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [error, setError] = useState(""), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    platformApi<{ requests: Ticket[] }>("crm/support").then(v => { if (active) setTickets(v.requests ?? []); }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [reload]);
+  async function update(id: string, status: string) { setBusy(true); setError(""); try { await platformApi(`crm/support/${id}`, "PATCH", { status }); setReload(x => x + 1); } catch (e) { setError(e instanceof Error ? e.message : "Modifica non riuscita."); } finally { setBusy(false); } }
+  return <section className="platform-card"><h2>Richieste di assistenza</h2><p>Richieste inviate dall’area riservata. Per rispondere usa il recapito del cliente o la conversazione del progetto.</p>{error && <p role="alert" className="platform-error">{error}</p>}{loading ? <p role="status">Caricamento…</p> : tickets.length ? tickets.map(t => <article key={t.id} className="platform-card"><strong>{t.subject}</strong>{t.authorEmail && <small>{t.authorName ?? "Cliente"} · {t.authorEmail}</small>}<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{t.body}</p><small>{new Date(t.createdAt).toLocaleDateString("it-IT")} · {t.status === "resolved" ? "Risolta" : t.status === "in_progress" ? "In lavorazione" : "Ricevuta"}</small><div className="platform-actions">{t.status !== "in_progress" && <button className="platform-button" disabled={busy} onClick={() => update(t.id, "in_progress")}>Prendi in carico</button>}{t.status !== "resolved" && <button className="platform-button" disabled={busy} onClick={() => update(t.id, "resolved")}>Segna risolta</button>}</div></article>) : <p>Nessuna richiesta.</p>}</section>;
 }
